@@ -1,31 +1,36 @@
 # CLAUDE.md
 
-Guidance for AI-assisted development on this repository. Read this first, then `docs/product/product-brief.md` and `docs/product/requirements.md`.
+Guidance for AI-assisted development on this repository. Read this first, then `docs/product/product-brief.md`, `docs/product/requirements.md`, and `docs/decisions/`.
 
 ## Project
 
-A web-based youth football tournament platform for New Zealand. Non-profit hobby project. The goal for the MVP is one real tournament completed successfully, proven first by a **shadow run** alongside Cup Manager for the Auckland International Youth Elite Cup (U9 to U12).
+A web-based youth football tournament platform for New Zealand. Non-profit hobby project, also a vehicle for learning a real-world NestJS and React stack. The MVP goal is one real tournament completed successfully, proven first by a **shadow run** alongside Cup Manager for the Auckland International Youth Elite Cup (U9 to U12).
 
 The long-term vision (player identity, clubs, leagues, discovery) is **not** in scope. Do not build toward it beyond the cheap protections listed below.
 
-## MVP scope
+## MVP scope and milestones
 
-Build: organiser accounts (email magic link) and a desk volunteer role, CSV team import, seeded draw with manual adjustment, automatic pool fixtures, Cup/Plate brackets with resolving placeholders, manual match placement with conflict warnings, central score desk (offline-tolerant), configurable standings, match status changes with bulk tool and notices, mobile-first public site with team pages, exports, audit log.
+**Milestone 1, shadow-ready:** email and password login, tournament and age group setup, manual team entry with clubs, manual pool placement (or load an existing draw by script), pool fixtures, standings with configurable tiebreakers, Cup/Plate brackets with resolving placeholders, central score desk with reliable saves, basic public site with team pages, audit log, and a one-off data load script. Goal: pass the correctness gate against the Elite Cup data.
 
-Do **not** build: players or rosters, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, auto-scheduler, leagues, discovery, a separate API. If a task seems to need one of these, stop and ask.
+**Milestone 2, live-ready:** seeded draw, manual scheduling with conflict warnings (slot picker), match status changes with notices and a small bulk tool (shift by N minutes, move pitch), CSV and print-friendly exports, tested database restore, reliability rehearsal.
 
-Cheap protections to keep: every team belongs to a club entity; every tournament belongs to an organiser; entries and matches carry statuses; all changes are audit-logged.
+Format: **exactly 16 teams in 4 pools of 4 per age group.** Structure is stored as data, but only this generator is built and verified.
+
+Do **not** build, even if convenient: players or rosters, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, leagues, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
+
+Cheap protections to keep: every team belongs to a club entity; every tournament belongs to an organiser; entries and matches carry statuses; all changes are audit-logged; saves are idempotent.
 
 ## Stack
 
 - TypeScript everywhere, pnpm monorepo.
-- Next.js app (server-rendered public pages, client-heavy organiser area). Confirm the version's cache invalidation behaviour before relying on it; a small spike for that requirement comes first.
-- PostgreSQL, Prisma, Prisma Migrate. Docker Compose for local Postgres.
-- Tailwind, shadcn/ui, React Hook Form, Zod, TanStack Query (organiser screens only).
-- Auth: a library with email magic link (e.g. Auth.js or Better Auth). Decision pending.
-- Testing: Vitest everywhere, Playwright for end-to-end.
-- CI: GitHub Actions.
-- Hosting: undecided; a simple platform host with managed Postgres and a CDN, region near New Zealand. Do not add AWS infrastructure, Terraform, SQS, Redis or a worker without being asked.
+- **Backend:** NestJS, REST, modular monolith. Renders the public pages as HTML. Swagger docs optional.
+- **Frontend (organiser app):** React with Vite, Tailwind, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod.
+- **Shared types:** `packages/schemas` holds Zod schemas and types used by both apps. No generated API client for now.
+- **Database:** PostgreSQL, Prisma, Prisma Migrate. Docker Compose for local Postgres.
+- **Auth:** email and password with hashed passwords, accounts created by hand. No outbound email in the MVP.
+- **Testing:** Vitest everywhere, Playwright for end-to-end.
+- **CI:** GitHub Actions.
+- **Hosting:** undecided. A simple host with managed Postgres and a CDN, region near New Zealand. Do not add AWS infrastructure, Terraform, SQS, Redis or a worker without being asked.
 
 ## Repository layout (target)
 
@@ -39,42 +44,73 @@ football-platform/
 │   │   └── requirements.md
 │   └── decisions/          # short decision records
 ├── apps/
-│   └── web/                # Next.js app, including src/server/services
+│   ├── api/                # NestJS
+│   └── web/                # React organiser app (Vite)
 ├── packages/
-│   └── engine/             # pure TypeScript domain rules, no I/O
+│   ├── engine/             # pure TypeScript domain rules, no I/O
+│   └── schemas/            # shared Zod schemas and types
 ├── pnpm-workspace.yaml
 └── package.json
 ```
 
 ## Architecture rules
 
-1. **Pure engine.** Standings, tiebreakers, fixture generation, bracket placeholder resolution, draw/pot logic, and schedule conflict detection live in `packages/engine` as pure functions. No database, framework, clock, or randomness without an injected seed.
-2. **Thin entry points.** Server actions and route handlers authorise, call a service, return. No business logic in components, actions, or handlers.
-3. **Services** in `apps/web/src/server/services` are framework-agnostic and are the only code that touches Prisma. They should be extractable into a separate API later.
+1. **Pure, shared engine.** Standings, tiebreakers, fixture generation, bracket placeholder resolution, draw/pot logic, and schedule conflict detection live in `packages/engine` as pure functions. No database, framework, clock, or randomness without an injected seed. The web app uses it for instant warnings and previews; the API re-checks and is the authority.
+2. **Thin controllers.** Controllers authorise, call a service, return. No business logic in controllers or React components.
+3. **Services** hold business logic and are the only code that touches Prisma.
 4. **Keep distinct:** fixtures (pairings), scheduling (time and pitch), and results (scores and status).
-5. **Rules are configuration.** Anything marked **[CONFIRM]** in the requirements (points, tiebreaker order, seeding map, forfeit score, cancelled-knockout outcome, standings visibility) is configurable data with a documented default, never a constant.
+5. **Rules are configuration.** Anything marked **[CONFIRM]** in the requirements (points, tiebreaker order, seeding map, forfeit score, cancelled-knockout handling, standings visibility) is configurable data with a documented default, never a constant.
 6. **Warn, don't block** for draw and schedule conflicts. The organiser can override; overrides are logged.
-7. **Preview before commit** for draw changes, score corrections that affect brackets, bulk operations, and withdrawals. Bulk operations are reversible as one unit.
-8. **Audit everything** that changes state: who, what, when, before and after.
-9. **Public site resilience.** Public pages are pre-rendered and cached, refreshed on change, with a published snapshot as fallback if the app or database is down. Poll every 30 to 60 seconds, no websockets.
-10. **Desk offline.** The score desk queues entries locally with idempotency keys and syncs on reconnect. Never lose an entered score.
+7. **Preview before commit** for draw changes, score corrections that affect brackets, bulk operations, and withdrawals. A bulk operation is reversed by applying the opposite operation.
+8. **Audit everything** that changes state: who, what, when, before and after. The log is written in full; there is no viewer screen yet.
+9. **Public site resilience.** The API renders public pages as HTML with link-preview metadata and short cache lifetimes. If the app or database is down, the CDN serves the last cached copy of each page, with a correct "last updated" time. Confirm this on the chosen host in the Phase 0 spike; if it does not work, publish rendered snapshots to object storage on every change instead. No websockets; no polling in the MVP.
+10. **Desk saves.** Every score save carries an idempotency key, shows saved or failed, retries automatically on a short drop, and keeps a failed entry on screen for manual retry. Never lose an entered score silently. There is no offline queue; the fallback is a printed match sheet entered in a batch.
 11. **Privacy.** Collect only adults' contact details. No children's data in the MVP. Do not add player fields, even optional ones.
 12. **Keep it boring.** Prefer simple, conventional solutions. Add dependencies and infrastructure only when a requirement demands them.
 
 ## Testing
 
 - The engine is tested exhaustively, including tiebreaker edge cases, bracket placeholder resolution, and corrections that cascade.
-- Build **golden-file tests** from the organiser's real draw and results once available: expected standings and bracket outcomes per age group. Until then, use invented data and mark the tests as provisional.
-- Playwright covers the critical flows: import teams, draw, generate fixtures, place matches, enter scores, public team page, bulk shift with notice.
-- Test the reliability scenarios from the requirements (offline desk, snapshot fallback) before any live use.
+- Build **golden-file tests** from the organiser's real draw and results once available. Until then, use invented data and mark those tests as provisional.
+- The dev seed script (4 age groups of 16 teams) includes deliberately messy rows: similar club names, a missing seed, same-club teams. Use it for development and tests only.
+- Playwright covers the critical flows: add teams, place pools, generate fixtures, enter scores (including a failed save and retry), public team page, and in milestone 2 the schedule and a bulk shift with notice.
+- Test the reliability scenarios (failed saves, CDN serve-stale or snapshot fallback, database restore) before any live use.
+
+## Build plan
+
+Do Phase 0 first. If a spike fails, record the decision and adjust before building on it. Each phase ends with something runnable.
+
+### Milestone 1: shadow-ready
+
+| Phase | Build | Done when |
+|---|---|---|
+| 0. Foundations | Monorepo, CI, Docker Postgres, empty apps, shared schemas. Two spikes: public HTML render with WhatsApp link preview and CDN serve-stale on origin error; hosting and region | Spike results recorded in `docs/decisions/` |
+| 1. Tournament and teams | Email/password login, tournament and age group setup, manual team add/edit/withdraw, club entities with duplicate warning, manual pool placement, dev seed script | Seed data loads and can be edited in the UI |
+| 2. Pool fixtures | Draw lock, pool fixture generation, audit log | Correct fixture counts; lock changes are logged |
+| 3. Standings engine | Configurable points and tiebreakers, golden-file tests | Standings match the reference on replayed results |
+| 4. Score desk | Fast entry, corrections, save state with retry, idempotent saves | Results entered quickly; a failed save is never lost silently |
+| 5. Brackets | Cup and Plate generation, placeholders, cascade on correction, change preview | Bracket outcomes match the reference for all age groups |
+| 6. Public site | Server-rendered pages, team pages, "last updated", link previews | Fast on throttled mobile; stays up when the API is down |
+| 7. Data load and shadow run | One-off script loading the organiser's teams, pools, schedule and results; correctness comparison | Correctness gate passes, or each difference is classified |
+
+### Milestone 2: live-ready
+
+| Phase | Build | Done when |
+|---|---|---|
+| 8. Seeded draw | Seeds, pots, reproducible draw, manual moves | Same random seed gives the same draw |
+| 9. Scheduling | Slot picker, manual placement, conflict warnings, overrides | One age group's schedule can be built |
+| 10. Match changes | Reschedule, postpone, cancel (manual forfeit/slot handling), notices, bulk shift and move-pitch with preview | A pitch-closure scenario takes a few taps |
+| 11. Export and restore | CSV and print-friendly page; database restore tested | A restore into a clean database works |
+| 12. Rehearsal | Reliability test, parent findability test, organiser sign-off | Exit criteria in the requirements pass |
+
+If time runs short in milestone 2, cut notices' targeting and the bulk tool's second operation before cutting reliable saves or the serve-stale fallback.
 
 ## Working agreements
 
-- Work in small vertical slices that can be shadow-tested early. Suggested order: tournament and teams (import), draw, pool fixtures, standings engine against golden data, score desk, brackets and placeholders, manual scheduling, public site with snapshots, match changes and bulk tool, exports, reliability rehearsal.
-- Reference requirement IDs (e.g. `G5`, `I8`) in commits and tests.
+- Work in small vertical slices. Reference requirement IDs (e.g. `G5`, `I8`) in commits and tests.
 - When a rule is unconfirmed, implement it as configuration with the documented default, note it in `docs/decisions/`, and do not guess silently.
 - When a requirement conflicts with this file, ask before proceeding.
-- No code or schema work on out-of-scope features, even if it seems convenient.
+- No code or schema work on deferred features.
 
 ## Commands
 
@@ -82,4 +118,4 @@ To be filled in once the repo is scaffolded (install, dev, test, lint, migrate, 
 
 ## Open items
 
-See section 8 of `docs/product/requirements.md` for questions that only the organiser can answer. Hosting provider, auth library, and Next.js caching behaviour are decided during the first spike.
+See section 8 of `docs/product/requirements.md` for questions only the organiser can answer. The organiser's tiebreakers, seeding map, and sample data (teams, pools, schedule, results) are needed by Phase 3. Review NZ Privacy Act 2020 obligations for adults' contact details before loading real data.
