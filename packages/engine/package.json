@@ -1,0 +1,24 @@
+{
+  "name": "@football/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure domain rules: standings, tiebreakers, fixtures, brackets, draw, conflicts. No I/O, no clock, no unseeded randomness.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
