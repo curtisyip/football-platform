@@ -92,7 +92,7 @@ M1 = Milestone 1 (shadow-ready), M2 = Milestone 2 (live-ready).
 1. *Unplaced*: exists, no time or pitch.
 2. *Placed*: has a pitch and time.
 3. *In progress*, then *finished* (has a result), or *not played* (forfeit or no-show, with a recorded outcome).
-4. In M2: *postponed* (no new time yet), *rescheduled* (new placement, old one kept in the change record), *cancelled*.
+4. In M2: *postponed* (no new time yet), a *reschedule* is not a status: it gives the fixture a new placement and records a match change, *cancelled*.
 
 Placement and status are independent: a fixture can be placed but not played, or finished and later moved in the record only through a logged correction.
 
@@ -137,6 +137,7 @@ A placeholder such as "Winner of Cup QF2" resolves only when that fixture has a 
 - **Tiebreaker order and the last-resort rule** (manual decision, drawing of lots). **[CONFIRM]**
 - **Withdrawal after lock:** replace from a waitlist, or leave the pool short? Not needed in M1; the model keeps the fixtures and flags them.
 - **Forfeit score and cancelled-knockout handling.** **[CONFIRM]**
+- **Three-way ties on points:** whether head-to-head is repeated among the teams still tied. **[CONFIRM]**
 - **Whether the rule set varies by age group** (for example a different match duration for U9). The model assumes tournament-level settings with standings visibility per age group; moving more settings to age-group level is a small change.
 
 ## 9. Mapping to requirements

@@ -66,51 +66,36 @@ Per age group (U9, U10, U11, U12), as understood so far. **[Unverified: confirm 
 
 ## 8. MVP scope
 
-**Organiser accounts and roles.** Organiser logins, plus a lighter score-entry role for volunteers.
+The MVP is delivered in two milestones. Requirement IDs refer to `requirements.md`.
 
-**Team entry (Option A).** The organiser enters teams or imports a CSV (club, team name, age group, contact, optional seed) with validation and a preview step. Entries carry a status (e.g. confirmed, withdrawn) and belong to a club entity, even if that club is only a name on an imported row. No player rosters.
+### Milestone 1: shadow-ready
 
-**Seeded draw with manual adjustment.**
-- Teams are ranked and placed into pools using pots (seeds 1-4 in pot 1, and so on), with random or snake order within a pot.
-- Same-club teams in one pool trigger a warning, not a block.
-- Falls back to a random or constrained draw if no seeds exist.
-- Every draw change is logged (who, what, when), and the draw can be locked once fixtures are published.
+Enough to replay the Elite Cup and pass the correctness gate.
 
-**Automatic fixtures and brackets.** Pool fixtures, empty Cup and Plate bracket structures, and placeholders ("Winner QF1 vs Winner QF2") that resolve automatically as results arrive.
+- **Accounts.** Email and password login for the organiser and desk volunteers, accounts created by hand. No outbound email.
+- **Setup and teams.** Tournament, age groups, pitches; manual team entry with club entities and a duplicate-name warning; no player rosters.
+- **Pools.** Manual pool placement, or loading an existing draw by script. The Elite Cup draw has already happened.
+- **Fixtures and brackets.** Automatic pool fixtures; empty Cup and Plate brackets with placement games; placeholders ("Winner QF1") that resolve as results arrive, including cascading corrections.
+- **Standings.** Configurable points and tiebreaker order; standings visibility configurable per age group.
+- **Score desk.** One central desk, fast entry, corrections with a change preview, forfeit and extra-time/penalty states, reliable saves (saved or failed, retry, idempotent), and a printed match sheet as the fallback. No offline mode.
+- **Public site.** Mobile-first, server-rendered pages for tournament, age group, pool, bracket and fixtures; a stable shareable URL and a working WhatsApp preview for every team; "last updated" stamp and refresh control; the CDN serves the last cached copy if the application is down.
+- **Audit log.** Draw, score and status changes recorded in full.
+- **One-off data load.** A script loads the organiser's teams, pools, schedule and results.
 
-**Standings.** Configurable tiebreaker order (e.g. head-to-head, goal difference, goals scored, then a final rule). Standings display is configurable per age group, because public ranking of the youngest ages may be unwanted. **[Unverified: check NZ Football guidance.]**
+### Milestone 2: live-ready
 
-**Manual match placement.** Organiser places matches on times and pitches. Live conflict warnings (team double-booked, pitch overlap, insufficient rest gap) that can be overridden. Rest gap is a configurable setting.
+What an organiser needs to run a real event.
 
-**Central score desk.** One desk enters all scores. Match states: scheduled, in progress, finished, not played (forfeit/no-show), and extra time or penalties for knockout games. Corrections recompute standings and downstream placeholders, show what changed before it affects a resolved bracket, and are audit-logged.
-
-**Match changes and notices.**
-- Explicit statuses: rescheduled, postponed, cancelled.
-- Changing a match drafts a notice the organiser can edit, send or skip, defaulting to on during live days.
-- Match-specific notices appear on the affected teams' pages and on the match; tournament-wide notices appear as a banner on every public page.
-- Old times are shown struck through with a "changed" marker and timestamp.
-- **Bulk tool** with named operations (shift a time range by N minutes, move a pitch's matches to another pitch, cancel or postpone a selection), a preview of changes and conflicts, one combined notice, undo as a single unit, and protection for matches in progress or finished.
-- Downstream flags where a shifted pool match now finishes after a dependent playoff starts.
-
-**Public site.**
-- Mobile-first, light pages that work on weak signal.
-- Pools, fixtures with times and pitches, results, standings (where enabled) and brackets.
-- A stable, shareable URL per team, pool and bracket that previews well in WhatsApp.
-- "My team" shortcut stored on the device, with no parent accounts.
-- "Last updated" stamp and visible change markers.
-
-**Reliability and fallback.** Export of schedule, results and standings (paper/spreadsheet backup), a second person able to enter scores, and a documented plan for the desk losing connectivity.
+- **Seeded draw** with pots, reproducible random order, manual adjustment, and a lock.
+- **Manual scheduling** with a slot picker and conflict warnings (team, pitch, rest gap, playoff before feeder).
+- **Match changes.** Reschedule, postpone and cancel as explicit statuses; drafted notices on the match, the teams' pages and a tournament banner; a small bulk tool (shift a time range by N minutes, move a pitch's matches) with preview and one combined notice, reversed by the opposite operation. Cancelled knockout matches are handled by a manual forfeit or slot decision, logged.
+- **Exports.** CSV and a print-friendly page.
+- **Backup.** Automated database backups with a tested restore.
+- **Reliability rehearsal** and organiser sign-off.
 
 ## 9. Deferred (not in MVP)
 
-- Club accounts, club-owned player lists, and age/ID verification.
-- Online registration (phase two): clubs register via club admin and/or individual coach, access open or invite-only (shared code first), approval manual or auto-accept until the cap with a waitlist, per tournament.
-- Online payment (manual paid/unpaid flag first).
-- Pitch-side volunteer score entry.
-- Push, SMS or email notifications to parents.
-- Auto-scheduler.
-- Player stats, profiles, cross-tournament history.
-- League and season management; discovery and matchmaking.
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login; club accounts, club-owned player lists and age/ID verification; pitch-side score entry; offline desk mode; notifications to parents; online payments; auto-scheduler; CSV import screen; club merge; drag-and-drop scheduling; audit log viewer; generated PDF; outcome-rule engine for cancelled matches; revert-as-a-unit for bulk changes; "my team" shortcut; automatic polling; player stats, profiles and cross-tournament history; league and season management; discovery and matchmaking.
 
 ## 10. Exit criteria for the shadow run
 
@@ -181,3 +166,8 @@ Later horizons: club accounts and player records, then cross-tournament player i
 - Communication: notice board and match-change notices in the MVP; no push/SMS yet.
 - Match changes: organiser-driven, with bulk tools.
 - Expansion path: deepen tournaments first.
+- Stack: TypeScript, NestJS API (renders public pages) and React organiser app, PostgreSQL with Prisma, shared pure rules engine. See `docs/decisions/0001-stack-and-scope.md`.
+- MVP format: exactly 16 teams in 4 pools of 4 per age group.
+- MVP delivered in two milestones: shadow-ready, then live-ready.
+- Login: email and password for the MVP; magic link arrives with online registration.
+- Offline desk mode, CSV import screen and the bulk tool's extra operations deferred.

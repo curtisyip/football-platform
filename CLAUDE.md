@@ -27,7 +27,7 @@ Cheap protections to keep: every team belongs to a club entity; every tournament
 - **Frontend (organiser app):** React with Vite, Tailwind, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod.
 - **Shared types:** `packages/schemas` holds Zod schemas and types used by both apps. No generated API client for now.
 - **Database:** PostgreSQL, Prisma, Prisma Migrate. Docker Compose for local Postgres.
-- **Auth:** email and password with hashed passwords, accounts created by hand. No outbound email in the MVP.
+- **Auth:** email and password with hashed passwords, accounts created by hand, httpOnly same-site cookie sessions. Serve the organiser app and the API from the same origin (API under a path prefix, or a reverse proxy) so no CORS is needed and no tokens live in browser JavaScript. Add CSRF protection. No outbound email in the MVP.
 - **Testing:** Vitest everywhere, Playwright for end-to-end.
 - **CI:** GitHub Actions.
 - **Hosting:** undecided. A simple host with managed Postgres and a CDN, region near New Zealand. Do not add AWS infrastructure, Terraform, SQS, Redis or a worker without being asked.
@@ -86,13 +86,13 @@ Do Phase 0 first. If a spike fails, record the decision and adjust before buildi
 | Phase | Build | Done when |
 |---|---|---|
 | 0. Foundations | Monorepo, CI, Docker Postgres, empty apps, shared schemas. Two spikes: public HTML render with WhatsApp link preview and CDN serve-stale on origin error; hosting and region | Spike results recorded in `docs/decisions/` |
-| 1. Tournament and teams | Email/password login, tournament and age group setup, manual team add/edit/withdraw, club entities with duplicate warning, manual pool placement, dev seed script | Seed data loads and can be edited in the UI |
-| 2. Pool fixtures | Draw lock, pool fixture generation, audit log | Correct fixture counts; lock changes are logged |
+| 1. Tournament and teams | Email/password login, tournament and age group setup, manual team add/edit/withdraw, club entities with duplicate warning, manual pool placement, dev seed script, audit entries written for every state change from this phase on | Seed data loads and can be edited in the UI |
+| 2. Pool fixtures | Draw lock, pool fixture generation | Correct fixture counts; lock changes are logged |
 | 3. Standings engine | Configurable points and tiebreakers, golden-file tests | Standings match the reference on replayed results |
 | 4. Score desk | Fast entry, corrections, save state with retry, idempotent saves | Results entered quickly; a failed save is never lost silently |
 | 5. Brackets | Cup and Plate generation, placeholders, cascade on correction, change preview | Bracket outcomes match the reference for all age groups |
 | 6. Public site | Server-rendered pages, team pages, "last updated", link previews | Fast on throttled mobile; stays up when the API is down |
-| 7. Data load and shadow run | One-off script loading the organiser's teams, pools, schedule and results; correctness comparison | Correctness gate passes, or each difference is classified |
+| 7. Data load and shadow run | One-off script (C7): loads teams and pools, locks the draw so fixtures are generated, matches the organiser's schedule and result rows to the generated fixtures and reports mismatches; correctness comparison | Correctness gate passes, or each difference is classified |
 
 ### Milestone 2: live-ready
 
@@ -119,4 +119,4 @@ To be filled in once the repo is scaffolded (install, dev, test, lint, migrate, 
 
 ## Open items
 
-See section 8 of `docs/product/requirements.md` for questions only the organiser can answer. The organiser's tiebreakers, seeding map, and sample data (teams, pools, schedule, results) are needed by Phase 3. Review NZ Privacy Act 2020 obligations for adults' contact details before loading real data.
+See section 8 of `docs/product/requirements.md` for questions only the organiser can answer. The organiser's tiebreakers, seeding map, and sample data (teams, pools, schedule, results) are needed by Phase 3. Review NZ Privacy Act 2020 obligations for adults' contact details before loading real data. Three-way tie handling is set by the organiser's answer (requirement H1).

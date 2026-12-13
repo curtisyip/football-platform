@@ -5,15 +5,15 @@ Status: accepted (planning stage). Date: 13 December 2026.
 ## Decisions
 
 1. **NestJS backend and React frontend, TypeScript throughout.** Chosen over a lean single Next.js app and over Kotlin or Go. Reason: it matches the stack used at the author's current company, so the project doubles as practice on it.
-2. **Public pages are rendered by the API as HTML**, with snapshots published to object storage behind a CDN. Reason: a client-rendered SPA fails the WhatsApp link-preview and weak-signal requirements, and a snapshot keeps the public site alive if the API or database fails.
-3. **Shared pure engine package** used by both apps. Reason: instant conflict warnings, previews, and offline desk behaviour in the browser, with the server as the authority.
+2. **Public pages are rendered by the API as HTML**, with snapshots published to object storage behind a CDN. *(Amended: CDN serve-stale first, snapshots only as the fallback; see the trimming amendment.)* Reason: a client-rendered SPA fails the WhatsApp link-preview and weak-signal requirements, and a snapshot keeps the public site alive if the API or database fails.
+3. **Shared pure engine package** used by both apps. Reason: instant conflict warnings, and previews in the browser *(offline desk behaviour was later deferred)*, with the server as the authority.
 4. **MVP format is exactly 16 teams in 4 pools of 4 per age group.** Structure is data; other formats become new generators later.
 5. **CSV import is deferred** to after export and backup, built against the organiser's real sample data. Phase 1 uses manual entry and a dev seed script.
 6. **Deferred infrastructure:** SQS, worker, Redis, Cognito, Terraform, ECS. Reason: no requirement needs them in the MVP, and cost and setup are high for a free tool.
 
 ## Costs accepted
 
-- Two apps mean more glue (auth, CORS, generated client, deployment).
+- Two apps mean more glue (auth, deployment, shared schemas; CORS avoided by serving both from one origin).
 - A separate server-rendering path for public pages must be built in the API.
 - Phase sizes are estimates; scheduling and the bulk tool are the likeliest overruns.
 
@@ -47,3 +47,15 @@ Removed or simplified:
 - Generated API client replaced by shared Zod schemas.
 
 Revisit when: another organiser needs to load their own teams (import UI), online registration starts (magic link, emails), the shadow run shows a need for any deferred item, or the CDN spike fails.
+
+## Amendment: clarifications after the first-session review
+
+- **Desk accounts (A2)** move to Milestone 1. Accounts are created by hand; in the shadow run the developer or organiser enters replayed scores.
+- **Reschedule** is a new placement plus a match change record, not a status. Statuses are scheduled, in progress, finished, not played, and (Milestone 2) postponed and cancelled.
+- **C4 (edit a team after the draw)** and **J9 (last-updated and refresh)** are Milestone 1.
+- **Audit entries** are written from Phase 1 onward, not Phase 2.
+- **Settings scope:** all rule settings are tournament-level, including forfeit score and the seeding map; only standings visibility is per age group.
+- **Data load script (C7)** locks the draw so the generator creates fixtures, then matches the organiser's schedule and results to them and reports mismatches.
+- **Sessions and CORS:** httpOnly same-site cookie sessions, with the organiser app and API on the same origin, so no CORS and no tokens in browser JavaScript.
+- **Three-way ties:** head-to-head uses only the tied teams and is reapplied to the teams still tied (default, **[CONFIRM]** with the organiser).
+- **Stale text:** `product-brief.md` in the repo should be the milestone version; N3 now names CDN serve-stale as primary.

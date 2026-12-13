@@ -12,9 +12,9 @@ Deliver a web-based tournament management tool, proven first by a **shadow run**
 
 ## 1a. Milestones
 
-**Milestone 1, shadow-ready.** Enough to replay the Elite Cup and pass the correctness gate: A1, A3, B1-B4, C2, C3, C5, C6, D3-D6, E1-E5, G1-G5, H1-H3, J1-J3, J5-J8, L1, plus a one-off data load script (teams, pool placement, and the organiser's existing schedule and results).
+**Milestone 1, shadow-ready.** Enough to replay the Elite Cup and pass the correctness gate: A1-A3, B1-B4, C2-C7, D3-D6, E1-E5, G1-G5, H1-H3, J1-J3, J5-J9, L1, including the data load script (C7).
 
-**Milestone 2, live-ready.** What an organiser needs to run a real event: D1 and D2 (seeded draw), F1-F4 (scheduling), I1-I9 (match changes, notices, bulk tool), K1 (exports), A2 (desk accounts created by hand), tested backup restore, and the reliability rehearsal.
+**Milestone 2, live-ready.** What an organiser needs to run a real event: D1 and D2 (seeded draw), F1-F4 (scheduling), I1-I9 (match changes, notices, bulk tool), K1 (exports), tested backup restore, and the reliability rehearsal.
 
 IDs marked *(Deferred)* are intentionally not in either milestone.
 
@@ -45,14 +45,14 @@ Permissions are checked per action in the service layer, not in the UI.
 ### A. Accounts
 
 - **A1** As an organiser or desk volunteer, I sign in with email and password (standard library, hashed passwords). Accounts are created by hand by the developer or organiser. *(Magic-link login is deferred to online registration.)*
-- **A2** The organiser creates desk volunteer accounts by hand. *(Invitation email flow deferred.)*
+- **A2** *(Milestone 1.)* The organiser creates desk volunteer accounts by hand. In the shadow run the developer or organiser enters replayed scores. *(Invitation email flow deferred.)*
 - **A3** Every tournament belongs to one organiser; a user cannot read or edit another organiser's tournament. *Test:* cross-tenant access returns not found.
 
 ### B. Tournament setup
 
 - **B1** I can create a tournament with name, dates, venue(s), and pitches.
 - **B2** I can add age groups, each with a team cap, pool count, and bracket format. Default: 16 teams, 4 pools, Cup 8, Plate 8. The MVP generator supports only 16 teams in 4 pools of 4; structure is stored as data so other formats can be added later as new generators.
-- **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order **[CONFIRM]**, minimum rest gap between a team's matches, and match duration.
+- **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
 - **B4** I can set per age group whether standings are shown publicly. Default: shown. **[CONFIRM]**
 
 ### C. Teams
@@ -63,6 +63,7 @@ Permissions are checked per action in the service layer, not in the UI.
 - **C4** I can edit a team after the draw. Changes that affect fixtures show their consequences before saving (see D4).
 - **C5** No player data is collected or stored.
 - **C6** A development seed script generates 4 age groups of 16 teams, including deliberately messy rows (similar club names, a missing seed, same-club teams). It is for development and tests only.
+- **C7** *(Milestone 1.)* The data load script loads the organiser's teams and pool placement, locks the draw so the generator creates fixtures, then matches the organiser's schedule and result rows to the generated fixtures (by age group, pool and team pair) and applies placements and results. Rows that match no generated fixture, and generated fixtures with no matching row, are reported as mismatches; this doubles as a check on fixture generation.
 
 ### D. Draw
 
@@ -99,13 +100,13 @@ Permissions are checked per action in the service layer, not in the UI.
 
 ### H. Standings
 
-- **H1** Pool standings compute from finished matches using the configured points and tiebreaker order. Default order **[CONFIRM]**: points, head-to-head points, head-to-head goal difference, overall goal difference, goals scored, then manual decision.
+- **H1** Pool standings compute from finished matches using the configured points and tiebreaker order. Default order **[CONFIRM]**: points, head-to-head points, head-to-head goal difference, head-to-head goals scored, overall goal difference, goals scored, then manual decision. When more than two teams are tied on points, the head-to-head criteria use only the matches among the tied teams; if that separates some teams but not all, the head-to-head criteria are reapplied to the teams still tied before moving on. **[CONFIRM]**
 - **H2** If teams are still tied after all rules, the organiser is prompted to resolve the tie, and the decision is logged.
 - **H3** Standings are computed by the pure engine package, with no database access, and are exhaustively unit-tested.
 
 ### I. Match changes, notices, bulk tool
 
-- **I1** I can reschedule (new time/pitch), postpone (no new time yet), or cancel a match. Each is an explicit status.
+- **I1** I can reschedule, postpone, or cancel a match. *Postponed* (no new time yet) and *cancelled* are match statuses. A *reschedule* gives the match a new placement and records a match change with the old and new time and pitch; it is not a separate status.
 - **I2** Changing a match drafts a notice (editable text). I can send or skip it. Default is send during live days.
 - **I3** Match notices appear on the match and on the pages of the teams involved. A tournament-wide notice appears as a banner on every public page.
 - **I4** The public site shows the old time struck through, the new time, and when it changed.
@@ -145,7 +146,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 |---|---|
 | N1 | Public page loads under 2 seconds on a throttled mobile connection (approx. 3G Fast), with under 150 KB of JavaScript on first load **[target]** |
 | N2 | Public pages work with JavaScript disabled for core content (fixtures, results) |
-| N3 | Public site stays readable if the app or database is down (snapshot fallback) |
+| N3 | Public site stays readable if the application or database is down: the CDN serves the last cached pages (snapshots in object storage if the Phase 0 spike shows serve-stale is not available) |
 | N4 | Rehearsal load: 190 matches, ~64 teams, 500 concurrent public viewers, desk entering 1 score every 10 seconds, no errors **[target]** |
 | N5 | An entered score is never lost silently: a failed save stays visible and retryable |
 | N6 | Saving a score updates the public pages within 60 seconds under normal conditions |
@@ -179,7 +180,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 
 ## 8. Open items for the organiser
 
-Tiebreaker order; points system; pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker.
+Tiebreaker order; points system; pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
 
 ## 9. Deferred
 
