@@ -125,7 +125,7 @@ Permissions are checked per action in the service layer, not in the UI.
 - **J5** Every page shows a "last updated" time and any active notices.
 - **J6** Standings are hidden for age groups where B4 is off; scores are still shown.
 - **J7** Public pages are rendered as HTML by the API and served through a CDN, with short cache lifetimes, and are refreshed when the organiser saves a change.
-- **J8** If the application or database is unavailable, the CDN serves the last cached copy of each public page (serve-stale on origin error), with the correct "last updated" time. Confirm this works on the chosen host in the Phase 0 spike; if it does not, publish a snapshot of rendered pages to object storage on every change as the fallback.
+- **J8** If the application or database is unavailable, the CDN serves the last cached copy of each public page (serve-stale on origin error), with the correct "last updated" time. Confirm this works on the chosen host in the hosting spike at the start of Phase 6 (decision 0002); if it does not, publish a snapshot of rendered pages to object storage on every change as the fallback.
 - **J9** Each page shows a "last updated" time and a refresh control. *(Automatic polling every 30 to 60 seconds is deferred; it is cheap to add.)*
 
 ### K. Export and fallback
@@ -146,7 +146,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 |---|---|
 | N1 | Public page loads under 2 seconds on a throttled mobile connection (approx. 3G Fast), with under 150 KB of JavaScript on first load **[target]** |
 | N2 | Public pages work with JavaScript disabled for core content (fixtures, results) |
-| N3 | Public site stays readable if the application or database is down: the CDN serves the last cached pages (snapshots in object storage if the Phase 0 spike shows serve-stale is not available) |
+| N3 | Public site stays readable if the application or database is down: the CDN serves the last cached pages (snapshots in object storage if the Phase 6 hosting spike shows serve-stale is not available) |
 | N4 | Rehearsal load: 190 matches, ~64 teams, 500 concurrent public viewers, desk entering 1 score every 10 seconds, no errors **[target]** |
 | N5 | An entered score is never lost silently: a failed save stays visible and retryable |
 | N6 | Saving a score updates the public pages within 60 seconds under normal conditions |
