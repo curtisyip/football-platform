@@ -146,7 +146,7 @@ A placeholder such as "Winner of Cup QF2" resolves only when that fixture has a 
 |---|---|
 | User, Desk access | A1 to A3 |
 | Tournament, Age group, Pitch, Rule set | B1 to B4 |
-| Club, Team entry | C1 to C6 |
+| Club, Team entry | C1 to C7 |
 | Pool placement, Draw lock | D1 to D6 |
 | Fixture, Side, Placeholder rule | E1 to E5 |
 | Placement, Conflicts | F1 to F4 |
