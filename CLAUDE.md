@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for AI-assisted development on this repository. Read this first, then `docs/product/product-brief.md`, `docs/product/requirements.md`, and `docs/decisions/`.
+Guidance for AI-assisted development on this repository. Read this first, then `docs/product/product-brief.md`, `docs/product/requirements.md`, `docs/product/domain-model.md`, and `docs/decisions/`.
 
 ## Project
 
@@ -41,7 +41,8 @@ football-platform/
 ├── docs/
 │   ├── product/
 │   │   ├── product-brief.md
-│   │   └── requirements.md
+│   │   ├── requirements.md
+│   │   └── domain-model.md
 │   └── decisions/          # short decision records
 ├── apps/
 │   ├── api/                # NestJS
