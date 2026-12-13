@@ -141,6 +141,7 @@ Daily:
 | Migration status / apply in deployed envs | `pnpm --filter @football/api db:status`, `db:deploy` |
 | Regenerate Prisma client | `pnpm --filter @football/api db:generate` |
 | Stop Postgres | `docker compose stop` |
+| Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
 
 CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations and tests on pushes to `main` and on pull requests. End-to-end tests (Playwright) are not set up yet.
 
