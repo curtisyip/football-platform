@@ -59,3 +59,13 @@ Revisit when: another organiser needs to load their own teams (import UI), onlin
 - **Sessions and CORS:** httpOnly same-site cookie sessions, with the organiser app and API on the same origin, so no CORS and no tokens in browser JavaScript.
 - **Three-way ties:** head-to-head uses only the tied teams and is reapplied to the teams still tied (default, **[CONFIRM]** with the organiser).
 - **Stale text:** `product-brief.md` in the repo should be the milestone version; N3 now names CDN serve-stale as primary.
+
+## Amendment: link-preview cards are best effort
+
+Decision: a working link-preview card (title, description and image shown in WhatsApp or other apps) is no longer an MVP requirement. Pages keep their Open Graph tags and default image, which already exist and are covered by tests, but no spike, rehearsal or acceptance test checks a real preview card. Stable, shareable URLs (J2) remain required.
+
+Reason: a link works whether or not a card appears, so a missing card does not stop a parent reaching their team's page. Verifying cards needs a public URL, which would pull hosting forward for a nice-to-have.
+
+Effect on decision 2: server rendering still stands on the weak-signal and no-JavaScript requirements (N1, N2) and on the CDN fallback (J8).
+
+Revisit when: the site is public and organisers or parents ask for cards, or cards turn out not to appear.

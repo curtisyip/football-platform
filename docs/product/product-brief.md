@@ -78,7 +78,7 @@ Enough to replay the Elite Cup and pass the correctness gate.
 - **Fixtures and brackets.** Automatic pool fixtures; empty Cup and Plate brackets with placement games; placeholders ("Winner QF1") that resolve as results arrive, including cascading corrections.
 - **Standings.** Configurable points and tiebreaker order; standings visibility configurable per age group.
 - **Score desk.** One central desk, fast entry, corrections with a change preview, forfeit and extra-time/penalty states, reliable saves (saved or failed, retry, idempotent), and a printed match sheet as the fallback. No offline mode.
-- **Public site.** Mobile-first, server-rendered pages for tournament, age group, pool, bracket and fixtures; a stable shareable URL and a working WhatsApp preview for every team; "last updated" stamp and refresh control; the CDN serves the last cached copy if the application is down.
+- **Public site.** Mobile-first, server-rendered pages for tournament, age group, pool, bracket and fixtures; a stable shareable URL for every team, with best-effort link-preview metadata (a guaranteed WhatsApp preview card is not in the MVP); "last updated" stamp and refresh control; the CDN serves the last cached copy if the application is down.
 - **Audit log.** Draw, score and status changes recorded in full.
 - **One-off data load.** A script loads the organiser's teams, pools, schedule and results.
 
