@@ -1,5 +1,6 @@
 import { healthResponseSchema } from "@football/schemas";
 import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,10 +9,10 @@ import { configureApp } from "../src/configure-app.js";
 import { DATABASE_URL } from "../src/database/database.constants.js";
 
 // Needs the local database (docker compose up -d) or DATABASE_URL in CI.
-async function startApp(databaseUrl?: string): Promise<INestApplication> {
+async function startApp(databaseUrl?: string): Promise<NestExpressApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (databaseUrl) builder = builder.overrideProvider(DATABASE_URL).useValue(databaseUrl);
-  const app = (await builder.compile()).createNestApplication();
+  const app = (await builder.compile()).createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
   return app;
