@@ -119,7 +119,7 @@ Permissions are checked per action in the service layer, not in the UI.
 ### J. Public site
 
 - **J1** Public pages: tournament home, age group, pool, bracket, fixtures by day and pitch, and a team page. No login.
-- **J2** Each team, pool and bracket has a stable, shareable URL whose link preview (title, description, image) works in WhatsApp.
+- **J2** Each team, pool and bracket has a stable, shareable URL. Pages include link-preview metadata (title, description, image) on a best-effort basis; a working preview card in WhatsApp or other apps is not an MVP acceptance requirement and is not tested in any spike or rehearsal.
 - **J3** A team page shows that team's next match first, then its pool fixtures, results, standings position, and bracket path including placeholders.
 - **J4** *(Deferred: parents use the stable team URL, which they can bookmark or pin in WhatsApp.)*
 - **J5** Every page shows a "last updated" time and any active notices.
@@ -184,4 +184,4 @@ Tiebreaker order; points system; pool-to-bracket seeding; consolation path detai
 
 ## 9. Deferred
 
-Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts and player records, leagues, discovery.
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts and player records, leagues, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).

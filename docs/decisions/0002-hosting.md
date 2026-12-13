@@ -1,0 +1,77 @@
+# 0002: Hosting and public-site caching (Phase 0 spike B)
+
+Status: **proposed**, research only. No accounts created. Date: 13 December 2026.
+
+To be completed with spike results before it is accepted. The requirements this serves: J7, J8, N3, N12, N13, and the same-origin auth rule in CLAUDE.md.
+
+## What we need
+
+- App (NestJS) and managed Postgres in the same region, as close to New Zealand as possible (N13).
+- Daily database backups with a restore we can test (N12).
+- A CDN in front of the public pages that serves the last good copy when the app or database fails (J8), with a correct "last updated" time.
+- One origin for the organiser app and the API (cookie sessions, no CORS).
+- Low cost for a hobby project; no AWS, Terraform, Redis or workers.
+
+## Findings
+
+1. **Fly.io is out.** Fly is closing its Sydney region: Managed Postgres moves to Singapore from 15 January 2027, and other workloads from 1 February 2027 ([Fly changelog, 10 Dec 2026](https://fly.io/changelog/2027-region-consolidation.md)).
+2. **Render, Railway and Koyeb have no Sydney region.** The nearest is Singapore ([Render](https://render.com/docs/regions), [Railway](https://docs.railway.com/deployments/regions), [Koyeb](https://www.koyeb.com/docs/databases)). Workable, but it adds latency to every desk save and doesn't meet N13 as written.
+3. **DigitalOcean has Sydney for both.** App Platform lists SYD for dynamic apps ([availability](https://docs.digitalocean.com/products/app-platform/details/availability/)), and Managed PostgreSQL is available in SYD1 ([availability](https://docs.digitalocean.com/products/databases/postgresql/details/availability/index.html.md)). DigitalOcean documents putting an external CDN such as Cloudflare in front of an App Platform app ([guide](https://docs.digitalocean.com/products/app-platform/how-to/configure-external-cdn/)).
+4. **Cloudflare details that change our headers:**
+   - Cloudflare does not cache HTML by default; a Cache Rule is needed ([default behaviour](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/)).
+   - **`s-maxage` disables `stale-while-revalidate` and `stale-if-error`** ([Cache-Control](https://developers.cloudflare.com/cache/concepts/cache-control/)). This is standard HTTP behaviour (`s-maxage` implies `proxy-revalidate`), so the Spike A header has to change whichever CDN we use.
+   - `stale-if-error` fires when the origin *returns* a 5xx: our 503 when the database is down.
+   - It is **not documented** for an origin that cannot be reached (Cloudflare's own 52x errors, i.e. the app is down). Always Online covers that case, but enabling it makes Cloudflare ignore `stale-if-error` ([Always Online](https://developers.cloudflare.com/cache/how-to/always-online/)). This is the main thing the spike must test.
+   - `Cloudflare-CDN-Cache-Control` / `CDN-Cache-Control` set the CDN's caching separately from the browser's, and can carry `stale-if-error` ([CDN-Cache-Control](https://developers.cloudflare.com/cache/concepts/cdn-cache-control/)).
+5. **Bunny CDN is a documented alternative for the app-down case.** It has a pull-zone "Stale Cache: While Origin Offline" option ([announcement](https://bunny.net/blog/introducing-stale-cache-more-efficient-cache-handling/)), PoPs in Auckland and Sydney ([network](https://bunny.net/network/australia)), and Asia/Oceania traffic at about US$0.03/GB ([pricing](https://docs.bunny.net/cdn/pricing)). It also gives a `*.b-cdn.net` hostname, so a spike needs no domain.
+
+Prices are approximate and must be checked before signing up. Sources disagree in places.
+
+## Options
+
+| Option | Region | Serve-stale | Rough cost / month |
+|---|---|---|---|
+| **A. DigitalOcean App Platform + DO Managed Postgres + Cloudflare (free)** | Sydney | DB down: documented. App down: unproven | ~US$5 app + ~US$15 DB, plus a domain |
+| **B. Same as A, with Bunny CDN instead of Cloudflare** | Sydney | DB down and app down: documented option | ~US$20 plus cents of CDN traffic (US$1 minimum) |
+| C. Render or Railway in Singapore + Cloudflare | Singapore | As A | Similar |
+| D. Fly.io | Sydney closing Q1 2027 | — | Ruled out |
+
+## Recommendation
+
+**DigitalOcean App Platform and Managed PostgreSQL in Sydney**, with the CDN chosen by the spike:
+
+1. Try **Cloudflare first** (free, most widely used, NZ PoPs).
+2. If it does not serve stale when the app is down, use **Bunny**.
+3. If neither works, fall back to snapshots in object storage (J8).
+
+App Platform can also route several components on one domain (API and public pages at one path, the organiser app's static build at another), which would give us the same origin. **To confirm in the spike.**
+
+## Spike plan (needs accounts: your decision)
+
+Setup, on the smallest plans, torn down or kept afterwards as you prefer:
+
+1. One App Platform app in SYD running the current API, plus a dev-size Postgres in SYD1.
+2. Fix the public-page headers first:
+   - `Cache-Control: public, max-age=0` for browsers.
+   - `CDN-Cache-Control: max-age=30, stale-while-revalidate=30, stale-if-error=86400` for the CDN, with no `s-maxage`.
+3. A CDN in front of the public paths only: a Cloudflare Cache Rule with Always Online off, or a Bunny pull zone with "While Origin Offline" on.
+
+Tests, each recorded with the headers seen (`cf-cache-status` or Bunny's equivalent) and timings:
+
+| # | Test | Pass when |
+|---|---|---|
+| 1 | Fetch `/spike/team` twice through the CDN | Second fetch is a cache hit |
+| 2 | After 30 s, fetch again | Fresh page within about 60 s (N6) |
+| 3 | Stop the database, wait past 30 s, fetch | Last good copy served, with its old "last updated" time |
+| 4 | Stop the app, wait past 30 s, fetch | Last good copy served (this is the uncertain case) |
+| 5 | Fetch a never-cached URL while the app is down | Clear error page, not a blank one |
+| 6 | Fetch from NZ on a phone over mobile data | Under 2 s (N1) |
+| 7 | Restore last night's database backup into a new cluster | Restore works (N12; the full test is in Phase 11) |
+
+A WhatsApp preview-card check is out of scope: previews are best effort (decision 0001, amendment on link-preview cards).
+
+## Open questions for you
+
+- Which domain to use (Cloudflare needs one on its nameservers; Bunny and DigitalOcean give free subdomains for a spike).
+- Who owns the accounts and billing.
+- Whether to keep the spike environment as staging afterwards.
