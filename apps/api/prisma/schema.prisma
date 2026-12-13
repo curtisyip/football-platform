@@ -1,0 +1,13 @@
+// Database schema. Models arrive in Phase 1 (see docs/product/domain-model.md).
+// Only services touch Prisma (CLAUDE.md, architecture rule 3).
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
