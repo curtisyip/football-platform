@@ -115,7 +115,34 @@ If time runs short in milestone 2, cut notices' targeting and the bulk tool's se
 
 ## Commands
 
-To be filled in once the repo is scaffolded (install, dev, test, lint, migrate, e2e).
+Run from the repo root unless noted. Node version is in `.nvmrc` (run `nvm use`); pnpm version is in `package.json`.
+
+First-time setup:
+
+```bash
+nvm use
+pnpm install                              # also generates the Prisma client (apps/api postinstall)
+cp apps/api/.env.example apps/api/.env
+docker compose up -d                      # local Postgres 18 on port 5432
+pnpm --filter @football/api db:migrate    # apply migrations
+```
+
+Daily:
+
+| Task | Command |
+|---|---|
+| Run API (:3000) and web app (:5173) | `pnpm dev`, then open http://localhost:5173 (Vite forwards `/api`) |
+| Test everything | `pnpm test` (needs Postgres running) |
+| Test one package | `pnpm --filter @football/engine test` |
+| Lint / format | `pnpm lint`, `pnpm format` (`pnpm format:check` in CI) |
+| Typecheck | `pnpm build` once, then `pnpm typecheck` (apps import the packages' built `dist/`) |
+| Build | `pnpm build` |
+| New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>` |
+| Migration status / apply in deployed envs | `pnpm --filter @football/api db:status`, `db:deploy` |
+| Regenerate Prisma client | `pnpm --filter @football/api db:generate` |
+| Stop Postgres | `docker compose stop` |
+
+CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations and tests on pushes to `main` and on pull requests. End-to-end tests (Playwright) are not set up yet.
 
 ## Open items
 
