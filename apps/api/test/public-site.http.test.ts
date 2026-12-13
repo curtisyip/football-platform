@@ -31,8 +31,13 @@ describe("public spike page", () => {
     app = await startApp();
     const res = await request(app.getHttpServer()).get("/spike/team").expect(200);
     expect(res.headers["content-type"]).toBe("text/html; charset=utf-8");
-    expect(res.headers["cache-control"]).toBe(
-      "public, max-age=0, s-maxage=30, stale-while-revalidate=30, stale-if-error=86400",
+    expect(res.headers["cache-control"]).toBe("public, max-age=0");
+    expect(res.headers["cdn-cache-control"]).toBe(
+      "max-age=30, stale-while-revalidate=30, stale-if-error=86400",
+    );
+    // s-maxage would forbid serving stale copies (decision 0002).
+    expect(`${res.headers["cache-control"]} ${res.headers["cdn-cache-control"]}`).not.toContain(
+      "s-maxage",
     );
     expect(res.headers["etag"]).toBeTruthy();
     expect(res.text).toContain('<meta property="og:url" content="https://example.nz/spike/team">');
@@ -54,6 +59,7 @@ describe("public spike page", () => {
     app = await startApp("postgresql://nobody:nothing@127.0.0.1:1/none");
     const res = await request(app.getHttpServer()).get("/spike/team").expect(503);
     expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.headers["cdn-cache-control"]).toBe("no-store");
     expect(res.headers["content-type"]).toMatch(/^text\/html/);
     expect(res.text).toContain("temporarily unavailable");
   });

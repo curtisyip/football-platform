@@ -32,6 +32,7 @@ export class PublicPageExceptionFilter implements ExceptionFilter {
     res
       .status(status)
       .set("Cache-Control", PUBLIC_ERROR_CACHE_CONTROL)
+      .set("CDN-Cache-Control", PUBLIC_ERROR_CACHE_CONTROL)
       .type("html")
       .send(
         html`<!doctype html>
