@@ -24,16 +24,17 @@ export function unique(prefix: string): string {
 /**
  * Sets up a full draw through the real API from inside the signed-in page (same origin,
  * real CSRF checks): a tournament, a U10 age group and 16 teams in 4 pools of 4. Team
- * "P1" is Pool P, position 1. With `lock`, the draw is locked too. Returns the age group
- * page's path and the tournament id.
+ * "P1" is Pool P, position 1. With `lock`, the draw is locked too; with `poolResults`,
+ * every pool match is then won 1-0 by the higher-placed team, so each pool finishes in
+ * draw order. Returns the age group page's path and the tournament id.
  */
 export async function fullDraw(
   page: Page,
   name: string,
-  options: { lock?: boolean } = {},
+  options: { lock?: boolean; poolResults?: boolean } = {},
 ): Promise<{ path: string; tournamentId: string }> {
   return page.evaluate(
-    async ({ tournamentName, lock }) => {
+    async ({ tournamentName, lock, poolResults }) => {
       const call = async (method: string, path: string, body?: unknown) => {
         const headers = { "Content-Type": "application/json", "X-Requested-With": "football-app" };
         const res = await fetch(
@@ -69,11 +70,26 @@ export async function fullDraw(
         }
       }
       if (lock) await call("POST", `${base}/draw/lock`, {});
+      if (lock && poolResults) {
+        const desk = await call("GET", `/api/tournaments/${t.id}/desk`);
+        for (const f of desk.fixtures as { id: string; stage: string; resultVersion: number }[]) {
+          if (f.stage !== "POOL") continue;
+          await call("PUT", `/api/tournaments/${t.id}/fixtures/${f.id}/result`, {
+            saveKey: crypto.randomUUID(),
+            expectedVersion: f.resultVersion,
+            change: { kind: "score", homeGoals: 1, awayGoals: 0 },
+          });
+        }
+      }
       return {
         path: `/tournaments/${t.id}/age-groups/${ageGroupId}`,
         tournamentId: t.id as string,
       };
     },
-    { tournamentName: name, lock: options.lock ?? false },
+    {
+      tournamentName: name,
+      lock: options.lock ?? false,
+      poolResults: options.poolResults ?? false,
+    },
   );
 }

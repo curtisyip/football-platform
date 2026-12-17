@@ -38,12 +38,14 @@ With 24 pool fixtures that is 48 per age group and 192 for four age groups, whic
 - A knockout result always names a winner (domain rule 9). The score is the score at the end of play, including any extra time. It records how the match was decided: in normal time, after extra time, or on penalties.
 - A level score must be decided on penalties, with a penalty score that is not level. "After extra time" needs a score that is not level.
 - A forfeit gives the win to the other team, with the forfeit score, as in the pool stage.
-- A knockout result can be entered only when both sides are known. The result records which two teams it was entered for.
+- A knockout result, or a kick-off, can be entered only when both sides are known. The result records which two teams it was entered for.
+- The desk asks for the shoot-out score as soon as the two scores are level, and offers "decided in extra time" otherwise. The database refuses inconsistent penalty data as a last line of defence.
 
 ### 5. Corrections that reach the bracket (E3, E4, G4)
 
 - A correction's preview shows the bracket slots that change, as well as the standings.
-- If a changed slot belongs to a knockout match that already has a result or has kicked off, the preview lists that match. Confirming the correction **clears** those results (and any results that depended on them, down the bracket), because they were for teams no longer in the slot. Each clearing is audited. The organiser re-enters what was really played.
+- If a changed slot belongs to a knockout match that already has a result or has kicked off, the preview lists that match. Confirming the correction **clears** those results (and any results that depended on them, down the bracket), because they were for teams no longer in the slot. Each clearing is audited with the correction that caused it. The organiser re-enters what was really played.
+- The save names the matches the preview listed. If the server would clear any other match (something changed in between), the save is refused and the desk asks for a new preview. Only the organiser can confirm such a correction; a desk volunteer's attempt is refused (E4 asks the organiser to confirm).
 - Tie decisions and rule changes do not have a preview step. If one would change a slot whose match has a result or has kicked off, it is refused with the list of matches to clear first. Nothing changes silently (E4).
 - Defensive check: a knockout result whose recorded teams differ from the current sides is flagged ("result for other teams") wherever it is shown.
 
