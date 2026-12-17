@@ -1,5 +1,10 @@
 import { DEFAULT_STANDINGS_RULES, TIEBREAKER_LABELS, TIEBREAKERS } from "@football/engine";
-import { standingsRulesSchema, type TiebreakerId, type TournamentDetail } from "@football/schemas";
+import {
+  DEFAULT_FORFEIT_GOALS,
+  tournamentRulesSchema,
+  type TiebreakerId,
+  type TournamentDetail,
+} from "@football/schemas";
 import { useState } from "react";
 import { Field } from "@/components/form/Field";
 import { FormError } from "@/components/form/FormError";
@@ -13,8 +18,9 @@ const selectClass =
   "h-11 md:h-8 w-full rounded-lg border border-input bg-transparent px-2 text-base md:text-sm";
 
 /**
- * Standings rules (B3, H1; decision 0006): points, tiebreaker order and whether
- * head-to-head is reapplied among teams still level. A manual decision is always last.
+ * The rule set (B3): points, tiebreaker order and whether head-to-head is reapplied among
+ * teams still level (H1; decision 0006), and the forfeit score (G3; decision 0007).
+ * A manual decision is always the last tiebreaker.
  */
 export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
   const [editing, setEditing] = useState(false);
@@ -38,6 +44,7 @@ export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
           <p>
             Win {rules.points.win}, draw {rules.points.draw}, loss {rules.points.loss} points.
           </p>
+          <p>A forfeit counts as {rules.forfeitGoals}-0 to the other team.</p>
           <p>Teams level on points are separated by:</p>
           <ol className="list-decimal pl-6">
             {rules.tiebreakers.map((t) => (
@@ -65,6 +72,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
   });
   const [order, setOrder] = useState<TiebreakerId[]>([...props.rules.tiebreakers]);
   const [reapply, setReapply] = useState(props.rules.reapplyHeadToHead);
+  const [forfeitGoals, setForfeitGoals] = useState(String(props.rules.forfeitGoals));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const unused = TIEBREAKERS.filter((t) => !order.includes(t));
 
@@ -77,10 +85,11 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = standingsRulesSchema.safeParse({
+    const parsed = tournamentRulesSchema.safeParse({
       points,
       tiebreakers: order,
       reapplyHeadToHead: reapply,
+      forfeitGoals,
     });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), i.message])));
@@ -98,6 +107,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
     });
     setOrder([...DEFAULT_STANDINGS_RULES.tiebreakers]);
     setReapply(DEFAULT_STANDINGS_RULES.reapplyHeadToHead);
+    setForfeitGoals(String(DEFAULT_FORFEIT_GOALS));
     setErrors({});
   };
 
@@ -198,6 +208,22 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
         />
         <span>Apply head-to-head again to teams still level after a partial split</span>
       </label>
+
+      <Field
+        id="forfeit-goals"
+        label="Goals awarded to the other team when a team forfeits"
+        error={errors["forfeitGoals"]}
+      >
+        {(aria) => (
+          <Input
+            {...aria}
+            inputMode="numeric"
+            className="w-24"
+            value={forfeitGoals}
+            onChange={(e) => setForfeitGoals(e.target.value)}
+          />
+        )}
+      </Field>
 
       <FormError error={change.error} />
       <div className="flex flex-wrap gap-2">

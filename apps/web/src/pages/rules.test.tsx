@@ -14,6 +14,7 @@ const DEFAULTS = {
     "goals-for",
   ],
   reapplyHeadToHead: true,
+  forfeitGoals: 3,
 };
 const detail = (rules: object = DEFAULTS) => ({
   id: ID,
@@ -21,6 +22,8 @@ const detail = (rules: object = DEFAULTS) => ({
   startDate: "2027-01-16",
   endDate: "2027-01-17",
   timeZone: "Pacific/Auckland",
+  access: "organiser",
+  deskVolunteers: [],
   venues: [],
   ageGroups: [],
   rules,
@@ -40,6 +43,9 @@ describe("standings rules (B3, H1)", () => {
     await screen.findByRole("heading", { name: "Standings rules" });
     expect(within(rulesRegion()).getByText("Win 3, draw 1, loss 0 points.")).toBeInTheDocument();
     expect(
+      within(rulesRegion()).getByText("A forfeit counts as 3-0 to the other team."),
+    ).toBeInTheDocument();
+    expect(
       within(rulesRegion())
         .getAllByRole("listitem")
         .map((li) => li.textContent),
@@ -58,6 +64,7 @@ describe("standings rules (B3, H1)", () => {
       points: { win: 3, draw: 2, loss: 1 },
       tiebreakers: ["goal-difference", "h2h-points", "h2h-goal-difference", "goals-for", "wins"],
       reapplyHeadToHead: false,
+      forfeitGoals: 3,
     };
     const fetchMock = stubApi({
       "GET /api/auth/me": json(200, TEST_USER),

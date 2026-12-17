@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import type {
   CurrentUser,
   PitchDetails,
-  StandingsRulesValues,
+  TournamentRulesValues,
   TournamentDetail,
   TournamentDetails,
   TournamentSummary,
@@ -30,12 +30,14 @@ export class TournamentsService {
     private readonly audit: AuditService,
   ) {}
 
+  /** An organiser's own tournaments, or the ones a desk volunteer may score (A2, A3). */
   async list(user: CurrentUser): Promise<TournamentSummary[]> {
+    const desk = user.role === "DESK";
     const rows = await this.prisma.tournament.findMany({
-      where: { organiserId: user.id },
+      where: desk ? { deskAccess: { some: { userId: user.id } } } : { organiserId: user.id },
       orderBy: [{ startDate: "desc" }, { name: "asc" }],
     });
-    return rows.map(toSummary);
+    return rows.map((row) => toSummary(row, desk ? "desk" : "organiser"));
   }
 
   async get(user: CurrentUser, tournamentId: string): Promise<TournamentDetail> {
@@ -53,12 +55,16 @@ export class TournamentsService {
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: { pitches: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
         },
+        deskAccess: { include: { user: { select: { id: true, name: true, email: true } } } },
       },
     });
     if (!row) throw new NotFoundException(TOURNAMENT_NOT_FOUND);
     return {
-      ...toSummary(row),
+      ...toSummary(row, "organiser"),
       rules: toRules(row),
+      deskVolunteers: row.deskAccess
+        .map((d) => ({ id: d.user.id, name: d.user.name, email: d.user.email }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
       venues: row.venues.map((v) => ({
         id: v.id,
         name: v.name,
@@ -88,7 +94,7 @@ export class TournamentsService {
         action: "tournament.create",
         entityType: "tournament",
         entityId: row.id,
-        after: toSummary(row),
+        after: toDetails(row),
       });
       return row.id;
     });
@@ -109,8 +115,8 @@ export class TournamentsService {
         action: "tournament.update",
         entityType: "tournament",
         entityId: tournamentId,
-        before: toSummary(before),
-        after: toSummary(after),
+        before: toDetails(before),
+        after: toDetails(after),
       });
     });
     return this.get(user, tournamentId);
@@ -120,7 +126,7 @@ export class TournamentsService {
   updateRules(
     user: CurrentUser,
     tournamentId: string,
-    input: StandingsRulesValues,
+    input: TournamentRulesValues,
   ): Promise<TournamentDetail> {
     return this.change(user, tournamentId, "", async (tx) => {
       const before = await this.findOwned(tx, user, tournamentId);
@@ -132,6 +138,7 @@ export class TournamentsService {
           pointsLoss: input.points.loss,
           tiebreakers: input.tiebreakers,
           reapplyHeadToHead: input.reapplyHeadToHead,
+          forfeitGoals: input.forfeitGoals,
         },
       });
       return {
@@ -140,6 +147,47 @@ export class TournamentsService {
         entityId: tournamentId,
         before: toRules(before),
         after: toRules(after),
+      };
+    });
+  }
+
+  // ---------- Desk access (A2; decision 0007 §1) ----------
+
+  grantDeskAccess(user: CurrentUser, tournamentId: string, email: string) {
+    return this.change(user, tournamentId, "", async (tx) => {
+      const desk = await tx.user.findUnique({ where: { email } });
+      if (!desk) {
+        throw new ConflictException(
+          `There is no account for ${email}. Desk accounts are created by hand first.`,
+        );
+      }
+      if (desk.role !== "DESK") {
+        throw new ConflictException(`${email} is not a desk account.`);
+      }
+      const existing = await tx.deskAccess.findUnique({
+        where: { tournamentId_userId: { tournamentId, userId: desk.id } },
+      });
+      if (existing) throw new ConflictException(`${desk.name} already has desk access.`);
+      await tx.deskAccess.create({ data: { tournamentId, userId: desk.id } });
+      return {
+        action: "desk-access.grant",
+        entityType: "user",
+        entityId: desk.id,
+        after: { name: desk.name },
+      };
+    });
+  }
+
+  revokeDeskAccess(user: CurrentUser, tournamentId: string, userId: string) {
+    return this.change(user, tournamentId, "", async (tx) => {
+      const removed = await tx.deskAccess.deleteMany({ where: { tournamentId, userId } });
+      if (removed.count === 0) throw new NotFoundException("Desk volunteer not found.");
+      return {
+        action: "desk-access.revoke",
+        entityType: "user",
+        entityId: userId,
+        before: { access: true },
+        after: { access: false },
       };
     });
   }
@@ -330,13 +378,16 @@ function toRow(input: TournamentDetails) {
   };
 }
 
-function toSummary(row: {
+interface DetailsRow {
   id: string;
   name: string;
   startDate: Date;
   endDate: Date;
   timeZone: string;
-}): TournamentSummary {
+}
+
+/** The tournament's own details, as audited. */
+function toDetails(row: DetailsRow) {
   return {
     id: row.id,
     name: row.name,
@@ -344,6 +395,10 @@ function toSummary(row: {
     endDate: toIsoDate(row.endDate),
     timeZone: row.timeZone,
   };
+}
+
+function toSummary(row: DetailsRow, access: TournamentSummary["access"]): TournamentSummary {
+  return { ...toDetails(row), access };
 }
 
 function venueAudit(v: { name: string; address: string | null }) {
@@ -360,11 +415,13 @@ function toRules(row: {
   pointsLoss: number;
   tiebreakers: string[];
   reapplyHeadToHead: boolean;
-}): StandingsRulesValues {
+  forfeitGoals: number;
+}): TournamentRulesValues {
   return {
     points: { win: row.pointsWin, draw: row.pointsDraw, loss: row.pointsLoss },
     // The database check allows only known tiebreakers.
-    tiebreakers: row.tiebreakers as StandingsRulesValues["tiebreakers"],
+    tiebreakers: row.tiebreakers as TournamentRulesValues["tiebreakers"],
     reapplyHeadToHead: row.reapplyHeadToHead,
+    forfeitGoals: row.forfeitGoals,
   };
 }

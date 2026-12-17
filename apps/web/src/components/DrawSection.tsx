@@ -232,8 +232,8 @@ function SwapForm(props: {
           <p className="font-medium">{preview.data.summary}</p>
           <p className="text-sm">
             {preview.data.removed.length} fixtures will be replaced by {preview.data.added.length}{" "}
-            new ones. Matches already scheduled: {preview.data.scheduledAffected}. Results affected:{" "}
-            {preview.data.resultsAffected}.
+            new ones. Matches kicked off or scheduled: {preview.data.scheduledAffected}. Results
+            affected: {preview.data.resultsAffected}.
           </p>
           {preview.data.warnings.map((w) => (
             <p key={w} className="text-sm text-amber-900">

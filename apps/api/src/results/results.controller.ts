@@ -1,0 +1,93 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import {
+  kickOffInputSchema,
+  resultPreviewInputSchema,
+  resultSaveInputSchema,
+  tieDecisionInputSchema,
+  type AgeGroupStandings,
+  type CurrentUser,
+  type DeskFixture,
+  type DeskView,
+  type KickOffInput,
+  type ResultPreview,
+  type ResultPreviewInput,
+  type ResultSaveInput,
+  type ResultSaveResponse,
+  type TieDecisionInput,
+} from "@football/schemas";
+import { SignedInUser } from "../auth/request-user.js";
+import { IdParamPipe } from "../common/id-param.pipe.js";
+import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
+import { ResultsService } from "./results.service.js";
+import { StandingsService } from "./standings.service.js";
+
+const id = new IdParamPipe();
+
+/** The score desk (G1 to G5) and standings (H1, H2) for one tournament. */
+@Controller("tournaments/:tournamentId")
+export class ResultsController {
+  constructor(
+    private readonly results: ResultsService,
+    private readonly standings: StandingsService,
+  ) {}
+
+  @Get("desk")
+  desk(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+  ): Promise<DeskView> {
+    return this.results.deskView(user, tournamentId);
+  }
+
+  @Put("fixtures/:fixtureId/result")
+  save(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("fixtureId", id) fixtureId: string,
+    @Body(new ZodValidationPipe(resultSaveInputSchema)) body: ResultSaveInput,
+  ): Promise<ResultSaveResponse> {
+    return this.results.save(user, tournamentId, fixtureId, body);
+  }
+
+  /** A preview only: changes nothing. POST because it takes a body. */
+  @Post("fixtures/:fixtureId/result-preview")
+  @HttpCode(200)
+  preview(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("fixtureId", id) fixtureId: string,
+    @Body(new ZodValidationPipe(resultPreviewInputSchema)) body: ResultPreviewInput,
+  ): Promise<ResultPreview> {
+    return this.results.preview(user, tournamentId, fixtureId, body.change);
+  }
+
+  @Put("fixtures/:fixtureId/kick-off")
+  kickOff(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("fixtureId", id) fixtureId: string,
+    @Body(new ZodValidationPipe(kickOffInputSchema)) body: KickOffInput,
+  ): Promise<DeskFixture> {
+    return this.results.kickOff(user, tournamentId, fixtureId, body.started);
+  }
+
+  @Get("age-groups/:ageGroupId/standings")
+  standingsFor(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+  ): Promise<AgeGroupStandings> {
+    return this.standings.forAgeGroup(user, tournamentId, ageGroupId);
+  }
+
+  @Put("age-groups/:ageGroupId/pools/:poolId/tie-decision")
+  decideTie(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+    @Param("poolId", id) poolId: string,
+    @Body(new ZodValidationPipe(tieDecisionInputSchema)) body: TieDecisionInput,
+  ): Promise<AgeGroupStandings> {
+    return this.standings.decideTie(user, tournamentId, ageGroupId, poolId, body.order);
+  }
+}

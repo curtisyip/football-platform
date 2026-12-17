@@ -3,7 +3,7 @@ import {
   tournamentSummarySchema,
   type AgeGroupInput,
   type PitchInput,
-  type StandingsRulesInput,
+  type TournamentRulesInput,
   type TournamentDetail,
   type TournamentDetailsInput,
   type VenueInput,
@@ -36,7 +36,7 @@ export function useCreateTournament() {
 
 type Change =
   | { kind: "details"; body: TournamentDetailsInput }
-  | { kind: "rules"; body: StandingsRulesInput }
+  | { kind: "rules"; body: TournamentRulesInput }
   | { kind: "addVenue"; body: VenueInput }
   | { kind: "updateVenue"; venueId: string; body: VenueInput }
   | { kind: "deleteVenue"; venueId: string }
