@@ -15,7 +15,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "user:create": "node dist/scripts/accounts.js create",
-    "user:set-password": "node dist/scripts/accounts.js set-password"
+    "user:set-password": "node dist/scripts/accounts.js set-password",
+    "db:seed": "node dist/scripts/dev-seed.js"
   },
   "dependencies": {
     "@football/engine": "workspace:*",
