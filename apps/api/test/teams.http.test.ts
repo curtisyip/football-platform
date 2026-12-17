@@ -88,7 +88,7 @@ describe("teams (C2, C3, C5)", () => {
 
     const entries = await prisma.auditEntry.findMany({
       where: { tournamentId },
-      orderBy: { at: "asc" },
+      orderBy: { seq: "asc" },
     });
     expect(entries.map((e) => e.action)).toEqual([
       "tournament.create",
@@ -103,7 +103,9 @@ describe("teams (C2, C3, C5)", () => {
       seed: 1,
       [PERSONAL_FIELDS_CHANGED]: ["contactName", "contactEmail", "contactPhone"],
     });
-    expect(JSON.stringify(entries)).not.toMatch(/Alex|example\.nz|0100/);
+    expect(JSON.stringify(entries.map((e) => [e.action, e.before, e.after]))).not.toMatch(
+      /Alex|example\.nz|0100/,
+    );
   });
 
   it("reuses a club when the name matches ignoring case and spacing", async () => {

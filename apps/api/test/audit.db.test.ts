@@ -112,7 +112,8 @@ describe("AuditService (L1, N8)", () => {
         name: "Eastern FC",
         [PERSONAL_FIELDS_CHANGED]: ["contactEmail", "contactPhone"],
       });
-      expect(JSON.stringify(entry)).not.toMatch(/alex|jo@|021/);
+      // Only the stored change is checked: a random id can itself contain "021".
+      expect(JSON.stringify([entry.before, entry.after])).not.toMatch(/alex|jo@|021/);
     });
   });
 
@@ -159,7 +160,7 @@ describe("account changes are audited (A1, A2)", () => {
 
     const entries = await prisma.auditEntry.findMany({
       where: { entityId: user.id },
-      orderBy: { at: "asc" },
+      orderBy: { seq: "asc" },
     });
     expect(entries.map((e) => [e.action, e.actorLabel])).toEqual([
       ["user.create", "accounts script"],
@@ -172,6 +173,8 @@ describe("account changes are audited (A1, A2)", () => {
     });
     expect(entries[1]?.before).toBeNull();
     expect(entries[1]?.after).toBeNull();
-    expect(JSON.stringify(entries)).not.toMatch(/Pat|scrypt|audit-account/);
+    expect(JSON.stringify(entries.map((e) => [e.action, e.before, e.after]))).not.toMatch(
+      /Pat|scrypt|audit-account/,
+    );
   });
 });

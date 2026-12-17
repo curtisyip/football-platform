@@ -99,7 +99,7 @@ describe("manual pool placement (D3, D6)", () => {
         action: "pool-placement.move",
         entityId: s.teamId("Alpha"),
       },
-      orderBy: { at: "asc" },
+      orderBy: { seq: "asc" },
     });
     expect(moves.map((m) => [m.before, m.after])).toEqual([
       [

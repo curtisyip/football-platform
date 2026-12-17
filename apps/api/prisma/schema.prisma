@@ -260,6 +260,8 @@ model Fixture {
 // values, password hashes and session tokens are never stored in before/after.
 model AuditEntry {
   id           String   @id @default(uuid(7)) @db.Uuid
+  /// Strict write order; entries in one transaction can share a timestamp.
+  seq          BigInt   @unique @default(autoincrement())
   at           DateTime @default(now()) @db.Timestamptz(3)
   actorUserId  String?  @map("actor_user_id") @db.Uuid
   actorLabel   String?  @map("actor_label") // set when a script acts, e.g. "seed script"
