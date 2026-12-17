@@ -16,9 +16,10 @@ import { NestFactory } from "@nestjs/core";
 import { userRoleSchema } from "@football/schemas";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { AccountsService } from "../accounts/accounts.service.js";
+import { AuditModule } from "../audit/audit.module.js";
 import { DatabaseModule } from "../database/database.module.js";
 
-@Module({ imports: [DatabaseModule, AccountsModule] })
+@Module({ imports: [DatabaseModule, AuditModule, AccountsModule] })
 class AccountsScriptModule {}
 
 const USAGE = `Usage:
@@ -51,21 +52,26 @@ async function main(): Promise<void> {
   try {
     const accounts = app.get(AccountsService);
     if (command === "create" && role && values.name) {
-      const user = await accounts.create({
-        email: values.email,
-        name: values.name,
-        role,
-        password,
-      });
+      const user = await accounts.create(
+        {
+          email: values.email,
+          name: values.name,
+          role,
+          password,
+        },
+        SCRIPT_ACTOR,
+      );
       console.log(`Created ${user.role.toLowerCase()} account for ${user.email}.`);
     } else {
-      const user = await accounts.setPassword(values.email, password);
+      const user = await accounts.setPassword(values.email, password, SCRIPT_ACTOR);
       console.log(`Password set for ${user.email}. Their sessions were signed out.`);
     }
   } finally {
     await app.close();
   }
 }
+
+const SCRIPT_ACTOR = { script: "accounts script" };
 
 class UsageError extends Error {}
 

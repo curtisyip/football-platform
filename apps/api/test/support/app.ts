@@ -35,7 +35,7 @@ export async function createTestUser(
   const email = `test-${randomUUID()}@example.test`;
   const user = await app
     .get(AccountsService)
-    .create({ email, name: "Test User", role, password: TEST_PASSWORD });
+    .create({ email, name: "Test User", role, password: TEST_PASSWORD }, { script: "test" });
   return { id: user.id, email };
 }
 
@@ -48,7 +48,13 @@ export async function deleteTestUsers(app: NestExpressApplication, ids: string[]
   const prisma = app.get(PrismaService);
   await prisma.$transaction([
     prisma.auditEntry.deleteMany({
-      where: { OR: [{ actorUserId: { in: ids } }, { tournament: { organiserId: { in: ids } } }] },
+      where: {
+        OR: [
+          { actorUserId: { in: ids } },
+          { tournament: { organiserId: { in: ids } } },
+          { entityType: "user", entityId: { in: ids } },
+        ],
+      },
     }),
     prisma.tournament.deleteMany({ where: { organiserId: { in: ids } } }),
     prisma.club.deleteMany({ where: { organiserId: { in: ids } } }),
