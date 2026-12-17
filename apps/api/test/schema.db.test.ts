@@ -245,4 +245,67 @@ describe("database schema rules", () => {
       expect(await tx.fixture.count({ where: { ageGroupId: u9.ageGroup.id } })).toBe(0);
     });
   });
+
+  describe("results (G3; decision 0007)", () => {
+    async function fixtureIn(tx: Parameters<Parameters<typeof inRollback>[0]>[0]) {
+      const { u9 } = await seed(tx);
+      const other = await tx.teamEntry.create({
+        data: { ageGroupId: u9.ageGroup.id, clubId: u9.team.clubId, name: "Test FC U9 White" },
+      });
+      const fixture = await tx.fixture.create({
+        data: {
+          ageGroupId: u9.ageGroup.id,
+          stage: "POOL",
+          poolId: u9.pool.id,
+          round: 1,
+          sequence: 1,
+          label: "Pool A, round 1",
+          homeTeamId: u9.team.id,
+          awayTeamId: other.id,
+        },
+      });
+      return { fixture, userId: u9.team.id };
+    }
+    const played = (fixtureId: string, enteredById: string) => ({
+      fixtureId,
+      outcome: "PLAYED" as const,
+      homeGoals: 2,
+      awayGoals: 1,
+      enteredById,
+    });
+
+    it("keeps one current result per fixture", async () => {
+      await inRollback(async (tx) => {
+        const { fixture, userId } = await fixtureIn(tx);
+        await tx.result.create({ data: played(fixture.id, userId) });
+        await expect(tx.result.create({ data: played(fixture.id, userId) })).rejects.toThrow(
+          /Unique constraint/i,
+        );
+      });
+    });
+
+    it("names the forfeiting side for a forfeit, and only then", async () => {
+      await inRollback(async (tx) => {
+        const { fixture, userId } = await fixtureIn(tx);
+        await expect(
+          tx.result.create({ data: { ...played(fixture.id, userId), outcome: "FORFEIT" } }),
+        ).rejects.toThrow(/results_forfeit_check/);
+      });
+      await inRollback(async (tx) => {
+        const { fixture, userId } = await fixtureIn(tx);
+        await expect(
+          tx.result.create({ data: { ...played(fixture.id, userId), forfeitedBy: "HOME" } }),
+        ).rejects.toThrow(/results_forfeit_check/);
+      });
+    });
+
+    it("refuses negative goals", async () => {
+      await inRollback(async (tx) => {
+        const { fixture, userId } = await fixtureIn(tx);
+        await expect(
+          tx.result.create({ data: { ...played(fixture.id, userId), homeGoals: -1 } }),
+        ).rejects.toThrow(/results_goals_check/);
+      });
+    });
+  });
 });

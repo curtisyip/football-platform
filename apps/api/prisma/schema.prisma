@@ -39,6 +39,7 @@ model User {
   tournaments  Tournament[]
   clubs        Club[]
   auditEntries AuditEntry[]
+  deskAccess   DeskAccess[] @relation("deskUser")
 
   @@map("users")
 }
@@ -73,6 +74,8 @@ model Tournament {
   /// Tiebreakers after points, in order (engine TIEBREAKERS).
   tiebreakers       String[] @default(["h2h-points", "h2h-goal-difference", "h2h-goals-for", "goal-difference", "goals-for"])
   reapplyHeadToHead Boolean  @default(true) @map("reapply_head_to_head")
+  /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
+  forfeitGoals      Int      @default(3) @map("forfeit_goals")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -80,6 +83,7 @@ model Tournament {
   venues       Venue[]
   ageGroups    AgeGroup[]
   auditEntries AuditEntry[]
+  deskAccess   DeskAccess[]
 
   @@index([organiserId])
   @@map("tournaments")
@@ -146,9 +150,10 @@ model Pool {
   name       String // "A" to "D"
   sortOrder  Int    @default(0) @map("sort_order")
 
-  ageGroup   AgeGroup        @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
-  placements PoolPlacement[]
-  fixtures   Fixture[]
+  ageGroup     AgeGroup        @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  placements   PoolPlacement[]
+  fixtures     Fixture[]
+  tieDecisions TieDecision[]
 
   @@unique([ageGroupId, name])
   @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
@@ -238,21 +243,27 @@ enum Stage {
 // and results are separate (CLAUDE.md, rule 4). In Phase 2 both sides are fixed teams;
 // placeholder sides arrive with brackets in Phase 5.
 model Fixture {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  ageGroupId String   @map("age_group_id") @db.Uuid
-  stage      Stage
-  poolId     String?  @map("pool_id") @db.Uuid
-  round      Int
-  sequence   Int // order through the age group: round 1 of every pool, then round 2, ...
-  label      String // e.g. "Pool A, round 1"
-  homeTeamId String?  @map("home_team_id") @db.Uuid
-  awayTeamId String?  @map("away_team_id") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String    @id @default(uuid(7)) @db.Uuid
+  ageGroupId    String    @map("age_group_id") @db.Uuid
+  stage         Stage
+  poolId        String?   @map("pool_id") @db.Uuid
+  round         Int
+  sequence      Int // order through the age group: round 1 of every pool, then round 2, ...
+  label         String // e.g. "Pool A, round 1"
+  homeTeamId    String?   @map("home_team_id") @db.Uuid
+  awayTeamId    String?   @map("away_team_id") @db.Uuid
+  /// Set when the desk marks the match as kicked off (G3; decision 0007 §2).
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
+  /// Goes up on every result change; saves name the version they were based on (decision 0007 §4).
+  resultVersion Int       @default(0) @map("result_version")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  ageGroup AgeGroup   @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
-  pool     Pool?      @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
-  homeTeam TeamEntry? @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
-  awayTeam TeamEntry? @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  ageGroup AgeGroup    @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  pool     Pool?       @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
+  homeTeam TeamEntry?  @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  awayTeam TeamEntry?  @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  result   Result?
+  saves    ScoreSave[]
 
   @@unique([ageGroupId, sequence])
   @@index([poolId])
@@ -285,4 +296,85 @@ model AuditEntry {
   @@index([tournamentId, at])
   @@index([entityType, entityId])
   @@map("audit_entries")
+}
+
+enum ResultOutcome {
+  PLAYED
+  FORFEIT
+
+  @@map("result_outcome")
+}
+
+enum Side {
+  HOME
+  AWAY
+
+  @@map("side")
+}
+
+/// The current result of a fixture (G3; decision 0007 §2). Corrections replace it; the
+/// audit log keeps every earlier value.
+model Result {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  fixtureId   String        @unique @map("fixture_id") @db.Uuid
+  outcome     ResultOutcome
+  /// Set only for a forfeit: the side that forfeited.
+  forfeitedBy Side?         @map("forfeited_by")
+  homeGoals   Int           @map("home_goals")
+  awayGoals   Int           @map("away_goals")
+  enteredById String        @map("entered_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  @@map("results")
+}
+
+/// Save keys already applied (G5, domain rule 10; decision 0007 §3).
+model ScoreSave {
+  key           String   @id @db.Uuid
+  fixtureId     String   @map("fixture_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  /// Fingerprint of the request, to refuse a key reused for something else.
+  fingerprint   String
+  resultVersion Int      @map("result_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  @@index([fixtureId])
+  @@map("score_saves")
+}
+
+/// A desk volunteer's permission to enter and correct scores in one tournament (A2).
+model DeskAccess {
+  tournamentId String   @map("tournament_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  grantedAt    DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User       @relation("deskUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([tournamentId, userId])
+  @@index([userId])
+  @@map("desk_access")
+}
+
+/// The organiser's order for teams level after every tiebreaker (H2; decision 0007 §6).
+model TieDecision {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  poolId      String   @map("pool_id") @db.Uuid
+  /// Sorted team ids joined with "|": the exact set of teams this decision is for.
+  setKey      String   @map("set_key")
+  /// The tied teams, best first.
+  teamIds     String[] @map("team_ids") @db.Uuid
+  decidedById String   @map("decided_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  pool Pool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@unique([poolId, setKey])
+  @@map("tie_decisions")
 }

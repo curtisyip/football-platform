@@ -280,3 +280,38 @@ export function computeStandings(input: {
     complete: fixtures.length > 0 && fixtures.every((f) => f.result !== null),
   };
 }
+
+export interface StandingsChange {
+  teamId: string;
+  before: { position: number; tied: boolean; points: number };
+  after: { position: number; tied: boolean; points: number };
+}
+
+/**
+ * What a correction would change in a pool's table (G4; decision 0007 §4): every team
+ * whose position, tie or points differ, in the new table's order, and whether the pool
+ * stops or starts being complete.
+ */
+export function compareStandings(
+  before: Standings,
+  after: Standings,
+): { changes: StandingsChange[]; completeBefore: boolean; completeAfter: boolean } {
+  const earlier = new Map(before.rows.map((r) => [r.teamId, r]));
+  const changes = after.rows.flatMap((row): StandingsChange[] => {
+    const old = earlier.get(row.teamId);
+    if (!old) throw new Error("The two tables are for different teams.");
+    if (old.position === row.position && old.tied === row.tied && old.points === row.points) {
+      return [];
+    }
+    return [
+      {
+        teamId: row.teamId,
+        before: { position: old.position, tied: old.tied, points: old.points },
+        after: { position: row.position, tied: row.tied, points: row.points },
+      },
+    ];
+  });
+  if (earlier.size !== after.rows.length)
+    throw new Error("The two tables are for different teams.");
+  return { changes, completeBefore: before.complete, completeAfter: after.complete };
+}
