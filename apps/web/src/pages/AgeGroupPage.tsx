@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
+import { DrawSection } from "@/components/DrawSection";
+import { FixturesSection } from "@/components/FixturesSection";
 import { PoolsSection } from "@/components/PoolsSection";
 import { TeamsSection } from "@/components/TeamsSection";
 import { ApiError } from "@/lib/api";
 import { ageGroupQuery, useAgeGroupChange } from "@/lib/age-groups";
 
-/** One age group: its pools and teams (C2, C3, D3, D6). */
+/** One age group: draw, pools, fixtures and teams (C2, C3, D3, D4, D6, E1). */
 export function AgeGroupPage() {
   const { tournamentId = "", ageGroupId = "" } = useParams();
   const ageGroup = useQuery(ageGroupQuery(tournamentId, ageGroupId));
@@ -38,7 +40,9 @@ export function AgeGroupPage() {
         {a.tournament.name}
       </Link>
       <h1 className="text-2xl font-semibold">{a.name}</h1>
+      <DrawSection tournamentId={tournamentId} ageGroup={a} change={change} />
       <PoolsSection ageGroup={a} change={change} />
+      <FixturesSection ageGroup={a} />
       <TeamsSection ageGroup={a} change={change} />
     </main>
   );

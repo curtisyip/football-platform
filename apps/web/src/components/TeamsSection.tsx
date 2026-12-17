@@ -25,7 +25,7 @@ export function TeamsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
             ({confirmed.length} of {ageGroup.teamCap})
           </span>
         </h2>
-        {!adding && !full && (
+        {!adding && !full && ageGroup.drawLockedAt === null && (
           <Button variant="outline" onClick={() => setAdding(true)}>
             Add team
           </Button>

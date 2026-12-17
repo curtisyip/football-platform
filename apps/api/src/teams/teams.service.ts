@@ -300,6 +300,12 @@ export class TeamsService {
       const before = await findTeam(tx, ageGroupId, teamId);
       if (before.status === "CONFIRMED")
         throw new ConflictException(`${before.name} is not withdrawn.`);
+      // After lock only a team that kept its pool place (and fixtures) can return.
+      if (ageGroup.drawLockedAt && !before.placement) {
+        throw new ConflictException(
+          `${before.name} has no place in the locked ${ageGroup.name} draw. Unlock the draw to bring it back.`,
+        );
+      }
       const confirmed = await tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
       if (confirmed >= ageGroup.teamCap) {
         throw new ConflictException(

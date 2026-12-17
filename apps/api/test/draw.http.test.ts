@@ -229,6 +229,18 @@ describe("withdrawal after lock (decision 0005 §5)", () => {
   });
 });
 
+describe("reinstating after lock", () => {
+  it("brings back a team that kept its place, clearing the flags", async () => {
+    const d = await detail("U9");
+    const leaving = team(d, "Northcote City U9");
+    await post(`${url("U9")}/teams/${leaving.id}/reinstate`).expect(200);
+    const back = await detail("U9");
+    expect(team(back, leaving.name)).toMatchObject({ status: "CONFIRMED", poolId: leaving.poolId });
+    expect(back.fixtures.some((f) => f.flags.length > 0)).toBe(false);
+    await post(`${url("U9")}/teams/${leaving.id}/withdraw`).expect(200);
+  });
+});
+
 describe("unlocking (decision 0005 §4)", () => {
   it("deletes the fixtures, frees withdrawn teams' places and logs it", async () => {
     const res = await post(`${url("U9")}/draw/unlock`).expect(200);
