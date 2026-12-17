@@ -1,6 +1,7 @@
 import {
   tournamentDetailSchema,
   tournamentSummarySchema,
+  type AgeGroupInput,
   type PitchInput,
   type TournamentDetail,
   type TournamentDetailsInput,
@@ -39,10 +40,14 @@ type Change =
   | { kind: "deleteVenue"; venueId: string }
   | { kind: "addPitch"; venueId: string; body: PitchInput }
   | { kind: "updatePitch"; venueId: string; pitchId: string; body: PitchInput }
-  | { kind: "deletePitch"; venueId: string; pitchId: string };
+  | { kind: "deletePitch"; venueId: string; pitchId: string }
+  | { kind: "addAgeGroup"; body: AgeGroupInput }
+  | { kind: "updateAgeGroup"; ageGroupId: string; body: AgeGroupInput }
+  | { kind: "deleteAgeGroup"; ageGroupId: string };
 
 function send(id: string, change: Change): Promise<TournamentDetail> {
   const base = `/api/tournaments/${id}`;
+  const venue = (venueId: string) => `${base}/venues/${venueId}`;
   const s = tournamentDetailSchema;
   switch (change.kind) {
     case "details":
@@ -50,25 +55,26 @@ function send(id: string, change: Change): Promise<TournamentDetail> {
     case "addVenue":
       return sendJson("POST", `${base}/venues`, change.body, s);
     case "updateVenue":
-      return sendJson("PATCH", `${base}/venues/${change.venueId}`, change.body, s);
+      return sendJson("PATCH", venue(change.venueId), change.body, s);
     case "deleteVenue":
-      return sendJson("DELETE", `${base}/venues/${change.venueId}`, undefined, s);
+      return sendJson("DELETE", venue(change.venueId), undefined, s);
     case "addPitch":
-      return sendJson("POST", `${base}/venues/${change.venueId}/pitches`, change.body, s);
+      return sendJson("POST", `${venue(change.venueId)}/pitches`, change.body, s);
     case "updatePitch":
       return sendJson(
         "PATCH",
-        `${base}/venues/${change.venueId}/pitches/${change.pitchId}`,
+        `${venue(change.venueId)}/pitches/${change.pitchId}`,
         change.body,
         s,
       );
     case "deletePitch":
-      return sendJson(
-        "DELETE",
-        `${base}/venues/${change.venueId}/pitches/${change.pitchId}`,
-        undefined,
-        s,
-      );
+      return sendJson("DELETE", `${venue(change.venueId)}/pitches/${change.pitchId}`, undefined, s);
+    case "addAgeGroup":
+      return sendJson("POST", `${base}/age-groups`, change.body, s);
+    case "updateAgeGroup":
+      return sendJson("PATCH", `${base}/age-groups/${change.ageGroupId}`, change.body, s);
+    case "deleteAgeGroup":
+      return sendJson("DELETE", `${base}/age-groups/${change.ageGroupId}`, undefined, s);
   }
 }
 

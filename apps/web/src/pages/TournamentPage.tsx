@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { AgeGroupsSection } from "@/components/AgeGroupsSection";
 import { TournamentDetailsForm } from "@/components/TournamentDetailsForm";
 import { VenuesSection } from "@/components/VenuesSection";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { ApiError } from "@/lib/api";
 import { formatDateRange } from "@/lib/format";
 import { tournamentQuery, useTournamentChange } from "@/lib/tournaments";
 
-/** One tournament: its details, venues and pitches (B1). Age groups arrive in the next step. */
+/** One tournament: its details, age groups, venues and pitches (B1, B2). */
 export function TournamentPage() {
   const { tournamentId = "" } = useParams();
   const tournament = useQuery(tournamentQuery(tournamentId));
@@ -76,6 +77,7 @@ export function TournamentPage() {
           </Button>
         </div>
       )}
+      <AgeGroupsSection tournament={t} />
       <VenuesSection tournament={t} />
     </main>
   );

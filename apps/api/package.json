@@ -18,6 +18,7 @@
     "user:set-password": "node dist/scripts/accounts.js set-password"
   },
   "dependencies": {
+    "@football/engine": "workspace:*",
     "@football/schemas": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

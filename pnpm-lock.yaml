@@ -218,6 +218,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@football/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@football/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -282,6 +285,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
+      '@football/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@football/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas

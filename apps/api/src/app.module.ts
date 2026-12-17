@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AccountsModule } from "./accounts/accounts.module.js";
+import { AgeGroupsModule } from "./age-groups/age-groups.module.js";
 import { AuditModule } from "./audit/audit.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { DatabaseModule } from "./database/database.module.js";
@@ -16,6 +17,7 @@ import { TournamentsModule } from "./tournaments/tournaments.module.js";
     HealthModule,
     PublicSiteModule,
     TournamentsModule,
+    AgeGroupsModule,
   ],
 })
 export class AppModule {}

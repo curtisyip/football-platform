@@ -41,6 +41,13 @@ export class TournamentsService {
     const row = await this.prisma.tournament.findFirst({
       where: { id: tournamentId, organiserId: user.id },
       include: {
+        ageGroups: {
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          include: {
+            pools: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+            _count: { select: { teamEntries: { where: { status: "CONFIRMED" } } } },
+          },
+        },
         venues: {
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: { pitches: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
@@ -55,6 +62,15 @@ export class TournamentsService {
         name: v.name,
         address: v.address,
         pitches: v.pitches.map((p) => ({ id: p.id, name: p.name })),
+      })),
+      ageGroups: row.ageGroups.map((a) => ({
+        id: a.id,
+        name: a.name,
+        teamCap: a.teamCap,
+        format: a.format,
+        standingsPublic: a.standingsPublic,
+        teamCount: a._count.teamEntries,
+        pools: a.pools.map((p) => ({ id: p.id, name: p.name })),
       })),
     };
   }
@@ -243,10 +259,11 @@ export class TournamentsService {
   }
 
   /**
-   * Runs a venue or pitch change inside one transaction: checks ownership, applies the
-   * change, writes its audit entry, and returns the updated tournament.
+   * Runs a change to something inside a tournament in one transaction: checks the user
+   * owns the tournament, applies the change, writes its audit entry, and returns the
+   * updated tournament. A unique-constraint violation becomes 409 with `duplicateMessage`.
    */
-  private async change(
+  async change(
     user: CurrentUser,
     tournamentId: string,
     duplicateMessage: string,

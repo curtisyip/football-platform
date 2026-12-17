@@ -12,6 +12,7 @@ const DETAIL = {
   endDate: "2027-01-17",
   timeZone: "Pacific/Auckland",
   venues: [] as unknown[],
+  ageGroups: [] as unknown[],
 };
 const me = json(200, TEST_USER);
 
@@ -142,5 +143,64 @@ describe("tournaments (B1)", () => {
     await user.type(screen.getByLabelText("Venue name"), "Park");
     await user.click(screen.getByRole("button", { name: "Add venue" }));
     expect(await screen.findByText('A venue named "Park" already exists.')).toBeInTheDocument();
+  });
+});
+
+describe("age groups (B2, B4)", () => {
+  const AGE_GROUP = {
+    id: "0193f4a2-7c1e-7000-8000-0000000000dd",
+    name: "U10",
+    teamCap: 16,
+    format: "POOLS_4X4_CUP8_PLATE8",
+    standingsPublic: true,
+    teamCount: 0,
+    pools: ["A", "B", "C", "D"].map((name, i) => ({
+      id: `0193f4a2-7c1e-7000-8000-00000000010${i}`,
+      name,
+    })),
+  };
+
+  it("adds an age group with the defaults and shows its pools", async () => {
+    const fetchMock = stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(200, DETAIL),
+      [`POST /api/tournaments/${ID}/age-groups`]: json(201, { ...DETAIL, ageGroups: [AGE_GROUP] }),
+    });
+    renderAt(`/tournaments/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add age group" }));
+    await user.type(screen.getByLabelText("Name, e.g. U10"), "U10");
+    expect(screen.getByLabelText("Team cap")).toHaveValue(16);
+    expect(screen.getByLabelText("Show standings on the public site")).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Add age group" }));
+
+    expect(await screen.findByRole("link", { name: "U10" })).toHaveAttribute(
+      "href",
+      `/tournaments/${ID}/age-groups/${AGE_GROUP.id}`,
+    );
+    expect(
+      screen.getByText(/0 of 16 teams · Pools A, B, C, D · Standings shown publicly/),
+    ).toBeInTheDocument();
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${ID}/age-groups`)).toEqual({
+      name: "U10",
+      teamCap: 16,
+      standingsPublic: true,
+    });
+  });
+
+  it("only offers Delete for an age group with no teams", async () => {
+    stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(200, {
+        ...DETAIL,
+        ageGroups: [
+          AGE_GROUP,
+          { ...AGE_GROUP, id: "0193f4a2-7c1e-7000-8000-0000000000ee", name: "U11", teamCount: 3 },
+        ],
+      }),
+    });
+    renderAt(`/tournaments/${ID}`);
+    expect(await screen.findByRole("button", { name: "Delete U10" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete U11" })).not.toBeInTheDocument();
   });
 });
