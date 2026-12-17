@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { healthQuery } from "@/lib/health";
 
-/** Phase 0 placeholder: proves the app reaches the API through the same-origin /api path. */
+/** Placeholder home until the tournament list (Phase 1 step 6): shows the API and database status. */
 export function HomePage() {
   const health = useQuery(healthQuery);
 
@@ -13,8 +13,8 @@ export function HomePage() {
   else status = "API up, database unavailable";
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Tournament organiser</h1>
+    <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+      <h1 className="text-2xl font-semibold">Home</h1>
       <p role="status">{status}</p>
       <Button
         onClick={() => void health.refetch()}
