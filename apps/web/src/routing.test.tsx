@@ -1,43 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { routes } from "./router";
+import { TEST_USER as USER, json, renderAt, stubApi } from "./test-utils";
 
-const USER = {
-  id: "0193f4a2-7c1e-7000-8000-000000000001",
-  email: "sam@example.nz",
-  name: "Sam Organiser",
-  role: "ORGANISER",
-};
-
-type Handler = (init: RequestInit | undefined) => Response;
-
-/** Stubs fetch with one handler per "METHOD path". Unlisted calls fail the test. */
-function stubApi(handlers: Record<string, Handler>) {
-  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-    const handler = handlers[`${init?.method ?? "GET"} ${path}`];
-    if (!handler) throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${path}`);
-    return handler(init);
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
-
-const json = (status: number, body: unknown) => () => Response.json(body, { status });
-const health = json(200, { status: "ok", checks: { database: "ok" } });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return router;
-}
+const noTournaments = json(200, []);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,7 +25,7 @@ describe("sign-in flow (A1)", () => {
         signedIn = true;
         return Response.json(USER);
       },
-      "GET /api/health": health,
+      "GET /api/tournaments": noTournaments,
     });
     const router = renderAt("/");
 
@@ -68,7 +34,7 @@ describe("sign-in flow (A1)", () => {
     await user.type(screen.getByLabelText("Password"), "a long enough password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tournaments" })).toBeInTheDocument();
     expect(screen.getByText("Sam Organiser")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
 
@@ -109,7 +75,7 @@ describe("sign-in flow (A1)", () => {
     stubApi({
       "GET /api/auth/me": () =>
         signedIn ? Response.json(USER) : Response.json({ message: "no" }, { status: 401 }),
-      "GET /api/health": health,
+      "GET /api/tournaments": noTournaments,
       "POST /api/auth/sign-out": () => {
         signedIn = false;
         return new Response(null, { status: 204 });

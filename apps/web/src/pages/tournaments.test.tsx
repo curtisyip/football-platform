@@ -1,0 +1,146 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TEST_USER, json, renderAt, sentBody, stubApi } from "@/test-utils";
+
+const ID = "0193f4a2-7c1e-7000-8000-0000000000aa";
+const VENUE_ID = "0193f4a2-7c1e-7000-8000-0000000000bb";
+const DETAIL = {
+  id: ID,
+  name: "Elite Cup",
+  startDate: "2027-01-16",
+  endDate: "2027-01-17",
+  timeZone: "Pacific/Auckland",
+  venues: [] as unknown[],
+};
+const me = json(200, TEST_USER);
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("tournaments (B1)", () => {
+  it("lists tournaments with their dates", async () => {
+    stubApi({ "GET /api/auth/me": me, "GET /api/tournaments": json(200, [DETAIL]) });
+    renderAt("/");
+    const link = await screen.findByRole("link", { name: /Elite Cup/ });
+    expect(link).toHaveAttribute("href", `/tournaments/${ID}`);
+    expect(link).toHaveTextContent("Sat 16 Jan 2027 – Sun 17 Jan 2027");
+  });
+
+  it("hides New tournament from desk volunteers", async () => {
+    stubApi({
+      "GET /api/auth/me": json(200, { ...TEST_USER, role: "DESK" }),
+      "GET /api/tournaments": json(200, []),
+    });
+    renderAt("/");
+    expect(await screen.findByText("No tournaments to show yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New tournament" })).not.toBeInTheDocument();
+  });
+
+  it("creates a tournament and opens it", async () => {
+    const fetchMock = stubApi({
+      "GET /api/auth/me": me,
+      "POST /api/tournaments": json(201, DETAIL),
+      "GET /api/tournaments": json(200, [DETAIL]),
+    });
+    const router = renderAt("/tournaments/new");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Tournament name"), "Elite Cup");
+    await user.type(screen.getByLabelText("First day"), "2027-01-16");
+    await user.type(screen.getByLabelText("Last day"), "2027-01-17");
+    expect(screen.getByLabelText("Time zone")).toHaveValue("Pacific/Auckland");
+    await user.click(screen.getByRole("button", { name: "Create tournament" }));
+
+    expect(await screen.findByRole("heading", { name: "Elite Cup" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/tournaments/${ID}`);
+    expect(sentBody(fetchMock, "POST", "/api/tournaments")).toEqual({
+      name: "Elite Cup",
+      startDate: "2027-01-16",
+      endDate: "2027-01-17",
+      timeZone: "Pacific/Auckland",
+    });
+  });
+
+  it("checks the dates before sending", async () => {
+    const fetchMock = stubApi({ "GET /api/auth/me": me });
+    renderAt("/tournaments/new");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Tournament name"), "Elite Cup");
+    await user.type(screen.getByLabelText("First day"), "2027-01-17");
+    await user.type(screen.getByLabelText("Last day"), "2027-01-16");
+    await user.click(screen.getByRole("button", { name: "Create tournament" }));
+    expect(
+      await screen.findByText("The end date cannot be before the start date."),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows not found for a tournament the user cannot see", async () => {
+    stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(404, { message: "Tournament not found." }),
+    });
+    renderAt(`/tournaments/${ID}`);
+    expect(
+      await screen.findByRole("heading", { name: "Tournament not found" }),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a venue and a pitch", async () => {
+    const withVenue = {
+      ...DETAIL,
+      venues: [{ id: VENUE_ID, name: "Bill McKinlay Park", address: null, pitches: [] }],
+    };
+    const withPitch = {
+      ...DETAIL,
+      venues: [
+        {
+          ...withVenue.venues[0],
+          pitches: [{ id: "0193f4a2-7c1e-7000-8000-0000000000cc", name: "Pitch 1" }],
+        },
+      ],
+    };
+    const fetchMock = stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(200, DETAIL),
+      [`POST /api/tournaments/${ID}/venues`]: json(201, withVenue),
+      [`POST /api/tournaments/${ID}/venues/${VENUE_ID}/pitches`]: json(201, withPitch),
+    });
+    renderAt(`/tournaments/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add venue" }));
+    await user.type(screen.getByLabelText("Venue name"), "Bill McKinlay Park");
+    await user.click(screen.getByRole("button", { name: "Add venue" }));
+
+    const venue = await screen.findByRole("heading", { name: "Bill McKinlay Park" });
+    const card = venue.closest("div.rounded-lg") as HTMLElement;
+    await user.type(within(card).getByLabelText("New pitch at Bill McKinlay Park"), "Pitch 1");
+    await user.click(within(card).getByRole("button", { name: "Add pitch" }));
+    expect(await screen.findByRole("button", { name: "Rename Pitch 1" })).toBeInTheDocument();
+
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${ID}/venues`)).toEqual({
+      name: "Bill McKinlay Park",
+      address: null,
+    });
+    expect(
+      sentBody(fetchMock, "POST", `/api/tournaments/${ID}/venues/${VENUE_ID}/pitches`),
+    ).toEqual({
+      name: "Pitch 1",
+    });
+  });
+
+  it("shows the API's message when a save is refused", async () => {
+    stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(200, DETAIL),
+      [`POST /api/tournaments/${ID}/venues`]: json(409, {
+        message: 'A venue named "Park" already exists.',
+      }),
+    });
+    renderAt(`/tournaments/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add venue" }));
+    await user.type(screen.getByLabelText("Venue name"), "Park");
+    await user.click(screen.getByRole("button", { name: "Add venue" }));
+    expect(await screen.findByText('A venue named "Park" already exists.')).toBeInTheDocument();
+  });
+});

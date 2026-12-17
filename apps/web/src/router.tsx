@@ -1,9 +1,11 @@
 import { createBrowserRouter } from "react-router";
 import { AppLayout } from "./components/AppLayout";
 import { RequireSignIn } from "./components/RequireSignIn";
-import { HomePage } from "./pages/HomePage";
+import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SignInPage } from "./pages/SignInPage";
+import { TournamentPage } from "./pages/TournamentPage";
+import { TournamentsPage } from "./pages/TournamentsPage";
 
 export const routes = [
   { path: "/sign-in", element: <SignInPage /> },
@@ -13,7 +15,9 @@ export const routes = [
       {
         element: <AppLayout />,
         children: [
-          { path: "/", element: <HomePage /> },
+          { path: "/", element: <TournamentsPage /> },
+          { path: "/tournaments/new", element: <NewTournamentPage /> },
+          { path: "/tournaments/:tournamentId", element: <TournamentPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },
