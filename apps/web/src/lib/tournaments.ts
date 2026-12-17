@@ -37,6 +37,8 @@ export function useCreateTournament() {
 type Change =
   | { kind: "details"; body: TournamentDetailsInput }
   | { kind: "rules"; body: TournamentRulesInput }
+  | { kind: "grantDesk"; email: string }
+  | { kind: "revokeDesk"; userId: string }
   | { kind: "addVenue"; body: VenueInput }
   | { kind: "updateVenue"; venueId: string; body: VenueInput }
   | { kind: "deleteVenue"; venueId: string }
@@ -56,6 +58,10 @@ function send(id: string, change: Change): Promise<TournamentDetail> {
       return sendJson("PUT", base, change.body, s);
     case "rules":
       return sendJson("PUT", `${base}/rules`, change.body, s);
+    case "grantDesk":
+      return sendJson("POST", `${base}/desk-access`, { email: change.email }, s);
+    case "revokeDesk":
+      return sendJson("DELETE", `${base}/desk-access/${change.userId}`, undefined, s);
     case "addVenue":
       return sendJson("POST", `${base}/venues`, change.body, s);
     case "updateVenue":

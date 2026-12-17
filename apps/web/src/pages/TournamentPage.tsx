@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AgeGroupsSection } from "@/components/AgeGroupsSection";
+import { DeskVolunteersSection } from "@/components/DeskVolunteersSection";
 import { RulesSection } from "@/components/RulesSection";
 import { TournamentDetailsForm } from "@/components/TournamentDetailsForm";
 import { VenuesSection } from "@/components/VenuesSection";
@@ -86,6 +87,7 @@ export function TournamentPage() {
       <AgeGroupsSection tournament={t} />
       <VenuesSection tournament={t} />
       <RulesSection tournament={t} />
+      <DeskVolunteersSection tournament={t} />
     </main>
   );
 }
