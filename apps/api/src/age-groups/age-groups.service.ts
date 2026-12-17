@@ -1,0 +1,194 @@
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { getFormat } from "@football/engine";
+import type {
+  AgeGroupChangeResult,
+  AgeGroupDetail,
+  AgeGroupDetails,
+  CurrentUser,
+  TournamentDetail,
+  Warning,
+} from "@football/schemas";
+import { AuditService, type AuditRecord } from "../audit/audit.service.js";
+import { isUniqueViolation } from "../common/prisma-errors.js";
+import { PrismaService } from "../database/prisma.service.js";
+import type { Prisma } from "../generated/prisma/client.js";
+import { TournamentsService } from "../tournaments/tournaments.service.js";
+
+type Tx = Prisma.TransactionClient;
+const FORMAT = "POOLS_4X4_CUP8_PLATE8";
+
+/**
+ * Age groups (B2, B4). Creating one also creates its pools from the format definition
+ * in @football/engine (Pools A to D for the MVP format). Changes go through
+ * TournamentsService.change, so ownership (A3) and auditing (L1) are always applied.
+ */
+@Injectable()
+export class AgeGroupsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly tournaments: TournamentsService,
+  ) {}
+
+  /** One age group with its pools and teams, if the user owns its tournament (A3). */
+  async getDetail(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+  ): Promise<AgeGroupDetail> {
+    const row = await this.prisma.ageGroup.findFirst({
+      where: { id: ageGroupId, tournament: { id: tournamentId, organiserId: user.id } },
+      include: {
+        tournament: { select: { id: true, name: true } },
+        pools: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+        teamEntries: { orderBy: { name: "asc" }, include: { club: true, placement: true } },
+      },
+    });
+    if (!row) throw new NotFoundException("Age group not found.");
+    return {
+      id: row.id,
+      name: row.name,
+      teamCap: row.teamCap,
+      format: row.format,
+      standingsPublic: row.standingsPublic,
+      tournament: row.tournament,
+      pools: row.pools.map((p) => ({ id: p.id, name: p.name })),
+      teams: row.teamEntries.map((t) => ({
+        id: t.id,
+        name: t.name,
+        club: { id: t.club.id, name: t.club.name },
+        status: t.status,
+        seed: t.seed,
+        contactName: t.contactName,
+        contactEmail: t.contactEmail,
+        contactPhone: t.contactPhone,
+        poolId: t.placement?.poolId ?? null,
+        position: t.placement?.position ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Runs a change inside one age group (teams, pool placements) in one transaction: checks
+   * ownership, applies the change, writes its audit entries, and returns the updated age
+   * group with any warnings. A unique-constraint violation becomes 409 with `duplicateMessage`.
+   */
+  async change(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    duplicateMessage: string,
+    apply: (
+      tx: Tx,
+      ageGroup: { id: string; name: string; teamCap: number },
+    ) => Promise<{ entries: Omit<AuditRecord, "actor" | "tournamentId">[]; warnings?: Warning[] }>,
+  ): Promise<AgeGroupChangeResult> {
+    let warnings: Warning[] = [];
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const ageGroup = await tx.ageGroup.findFirst({
+          where: { id: ageGroupId, tournament: { id: tournamentId, organiserId: user.id } },
+          select: { id: true, name: true, teamCap: true },
+        });
+        if (!ageGroup) throw new NotFoundException("Age group not found.");
+        const result = await apply(tx, ageGroup);
+        for (const entry of result.entries) {
+          await this.audit.record(tx, { actor: { userId: user.id }, tournamentId, ...entry });
+        }
+        warnings = result.warnings ?? [];
+      });
+    } catch (error) {
+      if (duplicateMessage && isUniqueViolation(error))
+        throw new ConflictException(duplicateMessage);
+      throw error;
+    }
+    return { ageGroup: await this.getDetail(user, tournamentId, ageGroupId), warnings };
+  }
+
+  add(user: CurrentUser, tournamentId: string, input: AgeGroupDetails): Promise<TournamentDetail> {
+    return this.tournaments.change(user, tournamentId, duplicate(input.name), async (tx) => {
+      const format = getFormat(FORMAT);
+      const last = await tx.ageGroup.aggregate({
+        where: { tournamentId },
+        _max: { sortOrder: true },
+      });
+      const ageGroup = await tx.ageGroup.create({
+        data: {
+          tournamentId,
+          ...input,
+          format: FORMAT,
+          sortOrder: (last._max.sortOrder ?? -1) + 1,
+          pools: {
+            create: format.poolNames.map((name, index) => ({ name, sortOrder: index })),
+          },
+        },
+      });
+      return {
+        action: "age-group.create",
+        entityType: "age-group",
+        entityId: ageGroup.id,
+        after: { ...audited(ageGroup), pools: [...format.poolNames] },
+      };
+    });
+  }
+
+  update(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    input: AgeGroupDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.change(user, tournamentId, duplicate(input.name), async (tx) => {
+      const before = await findAgeGroup(tx, tournamentId, ageGroupId);
+      const teams = await confirmedTeams(tx, ageGroupId);
+      if (input.teamCap < teams) {
+        throw new ConflictException(
+          `This age group already has ${teams} teams, so the cap cannot be below ${teams}.`,
+        );
+      }
+      const after = await tx.ageGroup.update({ where: { id: ageGroupId }, data: input });
+      return {
+        action: "age-group.update",
+        entityType: "age-group",
+        entityId: ageGroupId,
+        before: audited(before),
+        after: audited(after),
+      };
+    });
+  }
+
+  /** Only an age group with no teams can be deleted; its empty pools go with it. */
+  delete(user: CurrentUser, tournamentId: string, ageGroupId: string): Promise<TournamentDetail> {
+    return this.tournaments.change(user, tournamentId, "", async (tx) => {
+      const before = await findAgeGroup(tx, tournamentId, ageGroupId);
+      if ((await tx.teamEntry.count({ where: { ageGroupId } })) > 0) {
+        throw new ConflictException("This age group has teams, so it cannot be deleted.");
+      }
+      await tx.ageGroup.delete({ where: { id: ageGroupId } });
+      return {
+        action: "age-group.delete",
+        entityType: "age-group",
+        entityId: ageGroupId,
+        before: audited(before),
+      };
+    });
+  }
+}
+
+async function findAgeGroup(tx: Tx, tournamentId: string, ageGroupId: string) {
+  const ageGroup = await tx.ageGroup.findFirst({ where: { id: ageGroupId, tournamentId } });
+  if (!ageGroup) throw new NotFoundException("Age group not found.");
+  return ageGroup;
+}
+
+function confirmedTeams(tx: Tx, ageGroupId: string): Promise<number> {
+  return tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
+}
+
+function duplicate(name: string): string {
+  return `An age group named "${name}" already exists.`;
+}
+
+function audited(a: { name: string; teamCap: number; format: string; standingsPublic: boolean }) {
+  return { name: a.name, teamCap: a.teamCap, format: a.format, standingsPublic: a.standingsPublic };
+}

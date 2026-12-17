@@ -1,0 +1,15 @@
+{
+  "name": "@football/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Playwright end-to-end tests of the critical organiser flows (CLAUDE.md, Testing).",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12"
+  }
+}

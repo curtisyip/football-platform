@@ -125,6 +125,9 @@ pnpm install                              # also generates the Prisma client (ap
 cp apps/api/.env.example apps/api/.env
 docker compose up -d                      # local Postgres 18 on port 5432
 pnpm --filter @football/api db:migrate    # apply migrations
+pnpm build                                # the accounts script runs from dist/
+pnpm --filter @football/api user:create --email you@example.nz --name "You" --role organiser
+pnpm --filter @football/api db:seed       # optional: dev data, signs in as dev@example.test
 ```
 
 Daily:
@@ -137,13 +140,16 @@ Daily:
 | Lint / format | `pnpm lint`, `pnpm format` (`pnpm format:check` in CI) |
 | Typecheck | `pnpm build` once, then `pnpm typecheck` (apps import the packages' built `dist/`) |
 | Build | `pnpm build` |
-| New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>` |
+| New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>`, then `db:generate` (Prisma 7 no longer regenerates the client on migrate) |
 | Migration status / apply in deployed envs | `pnpm --filter @football/api db:status`, `db:deploy` |
 | Regenerate Prisma client | `pnpm --filter @football/api db:generate` |
+| Load dev data (C6: 4 age groups of 16 invented teams, messy rows; adds a new tournament each run) | `pnpm build`, then `pnpm --filter @football/api db:seed` (account `dev@example.test`, password `dev password for local use only`) |
+| Create an account / set a password (asks for it twice, no echo) | `pnpm build`, then `pnpm --filter @football/api user:create --email <e> --name <n> --role organiser` (or `desk`), or `user:set-password --email <e>` |
 | Stop Postgres | `docker compose stop` |
+| End-to-end tests (Playwright, desktop and 360 px) | `pnpm build`, then `pnpm e2e` (first time: `pnpm --filter @football/e2e exec playwright install chromium`; uses ports 3100 and 4173, so `pnpm dev` can stay running) |
 | Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
 
-CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations and tests on pushes to `main` and on pull requests. End-to-end tests (Playwright) are not set up yet.
+CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations, tests and the Playwright end-to-end tests on pushes to `main` and on pull requests. A failed run uploads the Playwright report.
 
 ## Open items
 

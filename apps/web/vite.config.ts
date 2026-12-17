@@ -14,7 +14,11 @@ export default defineConfig({
     // Same origin in development: the browser only talks to Vite, which forwards /api
     // to the NestJS app. Session cookies then need no CORS (CLAUDE.md, Auth).
     proxy: {
-      "/api": { target: "http://localhost:3000", changeOrigin: false },
+      // The end-to-end tests point this at their own API (e2e/playwright.config.ts).
+      "/api": {
+        target: process.env.API_PROXY_TARGET ?? "http://localhost:3000",
+        changeOrigin: false,
+      },
     },
   },
   test: {

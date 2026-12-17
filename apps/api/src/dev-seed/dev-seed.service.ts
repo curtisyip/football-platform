@@ -1,0 +1,278 @@
+import { Injectable } from "@nestjs/common";
+import {
+  clubNameKey,
+  findSameClubInPools,
+  findSimilarClubs,
+  getFormat,
+  sameClubMessage,
+} from "@football/engine";
+import { AccountsService } from "../accounts/accounts.service.js";
+import { AuditService } from "../audit/audit.service.js";
+import { PrismaService } from "../database/prisma.service.js";
+import type { Prisma } from "../generated/prisma/client.js";
+import {
+  AGE_GROUPS,
+  DEV_ORGANISER,
+  PLACED_AGE_GROUPS,
+  SEED_ACTOR,
+  VENUES,
+  teamsFor,
+  type SeedTeam,
+} from "./seed-data.js";
+
+type Tx = Prisma.TransactionClient;
+const FORMAT = "POOLS_4X4_CUP8_PLATE8";
+const CONTACT_FIELDS = ["contactName", "contactEmail", "contactPhone"] as const;
+
+export interface SeedOptions {
+  email?: string;
+  name?: string;
+  password?: string;
+}
+
+export interface SeedSummary {
+  organiserEmail: string;
+  createdOrganiser: boolean;
+  tournamentId: string;
+  tournamentName: string;
+  teams: number;
+  warnings: string[];
+}
+
+/**
+ * Development seed (C6): one tournament with 4 age groups of 16 invented teams, including
+ * deliberately messy rows (see seed-data.ts). Each run adds a new tournament; nothing is
+ * deleted. Every row is audited with the actor "seed script". Development and tests only.
+ */
+@Injectable()
+export class DevSeedService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly accounts: AccountsService,
+  ) {}
+
+  async run(options: SeedOptions = {}): Promise<SeedSummary> {
+    const email = options.email ?? DEV_ORGANISER.email;
+    let organiser = await this.prisma.user.findUnique({ where: { email } });
+    const createdOrganiser = !organiser;
+    if (!organiser) {
+      const created = await this.accounts.create(
+        {
+          email,
+          name: options.name ?? DEV_ORGANISER.name,
+          role: "ORGANISER",
+          password: options.password ?? DEV_ORGANISER.password,
+        },
+        SEED_ACTOR,
+      );
+      organiser = await this.prisma.user.findUniqueOrThrow({ where: { id: created.id } });
+    }
+    if (organiser.role !== "ORGANISER") throw new Error(`${email} is not an organiser account.`);
+    const organiserId = organiser.id;
+
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const tournamentName = `Dev Cup (seeded ${stamp} UTC)`;
+    const warnings: string[] = [];
+
+    const tournamentId = await this.prisma.$transaction(
+      async (tx) => {
+        const record = (entry: Omit<Parameters<AuditService["record"]>[1], "actor">) =>
+          this.audit.record(tx, { actor: SEED_ACTOR, ...entry });
+
+        const tournament = await tx.tournament.create({
+          data: {
+            organiserId,
+            name: tournamentName,
+            startDate: new Date("2027-01-16T00:00:00Z"),
+            endDate: new Date("2027-01-17T00:00:00Z"),
+          },
+        });
+        const tid = tournament.id;
+        await record({
+          tournamentId: tid,
+          action: "tournament.create",
+          entityType: "tournament",
+          entityId: tid,
+          after: { name: tournamentName },
+        });
+
+        for (const [vIndex, venue] of VENUES.entries()) {
+          const v = await tx.venue.create({
+            data: {
+              tournamentId: tid,
+              name: venue.name,
+              address: venue.address,
+              sortOrder: vIndex,
+              pitches: { create: venue.pitches.map((name, i) => ({ name, sortOrder: i })) },
+            },
+          });
+          await record({
+            tournamentId: tid,
+            action: "venue.create",
+            entityType: "venue",
+            entityId: v.id,
+            after: { name: venue.name, pitches: venue.pitches },
+          });
+        }
+
+        const clubs = new Map<string, { id: string; name: string }>();
+        for (const [aIndex, ageGroupName] of AGE_GROUPS.entries()) {
+          const format = getFormat(FORMAT);
+          const ageGroup = await tx.ageGroup.create({
+            data: {
+              tournamentId: tid,
+              name: ageGroupName,
+              format: FORMAT,
+              sortOrder: aIndex,
+              pools: { create: format.poolNames.map((name, i) => ({ name, sortOrder: i })) },
+            },
+            include: { pools: { orderBy: { sortOrder: "asc" } } },
+          });
+          await record({
+            tournamentId: tid,
+            action: "age-group.create",
+            entityType: "age-group",
+            entityId: ageGroup.id,
+            after: { name: ageGroupName, pools: [...format.poolNames] },
+          });
+
+          const created: {
+            id: string;
+            seed: number | null;
+            team: SeedTeam;
+            clubId: string;
+            clubName: string;
+          }[] = [];
+          for (const team of teamsFor(ageGroupName, aIndex)) {
+            const club = await this.club(tx, organiserId, team.clubName, clubs, warnings, (entry) =>
+              record({ tournamentId: tid, ...entry }),
+            );
+            const row = await tx.teamEntry.create({
+              data: {
+                ageGroupId: ageGroup.id,
+                clubId: club.id,
+                name: team.name,
+                seed: team.seed,
+                contactName: team.contactName,
+                contactEmail: team.contactEmail,
+                contactPhone: team.contactPhone,
+              },
+            });
+            await record({
+              tournamentId: tid,
+              action: "team.create",
+              entityType: "team",
+              entityId: row.id,
+              after: { ...team, clubId: club.id, clubName: club.name },
+              personalFields: CONTACT_FIELDS,
+            });
+            created.push({
+              id: row.id,
+              seed: team.seed,
+              team,
+              clubId: club.id,
+              clubName: club.name,
+            });
+          }
+
+          if (!PLACED_AGE_GROUPS.includes(ageGroupName)) continue;
+          const placements = snakePlacements(created, ageGroup.pools.length);
+          for (const p of placements) {
+            const pool = ageGroup.pools[p.poolIndex];
+            if (!pool) continue;
+            await tx.poolPlacement.create({
+              data: {
+                teamEntryId: p.id,
+                ageGroupId: ageGroup.id,
+                poolId: pool.id,
+                position: p.position,
+              },
+            });
+            await record({
+              tournamentId: tid,
+              action: "pool-placement.move",
+              entityType: "team",
+              entityId: p.id,
+              before: { poolId: null, poolName: null, position: null },
+              after: { poolId: pool.id, poolName: pool.name, position: p.position },
+            });
+          }
+          const sameClub = findSameClubInPools(
+            placements.map((p) => ({
+              teamName: p.team.name,
+              clubId: p.clubId,
+              clubName: p.clubName,
+              poolName: ageGroup.pools[p.poolIndex]?.name ?? null,
+            })),
+          );
+          warnings.push(...sameClub.map((g) => `${ageGroupName}: ${sameClubMessage(g)}`));
+        }
+        return tid;
+      },
+      { timeout: 60_000 },
+    );
+
+    return {
+      organiserEmail: email,
+      createdOrganiser,
+      tournamentId,
+      tournamentName,
+      teams: AGE_GROUPS.length * 16,
+      warnings,
+    };
+  }
+
+  /** The organiser's club for a typed name: reused by name key, or created (C3). */
+  private async club(
+    tx: Tx,
+    organiserId: string,
+    clubName: string,
+    cache: Map<string, { id: string; name: string }>,
+    warnings: string[],
+    record: (entry: {
+      action: string;
+      entityType: string;
+      entityId: string;
+      after: Record<string, unknown>;
+    }) => Promise<void>,
+  ) {
+    const nameKey = clubNameKey(clubName);
+    const cached = cache.get(nameKey);
+    if (cached) return cached;
+    const existing = await tx.club.findUnique({
+      where: { organiserId_nameKey: { organiserId, nameKey } },
+    });
+    if (existing) {
+      cache.set(nameKey, existing);
+      return existing;
+    }
+    const others = await tx.club.findMany({ where: { organiserId }, select: { name: true } });
+    const name = clubName.trim().replace(/\s+/g, " ");
+    const club = await tx.club.create({ data: { organiserId, name, nameKey } });
+    await record({ action: "club.create", entityType: "club", entityId: club.id, after: { name } });
+    for (const other of findSimilarClubs(name, others)) {
+      warnings.push(`Club "${name}" looks like "${other.name}".`);
+    }
+    cache.set(nameKey, club);
+    return club;
+  }
+}
+
+/**
+ * Snake placement by seed (1 to A, 2 to B, 3 to C, 4 to D, 5 to D, 6 to C, ...), with
+ * unseeded teams last. A development shortcut only: the real seeded draw (D2, pots with
+ * a random seed) arrives in Phase 8.
+ */
+export function snakePlacements<T extends { seed: number | null }>(
+  teams: readonly T[],
+  poolCount: number,
+): (T & { poolIndex: number; position: number })[] {
+  const ordered = [...teams].sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity));
+  return ordered.map((team, index) => {
+    const row = Math.floor(index / poolCount);
+    const column = index % poolCount;
+    const poolIndex = row % 2 === 0 ? column : poolCount - 1 - column;
+    return { ...team, poolIndex, position: row + 1 };
+  });
+}

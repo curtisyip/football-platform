@@ -1,0 +1,117 @@
+import { findSameClubInPools, getFormat, sameClubMessage } from "@football/engine";
+import type { AgeGroupDetail, Team } from "@football/schemas";
+import type { useAgeGroupChange } from "@/lib/age-groups";
+
+type Change = ReturnType<typeof useAgeGroupChange>;
+
+const selectClass =
+  "h-11 md:h-8 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm";
+
+/**
+ * Manual pool placement (D3, D6). Each team has a pool picker; a full pool cannot take
+ * another team. Same-club pools are always shown as warnings, never blocked (rule 6).
+ */
+export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; change: Change }) {
+  const poolSize = getFormat(ageGroup.format).poolSize;
+  const confirmed = ageGroup.teams.filter((t) => t.status === "CONFIRMED");
+  const poolName = (id: string | null) => ageGroup.pools.find((p) => p.id === id)?.name ?? null;
+  const sameClub = findSameClubInPools(
+    confirmed.map((t) => ({
+      teamName: t.name,
+      clubId: t.club.id,
+      clubName: t.club.name,
+      poolName: poolName(t.poolId),
+    })),
+  );
+  const unplaced = confirmed.filter((t) => t.poolId === null);
+  const inPool = (poolId: string) =>
+    confirmed
+      .filter((t) => t.poolId === poolId)
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const isFull = (poolId: string) => inPool(poolId).length >= poolSize;
+
+  const picker = (team: Team) => (
+    <select
+      aria-label={`Pool for ${team.name}`}
+      className={selectClass}
+      value={team.poolId ?? ""}
+      disabled={change.isPending}
+      onChange={(e) =>
+        change.mutate({ kind: "place", teamId: team.id, poolId: e.target.value || null })
+      }
+    >
+      <option value="">Not in a pool</option>
+      {ageGroup.pools.map((pool) => (
+        <option key={pool.id} value={pool.id} disabled={pool.id !== team.poolId && isFull(pool.id)}>
+          Pool {pool.name}
+          {pool.id !== team.poolId && isFull(pool.id) ? " (full)" : ""}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <section aria-labelledby="pools-heading" className="flex flex-col gap-3">
+      <h2 id="pools-heading" className="text-lg font-semibold">
+        Pools
+      </h2>
+      {sameClub.length > 0 && (
+        <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-medium">Same club in a pool (allowed, but check it is intended):</p>
+          <ul className="list-disc pl-5">
+            {sameClub.map((group) => (
+              <li key={`${group.poolName}-${group.clubName}`}>{sameClubMessage(group)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ageGroup.pools.map((pool) => {
+          const teams = inPool(pool.id);
+          return (
+            <div key={pool.id} className="flex flex-col gap-2 rounded-lg border p-3">
+              <h3 className="font-medium">
+                Pool {pool.name}{" "}
+                <span className="font-normal text-muted-foreground">
+                  ({teams.length} of {poolSize})
+                </span>
+              </h3>
+              {teams.length === 0 && <p className="text-sm text-muted-foreground">Empty</p>}
+              <ul className="flex flex-col gap-2">
+                {teams.map((team) => (
+                  <li key={team.id} className="flex items-center justify-between gap-2">
+                    <span>
+                      <span className="block">{team.name}</span>
+                      <span className="block text-xs text-muted-foreground">{team.club.name}</span>
+                    </span>
+                    {picker(team)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3">
+        <h3 className="font-medium">
+          Not in a pool{" "}
+          <span className="font-normal text-muted-foreground">({unplaced.length})</span>
+        </h3>
+        {unplaced.length === 0 && (
+          <p className="text-sm text-muted-foreground">Every confirmed team is in a pool.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {unplaced.map((team) => (
+            <li key={team.id} className="flex items-center justify-between gap-2">
+              <span>
+                <span className="block">{team.name}</span>
+                <span className="block text-xs text-muted-foreground">{team.club.name}</span>
+              </span>
+              {picker(team)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

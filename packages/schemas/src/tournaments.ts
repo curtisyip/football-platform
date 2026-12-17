@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { ageGroupSchema } from "./age-groups.js";
+import { idSchema, isoDateSchema, nameSchema, optionalTextSchema } from "./common.js";
+
+export const DEFAULT_TIME_ZONE = "Pacific/Auckland";
+
+/** True for an IANA time zone name the runtime knows, e.g. "Pacific/Auckland". */
+export function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-NZ", { timeZone: value });
+    return value.includes("/") || value === "UTC";
+  } catch {
+    return false;
+  }
+}
+
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .refine(isValidTimeZone, "Choose a time zone such as Pacific/Auckland.");
+
+/** Create or edit a tournament's own details (B1). Venues and pitches have their own endpoints. */
+export const tournamentDetailsInputSchema = z
+  .object({
+    name: nameSchema(),
+    startDate: isoDateSchema,
+    endDate: isoDateSchema,
+    timeZone: timeZoneSchema.default(DEFAULT_TIME_ZONE),
+  })
+  .refine((t) => t.endDate >= t.startDate, {
+    message: "The end date cannot be before the start date.",
+    path: ["endDate"],
+  });
+export type TournamentDetailsInput = z.input<typeof tournamentDetailsInputSchema>;
+export type TournamentDetails = z.output<typeof tournamentDetailsInputSchema>;
+
+export const venueInputSchema = z.object({
+  name: nameSchema(),
+  address: optionalTextSchema(),
+});
+export type VenueInput = z.input<typeof venueInputSchema>;
+export type VenueDetails = z.output<typeof venueInputSchema>;
+
+export const pitchInputSchema = z.object({ name: nameSchema(60) });
+export type PitchInput = z.input<typeof pitchInputSchema>;
+export type PitchDetails = z.output<typeof pitchInputSchema>;
+
+export const pitchSchema = z.object({ id: idSchema, name: z.string() });
+export type Pitch = z.infer<typeof pitchSchema>;
+
+export const venueSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  address: z.string().nullable(),
+  pitches: z.array(pitchSchema),
+});
+export type Venue = z.infer<typeof venueSchema>;
+
+export const tournamentSummarySchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema,
+  timeZone: z.string(),
+});
+export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
+
+export const tournamentDetailSchema = tournamentSummarySchema.extend({
+  venues: z.array(venueSchema),
+  ageGroups: z.array(ageGroupSchema),
+});
+export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;

@@ -1,0 +1,116 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from "@nestjs/common";
+import {
+  pitchInputSchema,
+  tournamentDetailsInputSchema,
+  venueInputSchema,
+  type CurrentUser,
+  type PitchDetails,
+  type TournamentDetail,
+  type TournamentDetails,
+  type TournamentSummary,
+  type VenueDetails,
+} from "@football/schemas";
+import { SignedInUser } from "../auth/request-user.js";
+import { IdParamPipe } from "../common/id-param.pipe.js";
+import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
+import { TournamentsService } from "./tournaments.service.js";
+
+const details = new ZodValidationPipe(tournamentDetailsInputSchema);
+const venue = new ZodValidationPipe(venueInputSchema);
+const pitch = new ZodValidationPipe(pitchInputSchema);
+const id = new IdParamPipe();
+
+/** Tournaments, venues and pitches (B1). Every change returns the updated tournament. */
+@Controller("tournaments")
+export class TournamentsController {
+  constructor(private readonly tournaments: TournamentsService) {}
+
+  @Get()
+  list(@SignedInUser() user: CurrentUser): Promise<TournamentSummary[]> {
+    return this.tournaments.list(user);
+  }
+
+  @Post()
+  create(
+    @SignedInUser() user: CurrentUser,
+    @Body(details) body: TournamentDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.create(user, body);
+  }
+
+  @Get(":tournamentId")
+  get(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.get(user, tournamentId);
+  }
+
+  @Put(":tournamentId")
+  update(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Body(details) body: TournamentDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.update(user, tournamentId, body);
+  }
+
+  @Post(":tournamentId/venues")
+  addVenue(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Body(venue) body: VenueDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.addVenue(user, tournamentId, body);
+  }
+
+  @Patch(":tournamentId/venues/:venueId")
+  updateVenue(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("venueId", id) venueId: string,
+    @Body(venue) body: VenueDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.updateVenue(user, tournamentId, venueId, body);
+  }
+
+  @Delete(":tournamentId/venues/:venueId")
+  deleteVenue(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("venueId", id) venueId: string,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.deleteVenue(user, tournamentId, venueId);
+  }
+
+  @Post(":tournamentId/venues/:venueId/pitches")
+  addPitch(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("venueId", id) venueId: string,
+    @Body(pitch) body: PitchDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.addPitch(user, tournamentId, venueId, body);
+  }
+
+  @Patch(":tournamentId/venues/:venueId/pitches/:pitchId")
+  updatePitch(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("venueId", id) venueId: string,
+    @Param("pitchId", id) pitchId: string,
+    @Body(pitch) body: PitchDetails,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.updatePitch(user, tournamentId, venueId, pitchId, body);
+  }
+
+  @Delete(":tournamentId/venues/:venueId/pitches/:pitchId")
+  deletePitch(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("venueId", id) venueId: string,
+    @Param("pitchId", id) pitchId: string,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.deletePitch(user, tournamentId, venueId, pitchId);
+  }
+}

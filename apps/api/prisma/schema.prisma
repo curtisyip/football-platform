@@ -1,13 +1,238 @@
-// Database schema. Models arrive in Phase 1 (see docs/product/domain-model.md).
+// Database schema (docs/product/domain-model.md, decision 0004).
 // Only services touch Prisma (CLAUDE.md, architecture rule 3).
+// Conventions: UUID v7 ids, timestamptz for instants, snake_case tables and columns.
+// Every organiser-owned row is reachable from a tournament or carries organiser_id (A3).
 
 generator client {
-  provider               = "prisma-client"
-  output                 = "../src/generated/prisma"
-  moduleFormat           = "esm"
-  importFileExtension    = "js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------- Accounts (A1, A2; decision 0004 §1 to §3) ----------
+
+enum UserRole {
+  ORGANISER
+  DESK
+
+  @@map("user_role")
+}
+
+model User {
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  email                  String    @unique // stored lower-cased
+  name                   String
+  passwordHash           String    @map("password_hash")
+  role                   UserRole
+  failedSignInCount      Int       @default(0) @map("failed_sign_in_count")
+  failedSignInWindowFrom DateTime? @map("failed_sign_in_window_from") @db.Timestamptz(3)
+  lockedUntil            DateTime? @map("locked_until") @db.Timestamptz(3)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions     Session[]
+  tournaments  Tournament[]
+  clubs        Club[]
+  auditEntries AuditEntry[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tokenHash  String   @unique @map("token_hash") // SHA-256 of the cookie token, hex
+  userId     String   @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3) // absolute limit: 30 days
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ---------- Tournament structure (B1, B2, B4) ----------
+
+model Tournament {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  organiserId String   @map("organiser_id") @db.Uuid
+  name        String
+  startDate   DateTime @map("start_date") @db.Date
+  endDate     DateTime @map("end_date") @db.Date
+  timeZone    String   @default("Pacific/Auckland") @map("time_zone") // IANA name
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organiser    User         @relation(fields: [organiserId], references: [id])
+  venues       Venue[]
+  ageGroups    AgeGroup[]
+  auditEntries AuditEntry[]
+
+  @@index([organiserId])
+  @@map("tournaments")
+}
+
+model Venue {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  tournamentId String  @map("tournament_id") @db.Uuid
+  name         String
+  address      String?
+  sortOrder    Int     @default(0) @map("sort_order")
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  pitches    Pitch[]
+
+  @@unique([tournamentId, name])
+  @@map("venues")
+}
+
+model Pitch {
+  id        String @id @default(uuid(7)) @db.Uuid
+  venueId   String @map("venue_id") @db.Uuid
+  name      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([venueId, name])
+  @@map("pitches")
+}
+
+// Only one generator exists in the MVP: 16 teams, 4 pools of 4, Cup 8 and Plate 8 (B2).
+// Other formats become new values here plus a new generator.
+enum AgeGroupFormat {
+  POOLS_4X4_CUP8_PLATE8
+
+  @@map("age_group_format")
+}
+
+model AgeGroup {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  tournamentId    String         @map("tournament_id") @db.Uuid
+  name            String // e.g. "U10"
+  teamCap         Int            @default(16) @map("team_cap")
+  format          AgeGroupFormat @default(POOLS_4X4_CUP8_PLATE8)
+  standingsPublic Boolean        @default(true) @map("standings_public") // B4 [CONFIRM]
+  sortOrder       Int            @default(0) @map("sort_order")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tournament  Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  pools       Pool[]
+  teamEntries TeamEntry[]
+
+  @@unique([tournamentId, name])
+  @@map("age_groups")
+}
+
+model Pool {
+  id         String @id @default(uuid(7)) @db.Uuid
+  ageGroupId String @map("age_group_id") @db.Uuid
+  name       String // "A" to "D"
+  sortOrder  Int    @default(0) @map("sort_order")
+
+  ageGroup   AgeGroup        @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  placements PoolPlacement[]
+
+  @@unique([ageGroupId, name])
+  @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
+  @@map("pools")
+}
+
+// ---------- Clubs and teams (C2, C3, C5; decision 0004 §6) ----------
+
+model Club {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  organiserId String   @map("organiser_id") @db.Uuid
+  name        String
+  nameKey     String   @map("name_key") // lower-cased, trimmed, single spaces
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organiser   User        @relation(fields: [organiserId], references: [id])
+  teamEntries TeamEntry[]
+
+  @@unique([organiserId, nameKey])
+  @@map("clubs")
+}
+
+enum TeamStatus {
+  CONFIRMED
+  WITHDRAWN
+
+  @@map("team_status")
+}
+
+// No player data, ever (C5, CLAUDE.md rule 11). The contact is one adult.
+model TeamEntry {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  ageGroupId   String     @map("age_group_id") @db.Uuid
+  clubId       String     @map("club_id") @db.Uuid
+  name         String
+  status       TeamStatus @default(CONFIRMED)
+  seed         Int?
+  contactName  String?    @map("contact_name")
+  contactEmail String?    @map("contact_email")
+  contactPhone String?    @map("contact_phone")
+  withdrawnAt  DateTime?  @map("withdrawn_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ageGroup  AgeGroup       @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  club      Club           @relation(fields: [clubId], references: [id])
+  placement PoolPlacement?
+
+  @@unique([ageGroupId, name])
+  @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
+  @@index([clubId])
+  @@map("team_entries")
+}
+
+// Which pool a team sits in (D3, D6). The composite foreign keys make the database
+// refuse a placement whose pool and team are in different age groups.
+model PoolPlacement {
+  teamEntryId String   @id @map("team_entry_id") @db.Uuid
+  ageGroupId  String   @map("age_group_id") @db.Uuid
+  poolId      String   @map("pool_id") @db.Uuid
+  position    Int? // position in the draw, 1 to 4
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  teamEntry TeamEntry @relation(fields: [ageGroupId, teamEntryId], references: [ageGroupId, id], onDelete: Cascade)
+  pool      Pool      @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
+
+  @@unique([ageGroupId, teamEntryId]) // required by Prisma for the one-to-one composite relation
+  @@unique([poolId, position])
+  @@index([ageGroupId])
+  @@map("pool_placements")
+}
+
+// ---------- Audit (L1, N8; decision 0004 §7) ----------
+
+// Append-only: the application never updates or deletes rows. Personal contact
+// values, password hashes and session tokens are never stored in before/after.
+model AuditEntry {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  at           DateTime @default(now()) @db.Timestamptz(3)
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  actorLabel   String?  @map("actor_label") // set when a script acts, e.g. "seed script"
+  tournamentId String?  @map("tournament_id") @db.Uuid
+  action       String // e.g. "team.create", "pool-placement.move"
+  entityType   String   @map("entity_type")
+  entityId     String   @map("entity_id") @db.Uuid
+  before       Json?
+  after        Json?
+
+  actor      User?       @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: Restrict)
+
+  @@index([tournamentId, at])
+  @@index([entityType, entityId])
+  @@map("audit_entries")
 }
