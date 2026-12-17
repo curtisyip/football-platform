@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AgeGroupsSection } from "@/components/AgeGroupsSection";
+import { RulesSection } from "@/components/RulesSection";
 import { TournamentDetailsForm } from "@/components/TournamentDetailsForm";
 import { VenuesSection } from "@/components/VenuesSection";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { ApiError } from "@/lib/api";
 import { formatDateRange } from "@/lib/format";
 import { tournamentQuery, useTournamentChange } from "@/lib/tournaments";
 
-/** One tournament: its details, age groups, venues and pitches (B1, B2). */
+/** One tournament: its details, age groups, venues, pitches and standings rules (B1, B2, B3). */
 export function TournamentPage() {
   const { tournamentId = "" } = useParams();
   const tournament = useQuery(tournamentQuery(tournamentId));
@@ -79,6 +80,7 @@ export function TournamentPage() {
       )}
       <AgeGroupsSection tournament={t} />
       <VenuesSection tournament={t} />
+      <RulesSection tournament={t} />
     </main>
   );
 }

@@ -1,0 +1,62 @@
+{
+  "description": "The same invented U11 pools C and D under other rules: no reapplied head-to-head, and a manual decision for the tie in pool D. Pool E is half played.",
+  "provisional": true,
+  "rules": {
+    "points": { "win": 3, "draw": 1, "loss": 0 },
+    "tiebreakers": [
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for",
+      "goal-difference",
+      "goals-for"
+    ],
+    "reapplyHeadToHead": false
+  },
+  "pools": {
+    "C": {
+      "teams": ["Mt Albert", "Onehunga", "Papatoetoe", "Glenfield"],
+      "results": [
+        "Mt Albert 2-0 Onehunga",
+        "Papatoetoe 1-0 Glenfield",
+        "Onehunga 3-0 Papatoetoe",
+        "Mt Albert 1-0 Glenfield",
+        "Papatoetoe 2-1 Mt Albert",
+        "Onehunga 4-0 Glenfield"
+      ],
+      "expected": [
+        "1 Onehunga | 3 2 0 1 | 7-2 | 6 | goal-difference",
+        "2 Mt Albert | 3 2 0 1 | 4-2 | 6 | goal-difference",
+        "3 Papatoetoe | 3 2 0 1 | 3-4 | 6 | h2h-goal-difference",
+        "4 Glenfield | 3 0 0 3 | 0-6 | 0 | points"
+      ]
+    },
+    "D": {
+      "teams": ["Albany", "Takapuna", "Devonport", "Birkenhead"],
+      "results": [
+        "Albany 2-0 Takapuna",
+        "Devonport 1-0 Birkenhead",
+        "Albany 2-0 Devonport",
+        "Takapuna 1-0 Birkenhead",
+        "Albany 2-0 Birkenhead",
+        "Takapuna 1-1 Devonport"
+      ],
+      "decisions": [["Devonport", "Takapuna"]],
+      "expected": [
+        "1 Albany | 3 3 0 0 | 6-0 | 9 | points",
+        "2 Devonport | 3 1 1 1 | 2-3 | 4 | manual",
+        "3 Takapuna | 3 1 1 1 | 2-3 | 4 | manual",
+        "4 Birkenhead | 3 0 0 3 | 0-4 | 0 | points"
+      ]
+    },
+    "E": {
+      "teams": ["Howick", "Pakuranga", "Botany", "Manurewa"],
+      "results": ["Howick 4-1 Pakuranga", "Botany 0-0 Manurewa", "Howick 0-1 Botany"],
+      "expected": [
+        "1 Botany | 2 1 1 0 | 1-0 | 4 | points",
+        "2 Howick | 2 1 0 1 | 4-2 | 3 | points",
+        "3 Manurewa | 1 0 1 0 | 0-0 | 1 | points",
+        "4 Pakuranga | 1 0 0 1 | 1-4 | 0 | points"
+      ]
+    }
+  }
+}

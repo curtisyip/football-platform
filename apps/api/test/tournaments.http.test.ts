@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { tournamentDetailSchema, tournamentSummarySchema } from "@football/schemas";
+import { DEFAULT_STANDINGS_RULES, TIEBREAKERS, computeStandings } from "@football/engine";
+import { TIEBREAKER_IDS, tournamentDetailSchema, tournamentSummarySchema } from "@football/schemas";
 import type { Agent } from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service.js";
@@ -204,6 +205,74 @@ describe("venues and pitches (B1)", () => {
   });
 });
 
+describe("standings rules (B3, H1; decision 0006)", () => {
+  const PARTICIPATION = {
+    points: { win: 3, draw: 2, loss: 1 },
+    tiebreakers: ["goal-difference", "h2h-points", "wins"],
+    reapplyHeadToHead: false,
+  };
+
+  it("start with the engine's documented defaults", async () => {
+    const t = await createTournament();
+    expect(t.rules).toEqual(DEFAULT_STANDINGS_RULES);
+    // The shared schema and the engine name the same tiebreakers.
+    expect([...TIEBREAKER_IDS]).toEqual([...TIEBREAKERS]);
+  });
+
+  it("can be changed, are returned as the engine takes them, and are audited", async () => {
+    const t = await createTournament();
+    const res = await owner
+      .put(`/api/tournaments/${t.id}/rules`)
+      .set(SAME_ORIGIN)
+      .send(PARTICIPATION)
+      .expect(200);
+    const rules = tournamentDetailSchema.parse(res.body).rules;
+    expect(rules).toEqual(PARTICIPATION);
+    expect(() => computeStandings({ teamIds: ["x", "y"], fixtures: [], rules })).not.toThrow();
+
+    const entry = await prisma.auditEntry.findFirstOrThrow({
+      where: { tournamentId: t.id, action: "tournament.rules" },
+    });
+    expect(entry.before).toEqual(DEFAULT_STANDINGS_RULES);
+    expect(entry.after).toEqual(PARTICIPATION);
+  });
+
+  it("refuse impossible settings with 400 and the field at fault", async () => {
+    const t = await createTournament();
+    const put = (body: object) =>
+      owner.put(`/api/tournaments/${t.id}/rules`).set(SAME_ORIGIN).send(body).expect(400);
+    let res = await put({ ...PARTICIPATION, points: { win: 1, draw: 1, loss: 0 } });
+    expect(res.body.issues).toEqual([
+      { path: "points.win", message: "A win must be worth more than a draw." },
+    ]);
+    res = await put({ ...PARTICIPATION, tiebreakers: ["wins", "wins"] });
+    expect(res.body.issues).toEqual([
+      { path: "tiebreakers", message: "Each tiebreaker can be used once." },
+    ]);
+    res = await put({ ...PARTICIPATION, tiebreakers: [] });
+    expect(res.body.issues).toEqual([
+      { path: "tiebreakers", message: "Choose at least one tiebreaker." },
+    ]);
+    await put({ ...PARTICIPATION, tiebreakers: ["coin-toss"] });
+    await put({ ...PARTICIPATION, points: { win: 11, draw: 1, loss: 0 } });
+
+    const after = tournamentDetailSchema.parse(
+      (await owner.get(`/api/tournaments/${t.id}`).expect(200)).body,
+    );
+    expect(after.rules).toEqual(DEFAULT_STANDINGS_RULES);
+  });
+
+  it("are protected by database checks too", async () => {
+    const t = await createTournament();
+    await expect(
+      prisma.tournament.update({ where: { id: t.id }, data: { pointsWin: 1, pointsDraw: 1 } }),
+    ).rejects.toThrow(/tournaments_points_check/);
+    await expect(
+      prisma.tournament.update({ where: { id: t.id }, data: { tiebreakers: ["coin-toss"] } }),
+    ).rejects.toThrow(/tournaments_tiebreakers_check/);
+  });
+});
+
 describe("organisers cannot see each other's tournaments (A3)", () => {
   it("returns 404, never 403, for every route on another organiser's tournament", async () => {
     const t = await createTournament(owner);
@@ -224,6 +293,7 @@ describe("organisers cannot see each other's tournaments (A3)", () => {
     for (const agent of [other, desk]) {
       await agent.get(base).expect(404);
       await agent.put(base).set(SAME_ORIGIN).send(ELITE_CUP).expect(404);
+      await agent.put(`${base}/rules`).set(SAME_ORIGIN).send(DEFAULT_STANDINGS_RULES).expect(404);
       await agent.post(`${base}/venues`).set(SAME_ORIGIN).send({ name: "Mine now" }).expect(404);
       await agent
         .patch(`${base}/venues/${venueId}`)

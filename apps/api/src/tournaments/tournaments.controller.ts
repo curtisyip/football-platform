@@ -1,10 +1,12 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from "@nestjs/common";
 import {
   pitchInputSchema,
+  standingsRulesSchema,
   tournamentDetailsInputSchema,
   venueInputSchema,
   type CurrentUser,
   type PitchDetails,
+  type StandingsRulesValues,
   type TournamentDetail,
   type TournamentDetails,
   type TournamentSummary,
@@ -18,6 +20,7 @@ import { TournamentsService } from "./tournaments.service.js";
 const details = new ZodValidationPipe(tournamentDetailsInputSchema);
 const venue = new ZodValidationPipe(venueInputSchema);
 const pitch = new ZodValidationPipe(pitchInputSchema);
+const rules = new ZodValidationPipe(standingsRulesSchema);
 const id = new IdParamPipe();
 
 /** Tournaments, venues and pitches (B1). Every change returns the updated tournament. */
@@ -53,6 +56,16 @@ export class TournamentsController {
     @Body(details) body: TournamentDetails,
   ): Promise<TournamentDetail> {
     return this.tournaments.update(user, tournamentId, body);
+  }
+
+  /** Standings rules (B3, H1). */
+  @Put(":tournamentId/rules")
+  updateRules(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Body(rules) body: StandingsRulesValues,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.updateRules(user, tournamentId, body);
   }
 
   @Post(":tournamentId/venues")

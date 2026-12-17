@@ -13,6 +13,17 @@ const DETAIL = {
   timeZone: "Pacific/Auckland",
   venues: [] as unknown[],
   ageGroups: [] as unknown[],
+  rules: {
+    points: { win: 3, draw: 1, loss: 0 },
+    tiebreakers: [
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for",
+      "goal-difference",
+      "goals-for",
+    ],
+    reapplyHeadToHead: true,
+  },
 };
 const me = json(200, TEST_USER);
 

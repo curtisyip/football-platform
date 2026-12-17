@@ -3,6 +3,7 @@ import {
   tournamentSummarySchema,
   type AgeGroupInput,
   type PitchInput,
+  type StandingsRulesInput,
   type TournamentDetail,
   type TournamentDetailsInput,
   type VenueInput,
@@ -35,6 +36,7 @@ export function useCreateTournament() {
 
 type Change =
   | { kind: "details"; body: TournamentDetailsInput }
+  | { kind: "rules"; body: StandingsRulesInput }
   | { kind: "addVenue"; body: VenueInput }
   | { kind: "updateVenue"; venueId: string; body: VenueInput }
   | { kind: "deleteVenue"; venueId: string }
@@ -52,6 +54,8 @@ function send(id: string, change: Change): Promise<TournamentDetail> {
   switch (change.kind) {
     case "details":
       return sendJson("PUT", base, change.body, s);
+    case "rules":
+      return sendJson("PUT", `${base}/rules`, change.body, s);
     case "addVenue":
       return sendJson("POST", `${base}/venues`, change.body, s);
     case "updateVenue":

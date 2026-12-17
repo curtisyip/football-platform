@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ageGroupSchema } from "./age-groups.js";
 import { idSchema, isoDateSchema, nameSchema, optionalTextSchema } from "./common.js";
+import { standingsRulesSchema } from "./rules.js";
 
 export const DEFAULT_TIME_ZONE = "Pacific/Auckland";
 
@@ -68,5 +69,7 @@ export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
 export const tournamentDetailSchema = tournamentSummarySchema.extend({
   venues: z.array(venueSchema),
   ageGroups: z.array(ageGroupSchema),
+  /** Standings rules (B3, H1; decision 0006). */
+  rules: standingsRulesSchema,
 });
 export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;

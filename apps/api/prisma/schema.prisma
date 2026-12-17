@@ -60,14 +60,21 @@ model Session {
 // ---------- Tournament structure (B1, B2, B4) ----------
 
 model Tournament {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  organiserId String   @map("organiser_id") @db.Uuid
-  name        String
-  startDate   DateTime @map("start_date") @db.Date
-  endDate     DateTime @map("end_date") @db.Date
-  timeZone    String   @default("Pacific/Auckland") @map("time_zone") // IANA name
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                String   @id @default(uuid(7)) @db.Uuid
+  organiserId       String   @map("organiser_id") @db.Uuid
+  name              String
+  startDate         DateTime @map("start_date") @db.Date
+  endDate           DateTime @map("end_date") @db.Date
+  timeZone          String   @default("Pacific/Auckland") @map("time_zone") // IANA name
+  /// Standings rule set (B3, H1; decision 0006). Defaults are provisional [CONFIRM].
+  pointsWin         Int      @default(3) @map("points_win")
+  pointsDraw        Int      @default(1) @map("points_draw")
+  pointsLoss        Int      @default(0) @map("points_loss")
+  /// Tiebreakers after points, in order (engine TIEBREAKERS).
+  tiebreakers       String[] @default(["h2h-points", "h2h-goal-difference", "h2h-goals-for", "goal-difference", "goals-for"])
+  reapplyHeadToHead Boolean  @default(true) @map("reapply_head_to_head")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organiser    User         @relation(fields: [organiserId], references: [id])
   venues       Venue[]
