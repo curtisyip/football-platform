@@ -70,6 +70,7 @@ export class TournamentsService {
         format: a.format,
         standingsPublic: a.standingsPublic,
         teamCount: a._count.teamEntries,
+        drawLocked: a.drawLockedAt !== null,
         pools: a.pools.map((p) => ({ id: p.id, name: p.name })),
       })),
     };

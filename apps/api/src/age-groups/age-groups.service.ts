@@ -42,6 +42,13 @@ export class AgeGroupsService {
         tournament: { select: { id: true, name: true } },
         pools: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
         teamEntries: { orderBy: { name: "asc" }, include: { club: true, placement: true } },
+        fixtures: {
+          orderBy: { sequence: "asc" },
+          include: {
+            homeTeam: { select: { id: true, name: true, status: true } },
+            awayTeam: { select: { id: true, name: true, status: true } },
+          },
+        },
       },
     });
     if (!row) throw new NotFoundException("Age group not found.");
@@ -52,6 +59,7 @@ export class AgeGroupsService {
       format: row.format,
       standingsPublic: row.standingsPublic,
       tournament: row.tournament,
+      drawLockedAt: row.drawLockedAt?.toISOString() ?? null,
       pools: row.pools.map((p) => ({ id: p.id, name: p.name })),
       teams: row.teamEntries.map((t) => ({
         id: t.id,
@@ -65,6 +73,24 @@ export class AgeGroupsService {
         poolId: t.placement?.poolId ?? null,
         position: t.placement?.position ?? null,
       })),
+      fixtures: row.fixtures.flatMap((f) => {
+        // Pool fixtures always have both teams and a pool (database check).
+        if (!f.homeTeam || !f.awayTeam || !f.poolId) return [];
+        const withdrawn = f.homeTeam.status === "WITHDRAWN" || f.awayTeam.status === "WITHDRAWN";
+        return [
+          {
+            id: f.id,
+            stage: f.stage,
+            poolId: f.poolId,
+            round: f.round,
+            sequence: f.sequence,
+            label: f.label,
+            home: { id: f.homeTeam.id, name: f.homeTeam.name },
+            away: { id: f.awayTeam.id, name: f.awayTeam.name },
+            flags: withdrawn ? (["withdrawn-team"] as const).slice() : [],
+          },
+        ];
+      }),
     };
   }
 
@@ -80,7 +106,13 @@ export class AgeGroupsService {
     duplicateMessage: string,
     apply: (
       tx: Tx,
-      ageGroup: { id: string; name: string; teamCap: number },
+      ageGroup: {
+        id: string;
+        name: string;
+        teamCap: number;
+        format: string;
+        drawLockedAt: Date | null;
+      },
     ) => Promise<{ entries: Omit<AuditRecord, "actor" | "tournamentId">[]; warnings?: Warning[] }>,
   ): Promise<AgeGroupChangeResult> {
     let warnings: Warning[] = [];
@@ -88,7 +120,7 @@ export class AgeGroupsService {
       await this.prisma.$transaction(async (tx) => {
         const ageGroup = await tx.ageGroup.findFirst({
           where: { id: ageGroupId, tournament: { id: tournamentId, organiserId: user.id } },
-          select: { id: true, name: true, teamCap: true },
+          select: { id: true, name: true, teamCap: true, format: true, drawLockedAt: true },
         });
         if (!ageGroup) throw new NotFoundException("Age group not found.");
         const result = await apply(tx, ageGroup);

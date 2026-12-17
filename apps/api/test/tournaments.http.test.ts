@@ -172,7 +172,7 @@ describe("venues and pitches (B1)", () => {
 
     const actions = await prisma.auditEntry.findMany({
       where: { tournamentId: t.id },
-      orderBy: { at: "asc" },
+      orderBy: { seq: "asc" },
       select: { action: true },
     });
     expect(actions.map((a) => a.action)).toEqual([

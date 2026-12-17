@@ -134,4 +134,34 @@ describe("dev seed (C6)", () => {
         ?.status,
     ).toBe("WITHDRAWN");
   });
+
+  it("does not lock draws unless asked", () => {
+    expect(summary.fixtures).toBe(0);
+  });
+
+  it("locks U9 and U10 when asked, with 24 pool fixtures each (D4, E1)", async () => {
+    const locked = await app.get(DevSeedService).run({ email, password, lockDraws: true });
+    expect(locked.fixtures).toBe(48);
+    const prisma = app.get(PrismaService);
+    const ageGroups = await prisma.ageGroup.findMany({
+      where: { tournamentId: locked.tournamentId },
+      select: { name: true, drawLockedAt: true, _count: { select: { fixtures: true } } },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(ageGroups.map((a) => [a.name, a.drawLockedAt !== null, a._count.fixtures])).toEqual([
+      ["U9", true, 24],
+      ["U10", true, 24],
+      ["U11", false, 0],
+      ["U12", false, 0],
+    ]);
+    expect(
+      await prisma.auditEntry.count({
+        where: {
+          tournamentId: locked.tournamentId,
+          action: "draw.lock",
+          actorLabel: "seed script",
+        },
+      }),
+    ).toBe(2);
+  });
 });

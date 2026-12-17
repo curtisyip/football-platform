@@ -15,6 +15,8 @@ const AGE_GROUP = {
   format: "POOLS_4X4_CUP8_PLATE8",
   standingsPublic: true,
   tournament: { id: T, name: "Elite Cup" },
+  drawLockedAt: null,
+  fixtures: [] as unknown[],
   pools: ["A", "B", "C", "D"].map((name, i) => ({ id: uuid(100 + i), name })),
   teams: [] as unknown[],
 };

@@ -2,6 +2,9 @@ import {
   ageGroupChangeResultSchema,
   ageGroupDetailSchema,
   clubListSchema,
+  lockPreviewSchema,
+  swapPreviewSchema,
+  type SwapInput,
   type AgeGroupChangeResult,
   type TeamInput,
 } from "@football/schemas";
@@ -26,7 +29,10 @@ export type AgeGroupChange =
   | { kind: "updateTeam"; teamId: string; body: TeamInput }
   | { kind: "withdraw"; teamId: string }
   | { kind: "reinstate"; teamId: string }
-  | { kind: "place"; teamId: string; poolId: string | null };
+  | { kind: "place"; teamId: string; poolId: string | null }
+  | { kind: "lock" }
+  | { kind: "unlock" }
+  | { kind: "swap"; body: SwapInput };
 
 function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResult> {
   const s = ageGroupChangeResultSchema;
@@ -39,6 +45,12 @@ function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResul
       return sendJson("POST", `${base}/teams/${change.teamId}/withdraw`, {}, s);
     case "reinstate":
       return sendJson("POST", `${base}/teams/${change.teamId}/reinstate`, {}, s);
+    case "lock":
+      return sendJson("POST", `${base}/draw/lock`, {}, s);
+    case "unlock":
+      return sendJson("POST", `${base}/draw/unlock`, {}, s);
+    case "swap":
+      return sendJson("POST", `${base}/draw/swap`, change.body, s);
     case "place":
       return sendJson(
         "PUT",
@@ -67,5 +79,30 @@ export function useAgeGroupChange(tournamentId: string, ageGroupId: string) {
       });
       void queryClient.invalidateQueries({ queryKey: clubsQuery.queryKey });
     },
+  });
+}
+
+/** What locking would do (D4). Fetched only when the organiser opens the review. */
+export const lockPreviewQuery = (tournamentId: string, ageGroupId: string) =>
+  queryOptions({
+    queryKey: ["tournaments", tournamentId, "age-groups", ageGroupId, "lock-preview"],
+    queryFn: () =>
+      getJson(
+        `/api/tournaments/${tournamentId}/age-groups/${ageGroupId}/draw/lock-preview`,
+        lockPreviewSchema,
+      ),
+    staleTime: 0,
+  });
+
+/** What a swap would change (D4). Changes nothing on the server. */
+export function useSwapPreview(tournamentId: string, ageGroupId: string) {
+  return useMutation({
+    mutationFn: (body: SwapInput) =>
+      sendJson(
+        "POST",
+        `/api/tournaments/${tournamentId}/age-groups/${ageGroupId}/draw/swap-preview`,
+        body,
+        swapPreviewSchema,
+      ),
   });
 }

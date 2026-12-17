@@ -3,6 +3,7 @@ import {
   clubNameKey,
   findSameClubInPools,
   findSimilarClubs,
+  generatePoolFixtures,
   getFormat,
   sameClubMessage,
 } from "@football/engine";
@@ -13,6 +14,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import {
   AGE_GROUPS,
   DEV_ORGANISER,
+  LOCKED_AGE_GROUPS,
   PLACED_AGE_GROUPS,
   SEED_ACTOR,
   VENUES,
@@ -28,6 +30,8 @@ export interface SeedOptions {
   email?: string;
   name?: string;
   password?: string;
+  /** Lock the draw of LOCKED_AGE_GROUPS, creating their fixtures. Off unless asked. */
+  lockDraws?: boolean;
 }
 
 export interface SeedSummary {
@@ -36,12 +40,13 @@ export interface SeedSummary {
   tournamentId: string;
   tournamentName: string;
   teams: number;
+  fixtures: number;
   warnings: string[];
 }
 
 /**
  * Development seed (C6): one tournament with 4 age groups of 16 invented teams, including
- * deliberately messy rows (see seed-data.ts). Each run adds a new tournament; nothing is
+ * deliberately messy rows (see seed-data.ts), and optionally some draws locked. Each run adds a new tournament; nothing is
  * deleted. Every row is audited with the actor "seed script". Development and tests only.
  */
 @Injectable()
@@ -74,6 +79,7 @@ export class DevSeedService {
     const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
     const tournamentName = `Dev Cup (seeded ${stamp} UTC)`;
     const warnings: string[] = [];
+    let fixtureCount = 0;
 
     const tournamentId = await this.prisma.$transaction(
       async (tx) => {
@@ -207,6 +213,33 @@ export class DevSeedService {
             })),
           );
           warnings.push(...sameClub.map((g) => `${ageGroupName}: ${sameClubMessage(g)}`));
+
+          if (!options.lockDraws || !LOCKED_AGE_GROUPS.includes(ageGroupName)) continue;
+          const fixtures = generatePoolFixtures(
+            ageGroup.pools.map((pool, poolIndex) => ({
+              poolId: pool.id,
+              poolName: pool.name,
+              teams: placements
+                .filter((p) => p.poolIndex === poolIndex)
+                .map((p) => ({ teamId: p.id, position: p.position })),
+            })),
+          );
+          await tx.fixture.createMany({
+            data: fixtures.map((f) => ({ ageGroupId: ageGroup.id, stage: "POOL" as const, ...f })),
+          });
+          await tx.ageGroup.update({
+            where: { id: ageGroup.id },
+            data: { drawLockedAt: new Date() },
+          });
+          await record({
+            tournamentId: tid,
+            action: "draw.lock",
+            entityType: "age-group",
+            entityId: ageGroup.id,
+            before: { locked: false },
+            after: { locked: true, fixtures: fixtures.length },
+          });
+          fixtureCount += fixtures.length;
         }
         return tid;
       },
@@ -219,6 +252,7 @@ export class DevSeedService {
       tournamentId,
       tournamentName,
       teams: AGE_GROUPS.length * 16,
+      fixtures: fixtureCount,
       warnings,
     };
   }

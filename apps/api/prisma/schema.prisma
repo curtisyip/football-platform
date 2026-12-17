@@ -119,6 +119,7 @@ model AgeGroup {
   teamCap         Int            @default(16) @map("team_cap")
   format          AgeGroupFormat @default(POOLS_4X4_CUP8_PLATE8)
   standingsPublic Boolean        @default(true) @map("standings_public") // B4 [CONFIRM]
+  drawLockedAt    DateTime?      @map("draw_locked_at") @db.Timestamptz(3) // D4; null = not locked
   sortOrder       Int            @default(0) @map("sort_order")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -126,6 +127,7 @@ model AgeGroup {
   tournament  Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   pools       Pool[]
   teamEntries TeamEntry[]
+  fixtures    Fixture[]
 
   @@unique([tournamentId, name])
   @@map("age_groups")
@@ -139,6 +141,7 @@ model Pool {
 
   ageGroup   AgeGroup        @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
   placements PoolPlacement[]
+  fixtures   Fixture[]
 
   @@unique([ageGroupId, name])
   @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
@@ -184,9 +187,11 @@ model TeamEntry {
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  ageGroup  AgeGroup       @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
-  club      Club           @relation(fields: [clubId], references: [id])
-  placement PoolPlacement?
+  ageGroup     AgeGroup       @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  club         Club           @relation(fields: [clubId], references: [id])
+  placement    PoolPlacement?
+  homeFixtures Fixture[]      @relation("homeTeam")
+  awayFixtures Fixture[]      @relation("awayTeam")
 
   @@unique([ageGroupId, name])
   @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
@@ -213,12 +218,50 @@ model PoolPlacement {
   @@map("pool_placements")
 }
 
+// ---------- Fixtures (E1; decision 0005) ----------
+
+// Cup and Plate are added in Phase 5 (E2).
+enum Stage {
+  POOL
+
+  @@map("stage")
+}
+
+// A pairing the structure demands; exists from the draw lock. Scheduling (time, pitch)
+// and results are separate (CLAUDE.md, rule 4). In Phase 2 both sides are fixed teams;
+// placeholder sides arrive with brackets in Phase 5.
+model Fixture {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  ageGroupId String   @map("age_group_id") @db.Uuid
+  stage      Stage
+  poolId     String?  @map("pool_id") @db.Uuid
+  round      Int
+  sequence   Int // order through the age group: round 1 of every pool, then round 2, ...
+  label      String // e.g. "Pool A, round 1"
+  homeTeamId String?  @map("home_team_id") @db.Uuid
+  awayTeamId String?  @map("away_team_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ageGroup AgeGroup   @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  pool     Pool?      @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
+  homeTeam TeamEntry? @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  awayTeam TeamEntry? @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+
+  @@unique([ageGroupId, sequence])
+  @@index([poolId])
+  @@index([homeTeamId])
+  @@index([awayTeamId])
+  @@map("fixtures")
+}
+
 // ---------- Audit (L1, N8; decision 0004 §7) ----------
 
 // Append-only: the application never updates or deletes rows. Personal contact
 // values, password hashes and session tokens are never stored in before/after.
 model AuditEntry {
   id           String   @id @default(uuid(7)) @db.Uuid
+  /// Strict write order; entries in one transaction can share a timestamp.
+  seq          BigInt   @unique @default(autoincrement())
   at           DateTime @default(now()) @db.Timestamptz(3)
   actorUserId  String?  @map("actor_user_id") @db.Uuid
   actorLabel   String?  @map("actor_label") // set when a script acts, e.g. "seed script"

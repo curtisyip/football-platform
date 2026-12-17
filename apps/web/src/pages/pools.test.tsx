@@ -36,6 +36,8 @@ const ageGroup = (teams: unknown[]) => ({
   format: "POOLS_4X4_CUP8_PLATE8",
   standingsPublic: true,
   tournament: { id: T, name: "Elite Cup" },
+  drawLockedAt: null,
+  fixtures: [] as unknown[],
   pools: POOLS,
   teams,
 });

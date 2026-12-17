@@ -142,4 +142,107 @@ describe("database schema rules", () => {
       );
     });
   });
+
+  it("stores a pool fixture between two teams of the same age group (E1)", async () => {
+    await inRollback(async (tx) => {
+      const { u9 } = await seed(tx);
+      const other = await tx.teamEntry.create({
+        data: { ageGroupId: u9.ageGroup.id, clubId: u9.team.clubId, name: "Test FC U9 White" },
+      });
+      const fixture = await tx.fixture.create({
+        data: {
+          ageGroupId: u9.ageGroup.id,
+          stage: "POOL",
+          poolId: u9.pool.id,
+          round: 1,
+          sequence: 1,
+          label: "Pool A, round 1",
+          homeTeamId: u9.team.id,
+          awayTeamId: other.id,
+        },
+      });
+      expect(fixture.label).toBe("Pool A, round 1");
+    });
+  });
+
+  it("refuses a fixture where a team plays itself", async () => {
+    await inRollback(async (tx) => {
+      const { u9 } = await seed(tx);
+      await expect(
+        tx.fixture.create({
+          data: {
+            ageGroupId: u9.ageGroup.id,
+            stage: "POOL",
+            poolId: u9.pool.id,
+            round: 1,
+            sequence: 1,
+            label: "x",
+            homeTeamId: u9.team.id,
+            awayTeamId: u9.team.id,
+          },
+        }),
+      ).rejects.toThrow(/fixtures_not_self_check/);
+    });
+  });
+
+  it("refuses a fixture with a team from another age group", async () => {
+    await inRollback(async (tx) => {
+      const { u9, u10 } = await seed(tx);
+      await expect(
+        tx.fixture.create({
+          data: {
+            ageGroupId: u9.ageGroup.id,
+            stage: "POOL",
+            poolId: u9.pool.id,
+            round: 1,
+            sequence: 1,
+            label: "x",
+            homeTeamId: u9.team.id,
+            awayTeamId: u10.team.id,
+          },
+        }),
+      ).rejects.toThrow(/foreign key/i);
+    });
+  });
+
+  it("refuses a pool fixture without its pool or both teams", async () => {
+    await inRollback(async (tx) => {
+      const { u9 } = await seed(tx);
+      await expect(
+        tx.fixture.create({
+          data: {
+            ageGroupId: u9.ageGroup.id,
+            stage: "POOL",
+            round: 1,
+            sequence: 1,
+            label: "x",
+            homeTeamId: u9.team.id,
+          },
+        }),
+      ).rejects.toThrow(/fixtures_pool_sides_check/);
+    });
+  });
+
+  it("deletes an age group with its fixtures in one go", async () => {
+    await inRollback(async (tx) => {
+      const { u9 } = await seed(tx);
+      const other = await tx.teamEntry.create({
+        data: { ageGroupId: u9.ageGroup.id, clubId: u9.team.clubId, name: "Test FC U9 White" },
+      });
+      await tx.fixture.create({
+        data: {
+          ageGroupId: u9.ageGroup.id,
+          stage: "POOL",
+          poolId: u9.pool.id,
+          round: 1,
+          sequence: 1,
+          label: "Pool A, round 1",
+          homeTeamId: u9.team.id,
+          awayTeamId: other.id,
+        },
+      });
+      await tx.ageGroup.delete({ where: { id: u9.ageGroup.id } });
+      expect(await tx.fixture.count({ where: { ageGroupId: u9.ageGroup.id } })).toBe(0);
+    });
+  });
 });

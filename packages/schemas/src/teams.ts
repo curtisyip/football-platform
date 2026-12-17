@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ageGroupFormatSchema, poolSchema } from "./age-groups.js";
 import { idSchema, nameSchema, optionalTextSchema } from "./common.js";
+import { fixtureSchema } from "./draw.js";
 
 /**
  * Add or edit a team (C2, C3). The club is given by name: an exact match (ignoring case
@@ -57,14 +58,18 @@ export const ageGroupDetailSchema = z.object({
   format: ageGroupFormatSchema,
   standingsPublic: z.boolean(),
   tournament: z.object({ id: idSchema, name: z.string() }),
+  /** When the draw was locked (D4), or null while teams can still be placed freely. */
+  drawLockedAt: z.iso.datetime().nullable(),
   pools: z.array(poolSchema),
   teams: z.array(teamSchema),
+  /** Pool fixtures, in sequence order; empty until the draw is locked (E1). */
+  fixtures: z.array(fixtureSchema),
 });
 export type AgeGroupDetail = z.infer<typeof ageGroupDetailSchema>;
 
 /** A warning that never blocks a save (rule 6), e.g. a club name like an existing one. */
 export const warningSchema = z.object({
-  code: z.enum(["similar-club", "duplicate-seed", "same-club-in-pool"]),
+  code: z.enum(["similar-club", "duplicate-seed", "same-club-in-pool", "withdrawn-after-lock"]),
   message: z.string(),
 });
 export type Warning = z.infer<typeof warningSchema>;

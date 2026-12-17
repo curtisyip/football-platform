@@ -6,3 +6,4 @@ export const ENGINE_PACKAGE = "@football/engine" as const;
 export * from "./formats.js";
 export * from "./clubs.js";
 export * from "./pools.js";
+export * from "./fixtures.js";

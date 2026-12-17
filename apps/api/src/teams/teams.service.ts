@@ -60,6 +60,11 @@ export class TeamsService {
       ageGroupId,
       duplicate(input.name),
       async (tx, ageGroup) => {
+        if (ageGroup.drawLockedAt) {
+          throw new ConflictException(
+            `The ${ageGroup.name} draw is locked, so teams cannot be added.`,
+          );
+        }
         const confirmed = await tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
         if (confirmed >= ageGroup.teamCap) {
           throw new ConflictException(
@@ -136,29 +141,47 @@ export class TeamsService {
     ageGroupId: string,
     teamId: string,
   ): Promise<AgeGroupChangeResult> {
-    return this.ageGroups.change(user, tournamentId, ageGroupId, "", async (tx) => {
+    return this.ageGroups.change(user, tournamentId, ageGroupId, "", async (tx, ageGroup) => {
       const before = await findTeam(tx, ageGroupId, teamId);
       if (before.status === "WITHDRAWN")
         throw new ConflictException(`${before.name} is already withdrawn.`);
-      await tx.poolPlacement.deleteMany({ where: { teamEntryId: teamId } });
+      // After lock the team keeps its pool place and fixtures, flagged (decision 0005 §5).
+      const locked = ageGroup.drawLockedAt !== null;
+      if (!locked) await tx.poolPlacement.deleteMany({ where: { teamEntryId: teamId } });
       await tx.teamEntry.update({
         where: { id: teamId },
         data: { status: "WITHDRAWN", withdrawnAt: new Date() },
       });
+      const placementBefore = {
+        poolId: before.placement?.poolId ?? null,
+        position: before.placement?.position ?? null,
+      };
+      const fixtures = locked
+        ? await tx.fixture.count({
+            where: { OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }] },
+          })
+        : 0;
       return {
         entries: [
           {
             action: "team.withdraw",
             entityType: "team",
             entityId: teamId,
-            before: {
-              status: before.status,
-              poolId: before.placement?.poolId ?? null,
-              position: before.placement?.position ?? null,
+            before: { status: before.status, ...placementBefore },
+            after: {
+              status: "WITHDRAWN",
+              ...(locked ? placementBefore : { poolId: null, position: null }),
             },
-            after: { status: "WITHDRAWN", poolId: null, position: null },
           },
         ],
+        warnings: locked
+          ? [
+              {
+                code: "withdrawn-after-lock" as const,
+                message: `${before.name} keeps its ${fixtures} fixtures, flagged, because the draw is locked. Decide what happens to them.`,
+              },
+            ]
+          : [],
       };
     });
   }
@@ -175,79 +198,95 @@ export class TeamsService {
     teamId: string,
     poolId: string | null,
   ): Promise<AgeGroupChangeResult> {
-    return this.ageGroups.change(user, tournamentId, ageGroupId, PLACEMENT_CLASH, async (tx) => {
-      const team = await findTeam(tx, ageGroupId, teamId);
-      const ageGroup = await tx.ageGroup.findUniqueOrThrow({
-        where: { id: ageGroupId },
-        include: { pools: true },
-      });
-      const poolName = (id: string | null | undefined) =>
-        ageGroup.pools.find((p) => p.id === id)?.name ?? null;
-      const before = {
-        poolId: team.placement?.poolId ?? null,
-        poolName: poolName(team.placement?.poolId),
-        position: team.placement?.position ?? null,
-      };
-      if (before.poolId === poolId) return { entries: [] };
-
-      let position: number | null = null;
-      if (poolId === null) {
-        await tx.poolPlacement.delete({ where: { teamEntryId: teamId } });
-      } else {
-        if (team.status !== "CONFIRMED") {
+    return this.ageGroups.change(
+      user,
+      tournamentId,
+      ageGroupId,
+      PLACEMENT_CLASH,
+      async (tx, ag) => {
+        if (ag.drawLockedAt) {
           throw new ConflictException(
-            `${team.name} is withdrawn, so it cannot be placed in a pool.`,
+            `The ${ag.name} draw is locked. Swap two teams between pools instead.`,
           );
         }
-        const target = ageGroup.pools.find((p) => p.id === poolId);
-        if (!target) throw new NotFoundException("Pool not found.");
-        const taken = await tx.poolPlacement.findMany({
-          where: { poolId },
-          select: { position: true },
+        const team = await findTeam(tx, ageGroupId, teamId);
+        const ageGroup = await tx.ageGroup.findUniqueOrThrow({
+          where: { id: ageGroupId },
+          include: { pools: true },
         });
-        position = nextFreePosition(
-          taken.map((t) => t.position),
-          getFormat(ageGroup.format).poolSize,
-        );
-        if (position === null) {
-          throw new ConflictException(`Pool ${target.name} is full. Move a team out of it first.`);
+        const poolName = (id: string | null | undefined) =>
+          ageGroup.pools.find((p) => p.id === id)?.name ?? null;
+        const before = {
+          poolId: team.placement?.poolId ?? null,
+          poolName: poolName(team.placement?.poolId),
+          position: team.placement?.position ?? null,
+        };
+        if (before.poolId === poolId) return { entries: [] };
+
+        let position: number | null = null;
+        if (poolId === null) {
+          await tx.poolPlacement.delete({ where: { teamEntryId: teamId } });
+        } else {
+          if (team.status !== "CONFIRMED") {
+            throw new ConflictException(
+              `${team.name} is withdrawn, so it cannot be placed in a pool.`,
+            );
+          }
+          const target = ageGroup.pools.find((p) => p.id === poolId);
+          if (!target) throw new NotFoundException("Pool not found.");
+          const taken = await tx.poolPlacement.findMany({
+            where: { poolId },
+            select: { position: true },
+          });
+          position = nextFreePosition(
+            taken.map((t) => t.position),
+            getFormat(ageGroup.format).poolSize,
+          );
+          if (position === null) {
+            throw new ConflictException(
+              `Pool ${target.name} is full. Move a team out of it first.`,
+            );
+          }
+          await tx.poolPlacement.upsert({
+            where: { teamEntryId: teamId },
+            create: { teamEntryId: teamId, ageGroupId, poolId, position },
+            update: { poolId, position },
+          });
         }
-        await tx.poolPlacement.upsert({
-          where: { teamEntryId: teamId },
-          create: { teamEntryId: teamId, ageGroupId, poolId, position },
-          update: { poolId, position },
+
+        const placed = await tx.teamEntry.findMany({
+          where: { ageGroupId, status: "CONFIRMED" },
+          include: { club: true, placement: true },
         });
-      }
+        const targetName = poolName(poolId);
+        const warnings = findSameClubInPools(
+          placed.map((t) => ({
+            teamName: t.name,
+            clubId: t.clubId,
+            clubName: t.club.name,
+            poolName: poolName(t.placement?.poolId),
+          })),
+        )
+          .filter((group) => group.poolName === targetName)
+          .map((group) => ({
+            code: "same-club-in-pool" as const,
+            message: sameClubMessage(group),
+          }));
 
-      const placed = await tx.teamEntry.findMany({
-        where: { ageGroupId, status: "CONFIRMED" },
-        include: { club: true, placement: true },
-      });
-      const targetName = poolName(poolId);
-      const warnings = findSameClubInPools(
-        placed.map((t) => ({
-          teamName: t.name,
-          clubId: t.clubId,
-          clubName: t.club.name,
-          poolName: poolName(t.placement?.poolId),
-        })),
-      )
-        .filter((group) => group.poolName === targetName)
-        .map((group) => ({ code: "same-club-in-pool" as const, message: sameClubMessage(group) }));
-
-      return {
-        entries: [
-          {
-            action: "pool-placement.move",
-            entityType: "team",
-            entityId: teamId,
-            before,
-            after: { poolId, poolName: targetName, position },
-          },
-        ],
-        warnings,
-      };
-    });
+        return {
+          entries: [
+            {
+              action: "pool-placement.move",
+              entityType: "team",
+              entityId: teamId,
+              before,
+              after: { poolId, poolName: targetName, position },
+            },
+          ],
+          warnings,
+        };
+      },
+    );
   }
 
   /** Undoes a withdrawal, if the age group has room. The team is not put back in a pool. */
@@ -261,6 +300,12 @@ export class TeamsService {
       const before = await findTeam(tx, ageGroupId, teamId);
       if (before.status === "CONFIRMED")
         throw new ConflictException(`${before.name} is not withdrawn.`);
+      // After lock only a team that kept its pool place (and fixtures) can return.
+      if (ageGroup.drawLockedAt && !before.placement) {
+        throw new ConflictException(
+          `${before.name} has no place in the locked ${ageGroup.name} draw. Unlock the draw to bring it back.`,
+        );
+      }
       const confirmed = await tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
       if (confirmed >= ageGroup.teamCap) {
         throw new ConflictException(

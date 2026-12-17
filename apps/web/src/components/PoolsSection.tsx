@@ -10,10 +10,14 @@ const selectClass =
 /**
  * Manual pool placement (D3, D6). Each team has a pool picker; a full pool cannot take
  * another team. Same-club pools are always shown as warnings, never blocked (rule 6).
+ * Once the draw is locked (D4) the pools are read-only, changed only by a swap, and a
+ * team withdrawn after lock stays in its place, marked (decision 0005 §5).
  */
 export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; change: Change }) {
   const poolSize = getFormat(ageGroup.format).poolSize;
+  const locked = ageGroup.drawLockedAt !== null;
   const confirmed = ageGroup.teams.filter((t) => t.status === "CONFIRMED");
+  const shown = locked ? ageGroup.teams.filter((t) => t.poolId !== null) : confirmed;
   const poolName = (id: string | null) => ageGroup.pools.find((p) => p.id === id)?.name ?? null;
   const sameClub = findSameClubInPools(
     confirmed.map((t) => ({
@@ -25,9 +29,7 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
   );
   const unplaced = confirmed.filter((t) => t.poolId === null);
   const inPool = (poolId: string) =>
-    confirmed
-      .filter((t) => t.poolId === poolId)
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    shown.filter((t) => t.poolId === poolId).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const isFull = (poolId: string) => inPool(poolId).length >= poolSize;
 
   const picker = (team: Team) => (
@@ -82,9 +84,16 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
                   <li key={team.id} className="flex items-center justify-between gap-2">
                     <span>
                       <span className="block">{team.name}</span>
-                      <span className="block text-xs text-muted-foreground">{team.club.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {team.club.name}
+                        {team.status === "WITHDRAWN" && (
+                          <span className="ml-2 rounded bg-amber-100 px-1.5 text-amber-950">
+                            Withdrawn
+                          </span>
+                        )}
+                      </span>
                     </span>
-                    {picker(team)}
+                    {!locked && picker(team)}
                   </li>
                 ))}
               </ul>
@@ -92,26 +101,28 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
           );
         })}
       </div>
-      <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3">
-        <h3 className="font-medium">
-          Not in a pool{" "}
-          <span className="font-normal text-muted-foreground">({unplaced.length})</span>
-        </h3>
-        {unplaced.length === 0 && (
-          <p className="text-sm text-muted-foreground">Every confirmed team is in a pool.</p>
-        )}
-        <ul className="flex flex-col gap-2">
-          {unplaced.map((team) => (
-            <li key={team.id} className="flex items-center justify-between gap-2">
-              <span>
-                <span className="block">{team.name}</span>
-                <span className="block text-xs text-muted-foreground">{team.club.name}</span>
-              </span>
-              {picker(team)}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {!locked && (
+        <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3">
+          <h3 className="font-medium">
+            Not in a pool{" "}
+            <span className="font-normal text-muted-foreground">({unplaced.length})</span>
+          </h3>
+          {unplaced.length === 0 && (
+            <p className="text-sm text-muted-foreground">Every confirmed team is in a pool.</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {unplaced.map((team) => (
+              <li key={team.id} className="flex items-center justify-between gap-2">
+                <span>
+                  <span className="block">{team.name}</span>
+                  <span className="block text-xs text-muted-foreground">{team.club.name}</span>
+                </span>
+                {picker(team)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
