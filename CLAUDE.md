@@ -137,7 +137,7 @@ Daily:
 | Lint / format | `pnpm lint`, `pnpm format` (`pnpm format:check` in CI) |
 | Typecheck | `pnpm build` once, then `pnpm typecheck` (apps import the packages' built `dist/`) |
 | Build | `pnpm build` |
-| New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>` |
+| New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>`, then `db:generate` (Prisma 7 no longer regenerates the client on migrate) |
 | Migration status / apply in deployed envs | `pnpm --filter @football/api db:status`, `db:deploy` |
 | Regenerate Prisma client | `pnpm --filter @football/api db:generate` |
 | Stop Postgres | `docker compose stop` |
