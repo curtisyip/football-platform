@@ -6,3 +6,6 @@ export * from "./age-groups.js";
 export * from "./teams.js";
 export * from "./draw.js";
 export * from "./rules.js";
+export * from "./results.js";
+export * from "./standings.js";
+export * from "./desk-access.js";

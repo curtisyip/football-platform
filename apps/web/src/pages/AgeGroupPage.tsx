@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { DrawSection } from "@/components/DrawSection";
 import { FixturesSection } from "@/components/FixturesSection";
 import { PoolsSection } from "@/components/PoolsSection";
+import { StandingsSection } from "@/components/StandingsSection";
 import { TeamsSection } from "@/components/TeamsSection";
 import { ApiError } from "@/lib/api";
 import { ageGroupQuery, useAgeGroupChange } from "@/lib/age-groups";
@@ -42,6 +43,7 @@ export function AgeGroupPage() {
       <h1 className="text-2xl font-semibold">{a.name}</h1>
       <DrawSection tournamentId={tournamentId} ageGroup={a} change={change} />
       <PoolsSection ageGroup={a} change={change} />
+      <StandingsSection tournamentId={tournamentId} ageGroup={a} />
       <FixturesSection ageGroup={a} />
       <TeamsSection ageGroup={a} change={change} />
     </main>

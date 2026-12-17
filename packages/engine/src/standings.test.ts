@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareStandings,
   computeStandings,
   DEFAULT_STANDINGS_RULES,
   standingsRulesProblems,
@@ -358,5 +359,54 @@ describe("invariants over 2,000 random pools (H3)", () => {
       }
     }
     expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe("compareStandings (G4)", () => {
+  const base = [
+    won("A", "B", 2, 0),
+    won("C", "D", 1, 1),
+    won("A", "C", 1, 0),
+    won("B", "D", 3, 1),
+    won("A", "D", 0, 0),
+    won("B", "C", 2, 2),
+  ];
+
+  it("reports nothing when the table is the same", () => {
+    const s = table(base);
+    expect(compareStandings(s, table([...base].reverse()))).toEqual({
+      changes: [],
+      completeBefore: true,
+      completeAfter: true,
+    });
+  });
+
+  it("lists teams whose position, tie or points change, in the new order", () => {
+    // Correcting A 2-0 B to B 2-0 A: B goes to 7 points and top; A drops to 4.
+    const corrected = [won("A", "B", 0, 2), ...base.slice(1)];
+    expect(compareStandings(table(base), table(corrected)).changes).toEqual([
+      {
+        teamId: "B",
+        before: { position: 2, tied: false, points: 4 },
+        after: { position: 1, tied: false, points: 7 },
+      },
+      {
+        teamId: "A",
+        before: { position: 1, tied: false, points: 7 },
+        after: { position: 2, tied: false, points: 4 },
+      },
+    ]);
+  });
+
+  it("notices a pool becoming incomplete when a result is cleared", () => {
+    const cleared = [pending("A", "B"), ...base.slice(1)];
+    const diff = compareStandings(table(base), table(cleared));
+    expect(diff.completeBefore).toBe(true);
+    expect(diff.completeAfter).toBe(false);
+  });
+
+  it("refuses tables for different teams", () => {
+    const other = computeStandings({ teamIds: ["A", "B", "C", "E"], fixtures: [], rules: rules() });
+    expect(() => compareStandings(table(base), other)).toThrow("different teams");
   });
 });

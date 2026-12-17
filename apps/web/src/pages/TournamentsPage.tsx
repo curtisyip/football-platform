@@ -5,7 +5,7 @@ import { currentUserQuery } from "@/lib/auth";
 import { formatDateRange } from "@/lib/format";
 import { tournamentsQuery } from "@/lib/tournaments";
 
-/** The organiser's tournaments, newest first. */
+/** The organiser's tournaments, or the ones a desk volunteer scores, newest first. */
 export function TournamentsPage() {
   const me = useQuery(currentUserQuery);
   const tournaments = useQuery(tournamentsQuery);
@@ -34,7 +34,7 @@ export function TournamentsPage() {
         {tournaments.data?.map((t) => (
           <li key={t.id}>
             <Link
-              to={`/tournaments/${t.id}`}
+              to={t.access === "desk" ? `/tournaments/${t.id}/desk` : `/tournaments/${t.id}`}
               className="block rounded-lg border p-4 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <span className="block font-medium">{t.name}</span>

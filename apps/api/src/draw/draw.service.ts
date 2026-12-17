@@ -113,7 +113,7 @@ export class DrawService {
       );
       if (usage.scheduled + usage.results > 0) {
         throw new ConflictException(
-          "The draw cannot be unlocked because some fixtures already have a time or a result.",
+          "The draw cannot be unlocked because some matches have kicked off or have a result.",
         );
       }
       await tx.fixture.deleteMany({ where: { ageGroupId } });
@@ -161,7 +161,7 @@ export class DrawService {
       const plan = await planSwap(tx, ageGroupId, input);
       if (plan.preview.scheduledAffected + plan.preview.resultsAffected > 0) {
         throw new ConflictException(
-          "These pools have fixtures with a time or a result. Clear them before swapping teams.",
+          "Some matches in these pools have kicked off or have a result. Clear them before swapping teams.",
         );
       }
       const { a, b } = plan;
@@ -297,15 +297,21 @@ function toRow(ageGroupId: string, f: GeneratedFixture) {
 }
 
 /**
- * How many of these fixtures have a time or a result. Nothing can have either until
- * scheduling (C7, Phase 7 and Phase 9) and results (Phase 4) exist; those phases extend
- * this one function, which guards both unlocking and swapping (decision 0005 §3, §4).
+ * How many of these fixtures have a time or a result. Results and kick-off count from
+ * Phase 4; times arrive with scheduling (C7, Phases 7 and 9), which must extend this one
+ * function. It guards both unlocking and swapping (decision 0005 §3, §4).
  */
 async function fixtureUsage(
-  _tx: Tx,
-  _fixtureIds: string[],
+  tx: Tx,
+  fixtureIds: string[],
 ): Promise<{ scheduled: number; results: number }> {
-  return { scheduled: 0, results: 0 };
+  if (fixtureIds.length === 0) return { scheduled: 0, results: 0 };
+  // Kicked off counts as used: the match is under way (decision 0007 §7).
+  const [results, started] = await Promise.all([
+    tx.result.count({ where: { fixtureId: { in: fixtureIds } } }),
+    tx.fixture.count({ where: { id: { in: fixtureIds }, startedAt: { not: null } } }),
+  ]);
+  return { scheduled: started, results };
 }
 
 async function planSwap(tx: Tx, ageGroupId: string, input: SwapInput) {

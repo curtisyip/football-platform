@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import {
   ageGroupChangeResultSchema,
   ageGroupDetailSchema,
+  ageGroupStandingsSchema,
   tournamentDetailSchema,
 } from "@football/schemas";
 import { randomUUID } from "node:crypto";
@@ -163,5 +164,31 @@ describe("dev seed (C6)", () => {
         },
       }),
     ).toBe(2);
+
+    // Results (G3): all 24 in U9, U10's first two rounds (16); desk access for the dev desk.
+    expect(locked.results).toBe(40);
+    expect(
+      await prisma.result.count({
+        where: { fixture: { ageGroup: { tournamentId: locked.tournamentId } } },
+      }),
+    ).toBe(40);
+    const desk = await prisma.deskAccess.findMany({
+      where: { tournamentId: locked.tournamentId },
+      include: { user: true },
+    });
+    expect(desk.map((d) => [d.user.email, d.user.role])).toEqual([["desk@example.test", "DESK"]]);
+
+    // U9 Pool D is all draws: complete, with a four-way tie for the organiser (H2).
+    const agent = request.agent(app.getHttpServer());
+    await agent.post("/api/auth/sign-in").set(SAME_ORIGIN).send({ email, password }).expect(200);
+    const u9 = await prisma.ageGroup.findFirstOrThrow({
+      where: { tournamentId: locked.tournamentId, name: "U9" },
+    });
+    const res = await agent
+      .get(`/api/tournaments/${locked.tournamentId}/age-groups/${u9.id}/standings`)
+      .expect(200);
+    const poolD = ageGroupStandingsSchema.parse(res.body).pools.find((p) => p.poolName === "D");
+    expect(poolD?.complete).toBe(true);
+    expect(poolD?.unresolvedTies.map((t) => t.length)).toEqual([4]);
   });
 });

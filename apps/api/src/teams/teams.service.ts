@@ -357,7 +357,15 @@ async function resolveClub(
   if (existing) return { id: existing.id, name: existing.name, entries: [], warnings: [] };
 
   const others = await tx.club.findMany({ where: { organiserId }, select: { name: true } });
-  const club = await tx.club.create({ data: { organiserId, name: clubName, nameKey } });
+  // Insert unless another save created the same club a moment ago; then use that one.
+  const inserted = await tx.club.createMany({
+    data: [{ organiserId, name: clubName, nameKey }],
+    skipDuplicates: true,
+  });
+  const club = await tx.club.findUniqueOrThrow({
+    where: { organiserId_nameKey: { organiserId, nameKey } },
+  });
+  if (inserted.count === 0) return { id: club.id, name: club.name, entries: [], warnings: [] };
   const similar = findSimilarClubs(clubName, others);
   return {
     id: club.id,

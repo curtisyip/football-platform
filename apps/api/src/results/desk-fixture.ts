@@ -1,0 +1,64 @@
+import type { DeskFixture, Result } from "@football/schemas";
+import type { Prisma } from "../generated/prisma/client.js";
+
+type Db = Prisma.TransactionClient;
+
+export const DESK_FIXTURE_INCLUDE = {
+  result: true,
+  ageGroup: { select: { id: true, name: true, tournamentId: true, sortOrder: true } },
+  pool: { select: { name: true } },
+  homeTeam: { select: { id: true, name: true, status: true } },
+  awayTeam: { select: { id: true, name: true, status: true } },
+} as const;
+
+type FixtureRow = Prisma.FixtureGetPayload<{ include: typeof DESK_FIXTURE_INCLUDE }>;
+
+/** A fixture of this tournament, or "not found" (A3). */
+export async function loadDeskFixture(db: Db, tournamentId: string, fixtureId: string) {
+  const row = await db.fixture.findFirst({
+    where: { id: fixtureId, ageGroup: { tournamentId } },
+    include: DESK_FIXTURE_INCLUDE,
+  });
+  return row;
+}
+
+export function toResult(row: {
+  outcome: "PLAYED" | "FORFEIT";
+  forfeitedBy: "HOME" | "AWAY" | null;
+  homeGoals: number;
+  awayGoals: number;
+}): Result {
+  return {
+    outcome: row.outcome,
+    forfeitedBy: row.forfeitedBy,
+    homeGoals: row.homeGoals,
+    awayGoals: row.awayGoals,
+  };
+}
+
+export function toDeskFixture(f: FixtureRow): DeskFixture {
+  const home = f.homeTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
+  const away = f.awayTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
+  const withdrawn = home.status === "WITHDRAWN" || away.status === "WITHDRAWN";
+  return {
+    id: f.id,
+    ageGroupId: f.ageGroup.id,
+    ageGroupName: f.ageGroup.name,
+    poolName: f.pool?.name ?? "",
+    label: f.label,
+    sequence: f.sequence,
+    home: { id: home.id, name: home.name },
+    away: { id: away.id, name: away.name },
+    status: f.result
+      ? f.result.outcome === "FORFEIT"
+        ? "not-played"
+        : "finished"
+      : f.startedAt
+        ? "in-progress"
+        : "awaiting",
+    startedAt: f.startedAt?.toISOString() ?? null,
+    resultVersion: f.resultVersion,
+    result: f.result ? toResult(f.result) : null,
+    flags: withdrawn ? ["withdrawn-team"] : [],
+  };
+}

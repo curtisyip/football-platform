@@ -1,6 +1,7 @@
 import {
   ageGroupChangeResultSchema,
   ageGroupDetailSchema,
+  ageGroupStandingsSchema,
   clubListSchema,
   lockPreviewSchema,
   swapPreviewSchema,
@@ -104,5 +105,32 @@ export function useSwapPreview(tournamentId: string, ageGroupId: string) {
         body,
         swapPreviewSchema,
       ),
+  });
+}
+
+/** Pool standings for one age group (H1), derived on the server from results. */
+export const standingsQuery = (tournamentId: string, ageGroupId: string) =>
+  queryOptions({
+    queryKey: ["tournaments", tournamentId, "age-groups", ageGroupId, "standings"],
+    queryFn: () =>
+      getJson(
+        `/api/tournaments/${tournamentId}/age-groups/${ageGroupId}/standings`,
+        ageGroupStandingsSchema,
+      ),
+  });
+
+/** The organiser's order for a tie no rule could break (H2). */
+export function useTieDecision(tournamentId: string, ageGroupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { poolId: string; order: string[] }) =>
+      sendJson(
+        "PUT",
+        `/api/tournaments/${tournamentId}/age-groups/${ageGroupId}/pools/${input.poolId}/tie-decision`,
+        { order: input.order },
+        ageGroupStandingsSchema,
+      ),
+    onSuccess: (standings) =>
+      queryClient.setQueryData(standingsQuery(tournamentId, ageGroupId).queryKey, standings),
   });
 }

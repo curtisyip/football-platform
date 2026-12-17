@@ -1,12 +1,14 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from "@nestjs/common";
 import {
+  deskAccessInputSchema,
   pitchInputSchema,
-  standingsRulesSchema,
+  tournamentRulesSchema,
   tournamentDetailsInputSchema,
   venueInputSchema,
   type CurrentUser,
+  type DeskAccessInput,
   type PitchDetails,
-  type StandingsRulesValues,
+  type TournamentRulesValues,
   type TournamentDetail,
   type TournamentDetails,
   type TournamentSummary,
@@ -20,7 +22,8 @@ import { TournamentsService } from "./tournaments.service.js";
 const details = new ZodValidationPipe(tournamentDetailsInputSchema);
 const venue = new ZodValidationPipe(venueInputSchema);
 const pitch = new ZodValidationPipe(pitchInputSchema);
-const rules = new ZodValidationPipe(standingsRulesSchema);
+const rules = new ZodValidationPipe(tournamentRulesSchema);
+const deskAccess = new ZodValidationPipe(deskAccessInputSchema);
 const id = new IdParamPipe();
 
 /** Tournaments, venues and pitches (B1). Every change returns the updated tournament. */
@@ -63,9 +66,28 @@ export class TournamentsController {
   updateRules(
     @SignedInUser() user: CurrentUser,
     @Param("tournamentId", id) tournamentId: string,
-    @Body(rules) body: StandingsRulesValues,
+    @Body(rules) body: TournamentRulesValues,
   ): Promise<TournamentDetail> {
     return this.tournaments.updateRules(user, tournamentId, body);
+  }
+
+  /** Desk volunteers (A2). */
+  @Post(":tournamentId/desk-access")
+  grantDeskAccess(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Body(deskAccess) body: DeskAccessInput,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.grantDeskAccess(user, tournamentId, body.email);
+  }
+
+  @Delete(":tournamentId/desk-access/:userId")
+  revokeDeskAccess(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("userId", id) userId: string,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.revokeDeskAccess(user, tournamentId, userId);
   }
 
   @Post(":tournamentId/venues")

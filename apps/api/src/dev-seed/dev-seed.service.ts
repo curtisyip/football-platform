@@ -13,11 +13,13 @@ import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import {
   AGE_GROUPS,
+  DEV_DESK,
   DEV_ORGANISER,
   LOCKED_AGE_GROUPS,
   PLACED_AGE_GROUPS,
   SEED_ACTOR,
   VENUES,
+  seedScore,
   teamsFor,
   type SeedTeam,
 } from "./seed-data.js";
@@ -30,7 +32,10 @@ export interface SeedOptions {
   email?: string;
   name?: string;
   password?: string;
-  /** Lock the draw of LOCKED_AGE_GROUPS, creating their fixtures. Off unless asked. */
+  /**
+   * Lock the draw of LOCKED_AGE_GROUPS, creating their fixtures, enter invented results
+   * and give the dev desk account access. Off unless asked.
+   */
   lockDraws?: boolean;
 }
 
@@ -41,6 +46,7 @@ export interface SeedSummary {
   tournamentName: string;
   teams: number;
   fixtures: number;
+  results: number;
   warnings: string[];
 }
 
@@ -80,6 +86,8 @@ export class DevSeedService {
     const tournamentName = `Dev Cup (seeded ${stamp} UTC)`;
     const warnings: string[] = [];
     let fixtureCount = 0;
+    let resultCount = 0;
+    const desk = options.lockDraws ? await this.deskAccount() : null;
 
     const tournamentId = await this.prisma.$transaction(
       async (tx) => {
@@ -240,6 +248,44 @@ export class DevSeedService {
             after: { locked: true, fixtures: fixtures.length },
           });
           fixtureCount += fixtures.length;
+
+          const storedFixtures = await tx.fixture.findMany({
+            where: { ageGroupId: ageGroup.id },
+            include: { pool: { select: { name: true } } },
+          });
+          for (const f of storedFixtures) {
+            const score = seedScore(ageGroupName, {
+              poolName: f.pool?.name ?? "",
+              round: f.round,
+              sequence: f.sequence,
+            });
+            if (!score) continue;
+            const [homeGoals, awayGoals] = score;
+            const result = { outcome: "PLAYED" as const, forfeitedBy: null, homeGoals, awayGoals };
+            await tx.result.create({
+              data: { fixtureId: f.id, ...result, enteredById: organiserId },
+            });
+            await tx.fixture.update({ where: { id: f.id }, data: { resultVersion: 1 } });
+            await record({
+              tournamentId: tid,
+              action: "result.enter",
+              entityType: "fixture",
+              entityId: f.id,
+              before: { result: null, version: 0 },
+              after: { result, version: 1, label: f.label },
+            });
+            resultCount += 1;
+          }
+        }
+        if (desk) {
+          await tx.deskAccess.create({ data: { tournamentId: tid, userId: desk.id } });
+          await record({
+            tournamentId: tid,
+            action: "desk-access.grant",
+            entityType: "user",
+            entityId: desk.id,
+            after: { name: desk.name },
+          });
         }
         return tid;
       },
@@ -253,8 +299,17 @@ export class DevSeedService {
       tournamentName,
       teams: AGE_GROUPS.length * 16,
       fixtures: fixtureCount,
+      results: resultCount,
       warnings,
     };
+  }
+
+  /** The dev desk account, created the first time (A2). */
+  private async deskAccount() {
+    const existing = await this.prisma.user.findUnique({ where: { email: DEV_DESK.email } });
+    if (existing) return existing;
+    const created = await this.accounts.create({ ...DEV_DESK, role: "DESK" }, SEED_ACTOR);
+    return this.prisma.user.findUniqueOrThrow({ where: { id: created.id } });
   }
 
   /** The organiser's club for a typed name: reused by name key, or created (C3). */

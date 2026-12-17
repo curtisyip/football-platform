@@ -11,6 +11,8 @@ const DETAIL = {
   startDate: "2027-01-16",
   endDate: "2027-01-17",
   timeZone: "Pacific/Auckland",
+  access: "organiser",
+  deskVolunteers: [] as unknown[],
   venues: [] as unknown[],
   ageGroups: [] as unknown[],
   rules: {
@@ -23,6 +25,7 @@ const DETAIL = {
       "goals-for",
     ],
     reapplyHeadToHead: true,
+    forfeitGoals: 3,
   },
 };
 const me = json(200, TEST_USER);

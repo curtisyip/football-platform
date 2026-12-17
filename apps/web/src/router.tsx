@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router";
 import { AppLayout } from "./components/AppLayout";
 import { RequireSignIn } from "./components/RequireSignIn";
 import { AgeGroupPage } from "./pages/AgeGroupPage";
+import { DeskPage } from "./pages/DeskPage";
 import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SignInPage } from "./pages/SignInPage";
@@ -19,6 +20,7 @@ export const routes = [
           { path: "/", element: <TournamentsPage /> },
           { path: "/tournaments/new", element: <NewTournamentPage /> },
           { path: "/tournaments/:tournamentId", element: <TournamentPage /> },
+          { path: "/tournaments/:tournamentId/desk", element: <DeskPage /> },
           {
             path: "/tournaments/:tournamentId/age-groups/:ageGroupId",
             element: <AgeGroupPage />,

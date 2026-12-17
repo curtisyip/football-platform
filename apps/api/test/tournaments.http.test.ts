@@ -1,6 +1,11 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DEFAULT_STANDINGS_RULES, TIEBREAKERS, computeStandings } from "@football/engine";
-import { TIEBREAKER_IDS, tournamentDetailSchema, tournamentSummarySchema } from "@football/schemas";
+import {
+  DEFAULT_FORFEIT_GOALS,
+  TIEBREAKER_IDS,
+  tournamentDetailSchema,
+  tournamentSummarySchema,
+} from "@football/schemas";
 import type { Agent } from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service.js";
@@ -41,6 +46,9 @@ afterAll(async () => {
   await deleteTestUsers(app, userIds);
   await app.close();
 });
+
+/** The engine's standings defaults plus the forfeit score (decisions 0006 and 0007). */
+const DEFAULT_RULES = { ...DEFAULT_STANDINGS_RULES, forfeitGoals: DEFAULT_FORFEIT_GOALS };
 
 const ELITE_CUP = { name: "Elite Cup", startDate: "2027-01-16", endDate: "2027-01-17" };
 
@@ -210,11 +218,12 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     points: { win: 3, draw: 2, loss: 1 },
     tiebreakers: ["goal-difference", "h2h-points", "wins"],
     reapplyHeadToHead: false,
+    forfeitGoals: 2,
   };
 
   it("start with the engine's documented defaults", async () => {
     const t = await createTournament();
-    expect(t.rules).toEqual(DEFAULT_STANDINGS_RULES);
+    expect(t.rules).toEqual(DEFAULT_RULES);
     // The shared schema and the engine name the same tiebreakers.
     expect([...TIEBREAKER_IDS]).toEqual([...TIEBREAKERS]);
   });
@@ -233,7 +242,7 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     const entry = await prisma.auditEntry.findFirstOrThrow({
       where: { tournamentId: t.id, action: "tournament.rules" },
     });
-    expect(entry.before).toEqual(DEFAULT_STANDINGS_RULES);
+    expect(entry.before).toEqual(DEFAULT_RULES);
     expect(entry.after).toEqual(PARTICIPATION);
   });
 
@@ -259,7 +268,7 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     const after = tournamentDetailSchema.parse(
       (await owner.get(`/api/tournaments/${t.id}`).expect(200)).body,
     );
-    expect(after.rules).toEqual(DEFAULT_STANDINGS_RULES);
+    expect(after.rules).toEqual(DEFAULT_RULES);
   });
 
   it("are protected by database checks too", async () => {
@@ -293,7 +302,7 @@ describe("organisers cannot see each other's tournaments (A3)", () => {
     for (const agent of [other, desk]) {
       await agent.get(base).expect(404);
       await agent.put(base).set(SAME_ORIGIN).send(ELITE_CUP).expect(404);
-      await agent.put(`${base}/rules`).set(SAME_ORIGIN).send(DEFAULT_STANDINGS_RULES).expect(404);
+      await agent.put(`${base}/rules`).set(SAME_ORIGIN).send(DEFAULT_RULES).expect(404);
       await agent.post(`${base}/venues`).set(SAME_ORIGIN).send({ name: "Mine now" }).expect(404);
       await agent
         .patch(`${base}/venues/${venueId}`)

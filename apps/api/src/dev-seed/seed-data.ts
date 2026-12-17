@@ -16,6 +16,32 @@ export const DEV_ORGANISER = {
   password: "dev password for local use only",
 };
 
+/** A desk volunteer with access to each seeded tournament (A2). Same local-only password. */
+export const DEV_DESK = {
+  email: "desk@example.test",
+  name: "Dev Desk",
+  password: DEV_ORGANISER.password,
+};
+
+/**
+ * Invented results the seed script enters (G3), so the desk and standings have something
+ * to show: every U9 match (Pool D all 1-1, a tie for the organiser to decide), and U10's
+ * first two rounds. null: no result yet.
+ */
+export function seedScore(
+  ageGroupName: string,
+  fixture: { poolName: string; round: number; sequence: number },
+): [number, number] | null {
+  if (ageGroupName === "U9") {
+    if (fixture.poolName === "D") return [1, 1];
+    return [(fixture.sequence * 7 + 3) % 5, (fixture.sequence * 3 + 1) % 4];
+  }
+  if (ageGroupName === "U10" && fixture.round <= 2) {
+    return [(fixture.sequence * 5 + 2) % 4, (fixture.sequence * 2) % 3];
+  }
+  return null;
+}
+
 export const SEED_ACTOR = { script: "seed script" } as const;
 
 export const VENUES = [

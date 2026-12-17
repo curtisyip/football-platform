@@ -12,7 +12,7 @@ import { AuditModule } from "../audit/audit.module.js";
 import { DatabaseModule } from "../database/database.module.js";
 import { DevSeedModule } from "../dev-seed/dev-seed.module.js";
 import { DevSeedService } from "../dev-seed/dev-seed.service.js";
-import { DEV_ORGANISER } from "../dev-seed/seed-data.js";
+import { DEV_DESK, DEV_ORGANISER } from "../dev-seed/seed-data.js";
 
 @Module({ imports: [DatabaseModule, AuditModule, DevSeedModule] })
 class DevSeedScriptModule {}
@@ -28,13 +28,14 @@ async function main(): Promise<void> {
   try {
     const summary = await app.get(DevSeedService).run({ lockDraws: true });
     console.log(
-      `Seeded "${summary.tournamentName}" with ${summary.teams} teams and ${summary.fixtures} fixtures (U9 and U10 locked).`,
+      `Seeded "${summary.tournamentName}" with ${summary.teams} teams, ${summary.fixtures} fixtures (U9 and U10 locked) and ${summary.results} results.`,
     );
     console.log(
       summary.createdOrganiser
         ? `Created ${summary.organiserEmail} with password "${DEV_ORGANISER.password}".`
         : `Added to the existing account ${summary.organiserEmail}.`,
     );
+    console.log(`Desk volunteer: ${DEV_DESK.email}, same password, has access to it.`);
     console.log("Expected warnings from the messy rows:");
     for (const warning of summary.warnings) console.log(`  - ${warning}`);
   } finally {

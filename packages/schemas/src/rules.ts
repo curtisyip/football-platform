@@ -19,12 +19,20 @@ const pointsSchema = z.coerce
   .min(0, "Use 0 to 10 points.")
   .max(10, "Use 0 to 10 points.");
 
-/** A tournament's standings rules (B3, H1). The engine applies them. */
-export const standingsRulesSchema = z
+/**
+ * A tournament's rule set (B3): standings rules the engine applies (H1; decision 0006) and
+ * the forfeit score (G3; decision 0007 §2).
+ */
+export const tournamentRulesSchema = z
   .object({
     points: z.object({ win: pointsSchema, draw: pointsSchema, loss: pointsSchema }),
     tiebreakers: z.array(tiebreakerSchema).min(1, "Choose at least one tiebreaker."),
     reapplyHeadToHead: z.boolean(),
+    forfeitGoals: z.coerce
+      .number("Enter a number.")
+      .int("Enter a whole number.")
+      .min(1, "Use 1 to 20 goals.")
+      .max(20, "Use 1 to 20 goals."),
   })
   .refine((r) => r.points.win > r.points.draw, {
     message: "A win must be worth more than a draw.",
@@ -38,5 +46,8 @@ export const standingsRulesSchema = z
     message: "Each tiebreaker can be used once.",
     path: ["tiebreakers"],
   });
-export type StandingsRulesInput = z.input<typeof standingsRulesSchema>;
-export type StandingsRulesValues = z.output<typeof standingsRulesSchema>;
+export type TournamentRulesInput = z.input<typeof tournamentRulesSchema>;
+export type TournamentRulesValues = z.output<typeof tournamentRulesSchema>;
+
+/** Default forfeit score: the other team wins 3-0 (G3 [CONFIRM]; decision 0007 §2). */
+export const DEFAULT_FORFEIT_GOALS = 3;
