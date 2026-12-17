@@ -146,9 +146,10 @@ Daily:
 | Load dev data (C6: 4 age groups of 16 invented teams, messy rows; adds a new tournament each run) | `pnpm build`, then `pnpm --filter @football/api db:seed` (account `dev@example.test`, password `dev password for local use only`) |
 | Create an account / set a password (asks for it twice, no echo) | `pnpm build`, then `pnpm --filter @football/api user:create --email <e> --name <n> --role organiser` (or `desk`), or `user:set-password --email <e>` |
 | Stop Postgres | `docker compose stop` |
+| End-to-end tests (Playwright, desktop and 360 px) | `pnpm build`, then `pnpm e2e` (first time: `pnpm --filter @football/e2e exec playwright install chromium`; uses ports 3100 and 4173, so `pnpm dev` can stay running) |
 | Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
 
-CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations and tests on pushes to `main` and on pull requests. End-to-end tests (Playwright) are not set up yet.
+CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations, tests and the Playwright end-to-end tests on pushes to `main` and on pull requests. A failed run uploads the Playwright report.
 
 ## Open items
 

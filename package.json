@@ -13,7 +13,8 @@
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --parallel --filter \"./apps/*\" dev",
-    "check:cache": "bash scripts/check-local-cache.sh"
+    "check:cache": "bash scripts/check-local-cache.sh",
+    "e2e": "pnpm --filter @football/e2e e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
