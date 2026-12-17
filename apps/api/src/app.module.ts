@@ -6,6 +6,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { PublicSiteModule } from "./public-site/public-site.module.js";
+import { TeamsModule } from "./teams/teams.module.js";
 import { TournamentsModule } from "./tournaments/tournaments.module.js";
 
 @Module({
@@ -18,6 +19,7 @@ import { TournamentsModule } from "./tournaments/tournaments.module.js";
     PublicSiteModule,
     TournamentsModule,
     AgeGroupsModule,
+    TeamsModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,277 @@
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { clubNameKey, findSimilarClubs } from "@football/engine";
+import type {
+  AgeGroupChangeResult,
+  ClubListItem,
+  CurrentUser,
+  TeamDetails,
+  Warning,
+} from "@football/schemas";
+import { AgeGroupsService } from "../age-groups/age-groups.service.js";
+import type { AuditRecord } from "../audit/audit.service.js";
+import { PrismaService } from "../database/prisma.service.js";
+import type { Prisma } from "../generated/prisma/client.js";
+
+type Tx = Prisma.TransactionClient;
+type Entry = Omit<AuditRecord, "actor" | "tournamentId">;
+
+/** The adult contact is personal data: audited as "changed", never by value (decision 0004 §7). */
+const CONTACT_FIELDS = ["contactName", "contactEmail", "contactPhone"] as const;
+
+/**
+ * Teams and clubs (C2, C3, C5). A team's club is given by name: an exact key match reuses
+ * the organiser's club, otherwise a new club is created, with a warning if its name looks
+ * like an existing one. Warnings never block (rule 6).
+ */
+@Injectable()
+export class TeamsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ageGroups: AgeGroupsService,
+  ) {}
+
+  async listClubs(user: CurrentUser): Promise<ClubListItem[]> {
+    const clubs = await this.prisma.club.findMany({
+      where: { organiserId: user.id },
+      orderBy: { name: "asc" },
+      include: { _count: { select: { teamEntries: { where: { status: "CONFIRMED" } } } } },
+    });
+    return clubs.map((c) => ({ id: c.id, name: c.name, teamCount: c._count.teamEntries }));
+  }
+
+  add(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    input: TeamDetails,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(
+      user,
+      tournamentId,
+      ageGroupId,
+      duplicate(input.name),
+      async (tx, ageGroup) => {
+        const confirmed = await tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
+        if (confirmed >= ageGroup.teamCap) {
+          throw new ConflictException(
+            `${ageGroup.name} is full (${confirmed} of ${ageGroup.teamCap} teams).`,
+          );
+        }
+        const club = await resolveClub(tx, user.id, input.clubName);
+        const { clubName: _, ...fields } = input;
+        const team = await tx.teamEntry.create({
+          data: { ageGroupId, clubId: club.id, ...fields },
+        });
+        return {
+          entries: [
+            ...club.entries,
+            {
+              action: "team.create",
+              entityType: "team",
+              entityId: team.id,
+              after: snapshot(team, club.name),
+              personalFields: CONTACT_FIELDS,
+            },
+          ],
+          warnings: [...club.warnings, ...(await seedWarnings(tx, ageGroupId, team.id, team.seed))],
+        };
+      },
+    );
+  }
+
+  update(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    teamId: string,
+    input: TeamDetails,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(
+      user,
+      tournamentId,
+      ageGroupId,
+      duplicate(input.name),
+      async (tx) => {
+        const before = await findTeam(tx, ageGroupId, teamId);
+        const club = await resolveClub(tx, user.id, input.clubName);
+        const { clubName: _, ...fields } = input;
+        const after = await tx.teamEntry.update({
+          where: { id: teamId },
+          data: { clubId: club.id, ...fields },
+        });
+        return {
+          entries: [
+            ...club.entries,
+            {
+              action: "team.update",
+              entityType: "team",
+              entityId: teamId,
+              before: snapshot(before, before.club.name),
+              after: snapshot(after, club.name),
+              personalFields: CONTACT_FIELDS,
+            },
+          ],
+          warnings: [...club.warnings, ...(await seedWarnings(tx, ageGroupId, teamId, after.seed))],
+        };
+      },
+    );
+  }
+
+  /**
+   * Withdraws a team (C2). Before the draw is locked it also leaves its pool, so the place
+   * can be filled. (After lock, from Phase 2, its fixtures stay and are flagged: domain rule 11.)
+   */
+  withdraw(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    teamId: string,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(user, tournamentId, ageGroupId, "", async (tx) => {
+      const before = await findTeam(tx, ageGroupId, teamId);
+      if (before.status === "WITHDRAWN")
+        throw new ConflictException(`${before.name} is already withdrawn.`);
+      await tx.poolPlacement.deleteMany({ where: { teamEntryId: teamId } });
+      await tx.teamEntry.update({
+        where: { id: teamId },
+        data: { status: "WITHDRAWN", withdrawnAt: new Date() },
+      });
+      return {
+        entries: [
+          {
+            action: "team.withdraw",
+            entityType: "team",
+            entityId: teamId,
+            before: {
+              status: before.status,
+              poolId: before.placement?.poolId ?? null,
+              position: before.placement?.position ?? null,
+            },
+            after: { status: "WITHDRAWN", poolId: null, position: null },
+          },
+        ],
+      };
+    });
+  }
+
+  /** Undoes a withdrawal, if the age group has room. The team is not put back in a pool. */
+  reinstate(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    teamId: string,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(user, tournamentId, ageGroupId, "", async (tx, ageGroup) => {
+      const before = await findTeam(tx, ageGroupId, teamId);
+      if (before.status === "CONFIRMED")
+        throw new ConflictException(`${before.name} is not withdrawn.`);
+      const confirmed = await tx.teamEntry.count({ where: { ageGroupId, status: "CONFIRMED" } });
+      if (confirmed >= ageGroup.teamCap) {
+        throw new ConflictException(
+          `${ageGroup.name} is full (${confirmed} of ${ageGroup.teamCap} teams).`,
+        );
+      }
+      await tx.teamEntry.update({
+        where: { id: teamId },
+        data: { status: "CONFIRMED", withdrawnAt: null },
+      });
+      return {
+        entries: [
+          {
+            action: "team.reinstate",
+            entityType: "team",
+            entityId: teamId,
+            before: { status: "WITHDRAWN" },
+            after: { status: "CONFIRMED" },
+          },
+        ],
+        warnings: await seedWarnings(tx, ageGroupId, teamId, before.seed),
+      };
+    });
+  }
+}
+
+async function findTeam(tx: Tx, ageGroupId: string, teamId: string) {
+  const team = await tx.teamEntry.findFirst({
+    where: { id: teamId, ageGroupId },
+    include: { club: true, placement: true },
+  });
+  if (!team) throw new NotFoundException("Team not found.");
+  return team;
+}
+
+/**
+ * Finds the organiser's club by name key, or creates it. A new club whose name looks
+ * like an existing one comes with a warning (C3).
+ */
+async function resolveClub(
+  tx: Tx,
+  organiserId: string,
+  clubName: string,
+): Promise<{ id: string; name: string; entries: Entry[]; warnings: Warning[] }> {
+  const nameKey = clubNameKey(clubName);
+  const existing = await tx.club.findUnique({
+    where: { organiserId_nameKey: { organiserId, nameKey } },
+  });
+  if (existing) return { id: existing.id, name: existing.name, entries: [], warnings: [] };
+
+  const others = await tx.club.findMany({ where: { organiserId }, select: { name: true } });
+  const club = await tx.club.create({ data: { organiserId, name: clubName, nameKey } });
+  const similar = findSimilarClubs(clubName, others);
+  return {
+    id: club.id,
+    name: club.name,
+    entries: [
+      { action: "club.create", entityType: "club", entityId: club.id, after: { name: club.name } },
+    ],
+    warnings: similar.map((other) => ({
+      code: "similar-club" as const,
+      message: `New club "${club.name}" looks like existing club "${other.name}". If they are the same club, edit the team to use "${other.name}".`,
+    })),
+  };
+}
+
+async function seedWarnings(
+  tx: Tx,
+  ageGroupId: string,
+  teamId: string,
+  seed: number | null,
+): Promise<Warning[]> {
+  if (seed === null) return [];
+  const clash = await tx.teamEntry.findMany({
+    where: { ageGroupId, seed, status: "CONFIRMED", id: { not: teamId } },
+    select: { name: true },
+  });
+  return clash.map((other) => ({
+    code: "duplicate-seed" as const,
+    message: `Seed ${seed} is also given to ${other.name}.`,
+  }));
+}
+
+function duplicate(name: string): string {
+  return `A team named "${name}" is already in this age group.`;
+}
+
+function snapshot(
+  team: {
+    name: string;
+    clubId: string;
+    status: string;
+    seed: number | null;
+    contactName: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+  },
+  clubName: string,
+) {
+  return {
+    name: team.name,
+    clubId: team.clubId,
+    clubName,
+    status: team.status,
+    seed: team.seed,
+    contactName: team.contactName,
+    contactEmail: team.contactEmail,
+    contactPhone: team.contactPhone,
+  };
+}

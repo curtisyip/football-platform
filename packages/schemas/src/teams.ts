@@ -1,0 +1,81 @@
+import { z } from "zod";
+import { ageGroupFormatSchema, poolSchema } from "./age-groups.js";
+import { idSchema, nameSchema, optionalTextSchema } from "./common.js";
+
+/**
+ * Add or edit a team (C2, C3). The club is given by name: an exact match (ignoring case
+ * and spacing) reuses the organiser's club, otherwise a new club is created.
+ * The contact is one adult; no player data is ever collected (C5, rule 11).
+ */
+export const teamInputSchema = z.object({
+  name: nameSchema(80),
+  clubName: nameSchema(80),
+  seed: z
+    .union([z.literal(""), z.null(), z.coerce.number("Enter a number.")])
+    .optional()
+    .transform((value) => (value === "" || value === undefined ? null : value))
+    .pipe(z.number().int("Enter a whole number.").min(1, "Seeds start at 1.").max(99).nullable()),
+  contactName: optionalTextSchema(80),
+  contactEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .nullish()
+    .transform((value) => (value ? value : null))
+    .pipe(z.email("Enter a valid email address.").nullable()),
+  contactPhone: optionalTextSchema(40),
+});
+export type TeamInput = z.input<typeof teamInputSchema>;
+export type TeamDetails = z.output<typeof teamInputSchema>;
+
+export const teamStatusSchema = z.enum(["CONFIRMED", "WITHDRAWN"]);
+export type TeamStatus = z.infer<typeof teamStatusSchema>;
+
+export const clubSchema = z.object({ id: idSchema, name: z.string() });
+export type Club = z.infer<typeof clubSchema>;
+
+export const teamSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  club: clubSchema,
+  status: teamStatusSchema,
+  seed: z.number().int().nullable(),
+  contactName: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  /** The pool the team is placed in, if any (D6). */
+  poolId: idSchema.nullable(),
+  position: z.number().int().nullable(),
+});
+export type Team = z.infer<typeof teamSchema>;
+
+/** One age group with its pools and teams: what the age group page shows. */
+export const ageGroupDetailSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  teamCap: z.number().int(),
+  format: ageGroupFormatSchema,
+  standingsPublic: z.boolean(),
+  tournament: z.object({ id: idSchema, name: z.string() }),
+  pools: z.array(poolSchema),
+  teams: z.array(teamSchema),
+});
+export type AgeGroupDetail = z.infer<typeof ageGroupDetailSchema>;
+
+/** A warning that never blocks a save (rule 6), e.g. a club name like an existing one. */
+export const warningSchema = z.object({
+  code: z.enum(["similar-club", "duplicate-seed", "same-club-in-pool"]),
+  message: z.string(),
+});
+export type Warning = z.infer<typeof warningSchema>;
+
+/** Response to a team or placement change: the updated age group plus any warnings. */
+export const ageGroupChangeResultSchema = z.object({
+  ageGroup: ageGroupDetailSchema,
+  warnings: z.array(warningSchema),
+});
+export type AgeGroupChangeResult = z.infer<typeof ageGroupChangeResultSchema>;
+
+/** The organiser's clubs, for suggestions when typing a club name. */
+export const clubListSchema = z.array(clubSchema.extend({ teamCount: z.number().int() }));
+export type ClubListItem = z.infer<typeof clubListSchema>[number];

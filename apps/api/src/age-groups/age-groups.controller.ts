@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
 import {
   ageGroupInputSchema,
+  type AgeGroupDetail,
   type AgeGroupDetails,
   type CurrentUser,
   type TournamentDetail,
@@ -17,6 +18,15 @@ const id = new IdParamPipe();
 @Controller("tournaments/:tournamentId/age-groups")
 export class AgeGroupsController {
   constructor(private readonly ageGroups: AgeGroupsService) {}
+
+  @Get(":ageGroupId")
+  get(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+  ): Promise<AgeGroupDetail> {
+    return this.ageGroups.getDetail(user, tournamentId, ageGroupId);
+  }
 
   @Post()
   add(

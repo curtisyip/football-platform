@@ -7,5 +7,6 @@ import { AgeGroupsService } from "./age-groups.service.js";
   imports: [TournamentsModule],
   controllers: [AgeGroupsController],
   providers: [AgeGroupsService],
+  exports: [AgeGroupsService],
 })
 export class AgeGroupsModule {}
