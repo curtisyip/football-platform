@@ -13,7 +13,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "user:create": "node dist/scripts/accounts.js create",
+    "user:set-password": "node dist/scripts/accounts.js set-password"
   },
   "dependencies": {
     "@football/schemas": "workspace:*",
@@ -24,7 +26,8 @@
     "@prisma/client": "7.10.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",

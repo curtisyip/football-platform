@@ -125,6 +125,8 @@ pnpm install                              # also generates the Prisma client (ap
 cp apps/api/.env.example apps/api/.env
 docker compose up -d                      # local Postgres 18 on port 5432
 pnpm --filter @football/api db:migrate    # apply migrations
+pnpm build                                # the accounts script runs from dist/
+pnpm --filter @football/api user:create --email you@example.nz --name "You" --role organiser
 ```
 
 Daily:
@@ -140,6 +142,7 @@ Daily:
 | New migration after a schema change | `pnpm --filter @football/api db:migrate --name <change>`, then `db:generate` (Prisma 7 no longer regenerates the client on migrate) |
 | Migration status / apply in deployed envs | `pnpm --filter @football/api db:status`, `db:deploy` |
 | Regenerate Prisma client | `pnpm --filter @football/api db:generate` |
+| Create an account / set a password (asks for it twice, no echo) | `pnpm build`, then `pnpm --filter @football/api user:create --email <e> --name <n> --role organiser` (or `desk`), or `user:set-password --email <e>` |
 | Stop Postgres | `docker compose stop` |
 | Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
 
