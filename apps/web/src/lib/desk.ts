@@ -18,20 +18,33 @@ export const deskQuery = (tournamentId: string) =>
     queryFn: () => getJson(`/api/tournaments/${tournamentId}/desk`, deskViewSchema),
   });
 
-/** Puts a fixture the server returned into the cached desk list, and refreshes standings. */
+/**
+ * Puts fixtures the server returned into the cached desk list, and refreshes the age
+ * group's standings and bracket. Where the age group has a bracket, the desk list is
+ * fetched again too: a result can fill or change bracket sides (decision 0008 §3).
+ */
 export function replaceFixture(
   queryClient: QueryClient,
   tournamentId: string,
-  fixture: DeskFixture,
+  ...fixtures: DeskFixture[]
 ) {
-  queryClient.setQueryData(deskQuery(tournamentId).queryKey, (view: DeskView | undefined) =>
-    view
-      ? { ...view, fixtures: view.fixtures.map((f) => (f.id === fixture.id ? fixture : f)) }
-      : view,
+  const byId = new Map(fixtures.map((f) => [f.id, f]));
+  const key = deskQuery(tournamentId).queryKey;
+  queryClient.setQueryData(key, (view: DeskView | undefined) =>
+    view ? { ...view, fixtures: view.fixtures.map((f) => byId.get(f.id) ?? f) } : view,
   );
-  void queryClient.invalidateQueries({
-    queryKey: ["tournaments", tournamentId, "age-groups", fixture.ageGroupId, "standings"],
-  });
+  const ageGroupIds = new Set(fixtures.map((f) => f.ageGroupId));
+  const view = queryClient.getQueryData<DeskView>(key);
+  for (const ageGroupId of ageGroupIds) {
+    for (const part of ["standings", "bracket"]) {
+      void queryClient.invalidateQueries({
+        queryKey: ["tournaments", tournamentId, "age-groups", ageGroupId, part],
+      });
+    }
+    if (view?.fixtures.some((f) => f.ageGroupId === ageGroupId && f.stage !== "POOL")) {
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+  }
 }
 
 /** What a correction would change (G4). Changes nothing on the server. */
@@ -76,6 +89,8 @@ export interface DeskEntry {
   /** Kept for every retry of this entry, so the server applies it once. */
   saveKey: string;
   expectedVersion: number;
+  /** Knockout matches the correction preview said this clears (decision 0008 §5). */
+  confirmClears?: string[] | undefined;
   state: EntryState;
   message?: string | undefined;
 }
@@ -171,12 +186,13 @@ export function useDeskSaves(tournamentId: string) {
         saveKey: entry.saveKey,
         expectedVersion: entry.expectedVersion,
         change: entry.change,
+        ...(entry.confirmClears?.length ? { confirmClears: entry.confirmClears } : {}),
       };
       for (let attempt = 0; mounted.current; attempt++) {
         try {
           const res = await sendJson("PUT", url, body, resultSaveResponseSchema);
           setUnreachable(false);
-          replaceFixture(queryClient, tournamentId, res.fixture);
+          replaceFixture(queryClient, tournamentId, res.fixture, ...res.cleared);
           patch(entry, { state: "saved", message: undefined });
           setTimeout(() => {
             setEntries((prev) => {
@@ -222,6 +238,7 @@ export function useDeskSaves(tournamentId: string) {
       change: ResultChange,
       summary: string,
       expectedVersion = fixture.resultVersion,
+      confirmClears?: string[],
     ) => {
       const entry: DeskEntry = {
         fixtureId: fixture.id,
@@ -229,6 +246,7 @@ export function useDeskSaves(tournamentId: string) {
         change,
         saveKey: crypto.randomUUID(),
         expectedVersion,
+        confirmClears,
         state: "saving",
       };
       setEntries((prev) => ({ ...prev, [fixture.id]: entry }));

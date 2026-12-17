@@ -98,6 +98,10 @@ export function useTournamentChange(id: string) {
       if (change.kind === "details") {
         void queryClient.invalidateQueries({ queryKey: tournamentsQuery.queryKey, exact: true });
       }
+      if (change.kind === "rules") {
+        // Standings and bracket sides are derived from the rules.
+        void queryClient.invalidateQueries({ queryKey: ["tournaments", id, "age-groups"] });
+      }
     },
   });
 }

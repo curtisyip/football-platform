@@ -69,6 +69,7 @@ function stub(detail: unknown, extra: Record<string, () => Response> = {}) {
     "GET /api/clubs": json(200, []),
     [`GET /api/tournaments/${T}`]: json(200, {}),
     [`GET ${BASE}/standings`]: json(200, { ageGroupId: A, pools: [] }),
+    [`GET ${BASE}/bracket`]: json(200, { ageGroupId: A, brackets: [], placings: [] }),
     ...extra,
   });
 }
@@ -115,7 +116,9 @@ describe("locking the draw (D4, E1)", () => {
     expect(screen.getByText(/creates 2 fixtures/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Lock draw" }));
 
-    expect(await within(drawSection()).findByText(/Locked .* 3 fixtures\./)).toBeInTheDocument();
+    expect(
+      await within(drawSection()).findByText(/Locked .* 3 pool fixtures, then the Cup and Plate\./),
+    ).toBeInTheDocument();
     expect(sentBody(fetchMock, "POST", `${BASE}/draw/lock`)).toEqual({});
     const fixtures = screen.getByRole("heading", { name: "Fixtures (3)" })
       .parentElement as HTMLElement;

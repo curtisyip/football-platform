@@ -1,7 +1,15 @@
-import { DEFAULT_STANDINGS_RULES, TIEBREAKER_LABELS, TIEBREAKERS } from "@football/engine";
+import {
+  DEFAULT_SEEDING_MAP,
+  DEFAULT_STANDINGS_RULES,
+  POOLS_4X4_CUP8_PLATE8,
+  TIEBREAKER_LABELS,
+  TIEBREAKERS,
+  seedingMapProblems,
+} from "@football/engine";
 import {
   DEFAULT_FORFEIT_GOALS,
   tournamentRulesSchema,
+  type SeedingMapInput,
   type TiebreakerId,
   type TournamentDetail,
 } from "@football/schemas";
@@ -19,7 +27,8 @@ const selectClass =
 
 /**
  * The rule set (B3): points, tiebreaker order and whether head-to-head is reapplied among
- * teams still level (H1; decision 0006), and the forfeit score (G3; decision 0007).
+ * teams still level (H1; decision 0006), the forfeit score (G3; decision 0007) and the
+ * pool-to-bracket seeding map (E5; decision 0008 §2).
  * A manual decision is always the last tiebreaker.
  */
 export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
@@ -57,11 +66,27 @@ export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
               ? "When head-to-head separates only some of three or more teams, it is applied again to those still level."
               : "Head-to-head is not applied again to teams still level; the next rule decides."}
           </p>
+          <p>
+            Cup quarter-finals: {pairsText(rules.seeding.cup)}. Plate quarter-finals:{" "}
+            {pairsText(rules.seeding.plate)}. A change applies to draws locked afterwards.
+          </p>
         </div>
       )}
     </section>
   );
 }
+
+const pairsText = (pairs: SeedingMapInput["cup"]) =>
+  pairs.map(([h, a]) => `${h} v ${a}`).join(", ");
+type ReadonlySeeding = Record<"cup" | "plate", readonly (readonly [string, string])[]>;
+const copySeeding = (map: ReadonlySeeding): SeedingMapInput => ({
+  cup: map.cup.map(([h, a]) => [h, a]),
+  plate: map.plate.map(([h, a]) => [h, a]),
+});
+const POOL_POSITIONS = {
+  cup: POOLS_4X4_CUP8_PLATE8.poolNames.flatMap((p) => [`${p}1`, `${p}2`]),
+  plate: POOLS_4X4_CUP8_PLATE8.poolNames.flatMap((p) => [`${p}3`, `${p}4`]),
+};
 
 function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => void }) {
   const change = useTournamentChange(props.tournamentId);
@@ -73,6 +98,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
   const [order, setOrder] = useState<TiebreakerId[]>([...props.rules.tiebreakers]);
   const [reapply, setReapply] = useState(props.rules.reapplyHeadToHead);
   const [forfeitGoals, setForfeitGoals] = useState(String(props.rules.forfeitGoals));
+  const [seeding, setSeeding] = useState<SeedingMapInput>(copySeeding(props.rules.seeding));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const unused = TIEBREAKERS.filter((t) => !order.includes(t));
 
@@ -90,9 +116,15 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
       tiebreakers: order,
       reapplyHeadToHead: reapply,
       forfeitGoals,
+      seeding,
     });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), i.message])));
+      return;
+    }
+    const seedingProblems = seedingMapProblems(parsed.data.seeding, POOLS_4X4_CUP8_PLATE8);
+    if (seedingProblems.length > 0) {
+      setErrors({ seeding: seedingProblems.join(" ") });
       return;
     }
     setErrors({});
@@ -108,6 +140,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
     setOrder([...DEFAULT_STANDINGS_RULES.tiebreakers]);
     setReapply(DEFAULT_STANDINGS_RULES.reapplyHeadToHead);
     setForfeitGoals(String(DEFAULT_FORFEIT_GOALS));
+    setSeeding(copySeeding(DEFAULT_SEEDING_MAP));
     setErrors({});
   };
 
@@ -224,6 +257,48 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
           />
         )}
       </Field>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium">Quarter-finals (pool and position)</legend>
+        <p className="text-sm text-muted-foreground">
+          &quot;A1&quot; is 1st in Pool A. A change applies to draws locked afterwards.
+        </p>
+        {(["cup", "plate"] as const).map((bracket) => (
+          <div key={bracket} className="flex flex-col gap-2">
+            <p className="text-sm font-medium">{bracket === "cup" ? "Cup" : "Plate"}</p>
+            {seeding[bracket].map((pair, qf) => (
+              <div key={qf} className="flex items-center gap-2">
+                <span className="w-10 text-sm text-muted-foreground">QF{qf + 1}</span>
+                {([0, 1] as const).map((side) => (
+                  <select
+                    key={side}
+                    aria-label={`${bracket === "cup" ? "Cup" : "Plate"} QF${qf + 1} ${side === 0 ? "home" : "away"}`}
+                    className={`${selectClass} w-24`}
+                    value={pair[side]}
+                    onChange={(e) => {
+                      const next = copySeeding(seeding);
+                      const target = next[bracket][qf];
+                      if (target) target[side] = e.target.value;
+                      setSeeding(next);
+                    }}
+                  >
+                    {POOL_POSITIONS[bracket].map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+        {errors["seeding"] && (
+          <p role="alert" className="text-sm text-destructive">
+            {errors["seeding"]}
+          </p>
+        )}
+      </fieldset>
 
       <FormError error={change.error} />
       <div className="flex flex-wrap gap-2">

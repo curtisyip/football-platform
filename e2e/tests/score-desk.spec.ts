@@ -8,7 +8,7 @@ test("enter a score, survive a failed save with retry, and correct it with a pre
   await signIn(page);
   const { tournamentId } = await fullDraw(page, unique("E2E Desk Cup"), { lock: true });
   await page.goto(`/tournaments/${tournamentId}/desk`);
-  await expect(page.getByText("Showing 24 of 24 matches")).toBeVisible();
+  await expect(page.getByText("Showing 48 of 48 matches")).toBeVisible();
 
   // First entry: find the match, type two scores, save (G2).
   const first = page.getByRole("listitem", { name: "U10 Pool A, round 1: A1 v A2" });

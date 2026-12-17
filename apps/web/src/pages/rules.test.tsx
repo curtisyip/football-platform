@@ -15,6 +15,20 @@ const DEFAULTS = {
   ],
   reapplyHeadToHead: true,
   forfeitGoals: 3,
+  seeding: {
+    cup: [
+      ["A1", "B2"],
+      ["C1", "D2"],
+      ["B1", "A2"],
+      ["D1", "C2"],
+    ],
+    plate: [
+      ["A3", "B4"],
+      ["C3", "D4"],
+      ["B3", "A4"],
+      ["D3", "C4"],
+    ],
+  },
 };
 const detail = (rules: object = DEFAULTS) => ({
   id: ID,
@@ -65,6 +79,7 @@ describe("standings rules (B3, H1)", () => {
       tiebreakers: ["goal-difference", "h2h-points", "h2h-goal-difference", "goals-for", "wins"],
       reapplyHeadToHead: false,
       forfeitGoals: 3,
+      seeding: DEFAULTS.seeding,
     };
     const fetchMock = stubApi({
       "GET /api/auth/me": json(200, TEST_USER),
@@ -123,5 +138,41 @@ describe("standings rules (B3, H1)", () => {
     const order = screen.getByRole("list", { name: "Tiebreaker order" });
     expect(within(order).getAllByRole("listitem")).toHaveLength(6);
     expect(screen.queryByText("Choose at least one tiebreaker.")).not.toBeInTheDocument();
+  });
+
+  it("edits the seeding map and refuses one that repeats a position (E5)", async () => {
+    const fetchMock = stubApi({
+      "GET /api/auth/me": json(200, TEST_USER),
+      [`GET /api/tournaments/${ID}`]: json(200, detail()),
+      [`PUT /api/tournaments/${ID}/rules`]: json(200, detail()),
+    });
+    renderAt(`/tournaments/${ID}`);
+    expect(
+      await screen.findByText(/Cup quarter-finals: A1 v B2, C1 v D2, B1 v A2, D1 v C2\./),
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit rules" }));
+    await user.selectOptions(screen.getByLabelText("Cup QF1 away"), "A2");
+    await user.click(screen.getByRole("button", { name: "Save rules" }));
+    expect(
+      await screen.findByText("A2 appears more than once in the Cup.", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+
+    await user.selectOptions(screen.getByLabelText("Cup QF3 away"), "B2");
+    await user.click(screen.getByRole("button", { name: "Save rules" }));
+    await screen.findByRole("button", { name: "Edit rules" });
+    expect(sentBody(fetchMock, "PUT", `/api/tournaments/${ID}/rules`)).toMatchObject({
+      seeding: {
+        cup: [
+          ["A1", "A2"],
+          ["C1", "D2"],
+          ["B1", "B2"],
+          ["D1", "C2"],
+        ],
+      },
+    });
   });
 });

@@ -126,7 +126,7 @@ export class ResultsService {
           throw new ConflictException("This match has no result to clear.");
         }
         let version = fixture.resultVersion;
-        let cleared: DeskFixture[] = [];
+        const cleared: DeskFixture[] = [];
         if (!sameResult(before, planned.after)) {
           const cascade = cascadeOf(state, { rules }, planned.scenario);
           if (cascade.clearIds.length > 0) {

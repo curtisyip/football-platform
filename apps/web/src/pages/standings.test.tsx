@@ -65,6 +65,7 @@ function stub(body: unknown, extra: Record<string, () => Response> = {}) {
     "GET /api/auth/me": json(200, TEST_USER),
     [`GET ${BASE}`]: json(200, ageGroup),
     [`GET ${BASE}/standings`]: json(200, body),
+    [`GET ${BASE}/bracket`]: json(200, { ageGroupId: A, brackets: [], placings: [] }),
     "GET /api/clubs": json(200, []),
     ...extra,
   });
