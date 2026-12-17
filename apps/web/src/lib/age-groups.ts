@@ -25,7 +25,8 @@ export type AgeGroupChange =
   | { kind: "addTeam"; body: TeamInput }
   | { kind: "updateTeam"; teamId: string; body: TeamInput }
   | { kind: "withdraw"; teamId: string }
-  | { kind: "reinstate"; teamId: string };
+  | { kind: "reinstate"; teamId: string }
+  | { kind: "place"; teamId: string; poolId: string | null };
 
 function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResult> {
   const s = ageGroupChangeResultSchema;
@@ -38,6 +39,13 @@ function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResul
       return sendJson("POST", `${base}/teams/${change.teamId}/withdraw`, {}, s);
     case "reinstate":
       return sendJson("POST", `${base}/teams/${change.teamId}/reinstate`, {}, s);
+    case "place":
+      return sendJson(
+        "PUT",
+        `${base}/teams/${change.teamId}/placement`,
+        { poolId: change.poolId },
+        s,
+      );
   }
 }
 

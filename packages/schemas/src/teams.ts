@@ -79,3 +79,7 @@ export type AgeGroupChangeResult = z.infer<typeof ageGroupChangeResultSchema>;
 /** The organiser's clubs, for suggestions when typing a club name. */
 export const clubListSchema = z.array(clubSchema.extend({ teamCount: z.number().int() }));
 export type ClubListItem = z.infer<typeof clubListSchema>[number];
+
+/** Put a team in a pool, or take it out with null (D3, D6). */
+export const placementInputSchema = z.object({ poolId: idSchema.nullable() });
+export type PlacementInput = z.infer<typeof placementInputSchema>;

@@ -1,5 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { clubNameKey, findSimilarClubs } from "@football/engine";
+import {
+  clubNameKey,
+  findSameClubInPools,
+  findSimilarClubs,
+  getFormat,
+  nextFreePosition,
+  sameClubMessage,
+} from "@football/engine";
 import type {
   AgeGroupChangeResult,
   ClubListItem,
@@ -17,6 +24,8 @@ type Entry = Omit<AuditRecord, "actor" | "tournamentId">;
 
 /** The adult contact is personal data: audited as "changed", never by value (decision 0004 §7). */
 const CONTACT_FIELDS = ["contactName", "contactEmail", "contactPhone"] as const;
+/** Two placements into the same draw position at once: the database refuses the second. */
+const PLACEMENT_CLASH = "That pool changed while you were saving. Reload and try again.";
 
 /**
  * Teams and clubs (C2, C3, C5). A team's club is given by name: an exact key match reuses
@@ -150,6 +159,93 @@ export class TeamsService {
             after: { status: "WITHDRAWN", poolId: null, position: null },
           },
         ],
+      };
+    });
+  }
+
+  /**
+   * Puts a team in a pool at the lowest free draw position, moves it, or takes it out with
+   * poolId null (D3, D6). A full pool is refused; a second team from the same club in a
+   * pool is only a warning (rule 6).
+   */
+  place(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    teamId: string,
+    poolId: string | null,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(user, tournamentId, ageGroupId, PLACEMENT_CLASH, async (tx) => {
+      const team = await findTeam(tx, ageGroupId, teamId);
+      const ageGroup = await tx.ageGroup.findUniqueOrThrow({
+        where: { id: ageGroupId },
+        include: { pools: true },
+      });
+      const poolName = (id: string | null | undefined) =>
+        ageGroup.pools.find((p) => p.id === id)?.name ?? null;
+      const before = {
+        poolId: team.placement?.poolId ?? null,
+        poolName: poolName(team.placement?.poolId),
+        position: team.placement?.position ?? null,
+      };
+      if (before.poolId === poolId) return { entries: [] };
+
+      let position: number | null = null;
+      if (poolId === null) {
+        await tx.poolPlacement.delete({ where: { teamEntryId: teamId } });
+      } else {
+        if (team.status !== "CONFIRMED") {
+          throw new ConflictException(
+            `${team.name} is withdrawn, so it cannot be placed in a pool.`,
+          );
+        }
+        const target = ageGroup.pools.find((p) => p.id === poolId);
+        if (!target) throw new NotFoundException("Pool not found.");
+        const taken = await tx.poolPlacement.findMany({
+          where: { poolId },
+          select: { position: true },
+        });
+        position = nextFreePosition(
+          taken.map((t) => t.position),
+          getFormat(ageGroup.format).poolSize,
+        );
+        if (position === null) {
+          throw new ConflictException(`Pool ${target.name} is full. Move a team out of it first.`);
+        }
+        await tx.poolPlacement.upsert({
+          where: { teamEntryId: teamId },
+          create: { teamEntryId: teamId, ageGroupId, poolId, position },
+          update: { poolId, position },
+        });
+      }
+
+      const placed = await tx.teamEntry.findMany({
+        where: { ageGroupId, status: "CONFIRMED" },
+        include: { club: true, placement: true },
+      });
+      const targetName = poolName(poolId);
+      const warnings = findSameClubInPools(
+        placed.map((t) => ({
+          teamName: t.name,
+          clubId: t.clubId,
+          clubName: t.club.name,
+          poolName: poolName(t.placement?.poolId),
+        })),
+      )
+        .filter((group) => group.poolName === targetName)
+        .map((group) => ({ code: "same-club-in-pool" as const, message: sameClubMessage(group) }));
+
+      return {
+        entries: [
+          {
+            action: "pool-placement.move",
+            entityType: "team",
+            entityId: teamId,
+            before,
+            after: { poolId, poolName: targetName, position },
+          },
+        ],
+        warnings,
       };
     });
   }

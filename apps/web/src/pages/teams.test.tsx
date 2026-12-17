@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_USER, json, renderAt, sentBody, stubApi } from "@/test-utils";
@@ -36,6 +36,8 @@ const team = (n: number, name: string, club: string, extra: object = {}) => ({
 const CLUBS = [{ id: uuid(900), name: "Ponsonby AFC", teamCount: 1 }];
 
 afterEach(() => vi.unstubAllGlobals());
+
+const teamsSection = () => screen.getByRole("region", { name: /^Teams/ });
 
 function stub(extra: Record<string, () => Response> = {}, ageGroup: object = AGE_GROUP) {
   return stubApi({
@@ -77,7 +79,7 @@ describe("teams (C2, C3, C5)", () => {
     await user.click(screen.getByRole("button", { name: "Add team" }));
 
     expect(await screen.findByText("Saved, with a warning:")).toBeInTheDocument();
-    expect(screen.getByText("Ponsonby 2")).toBeInTheDocument();
+    expect(within(teamsSection()).getByText("Ponsonby 2")).toBeInTheDocument();
     expect(sentBody(fetchMock, "POST", `${BASE}/teams`)).toEqual({
       name: "Ponsonby 2",
       clubName: "Ponsonby F.C.",
@@ -112,7 +114,9 @@ describe("teams (C2, C3, C5)", () => {
     );
     renderAt(`/tournaments/${T}/age-groups/${A}`);
     expect(await screen.findByRole("heading", { name: "Teams (1 of 16)" })).toBeInTheDocument();
-    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    const rows = within(teamsSection())
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
     expect(rows[0]).toMatch(/^BetaSeed 1/);
     expect(rows[1]).toMatch(/^AlphaWithdrawn/);
     expect(screen.getByRole("button", { name: "Withdraw Beta" })).toBeInTheDocument();

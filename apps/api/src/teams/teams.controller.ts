@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 import {
+  placementInputSchema,
   teamInputSchema,
   type AgeGroupChangeResult,
   type ClubListItem,
   type CurrentUser,
+  type PlacementInput,
   type TeamDetails,
 } from "@football/schemas";
 import { SignedInUser } from "../auth/request-user.js";
@@ -12,6 +14,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { TeamsService } from "./teams.service.js";
 
 const body = new ZodValidationPipe(teamInputSchema);
+const placement = new ZodValidationPipe(placementInputSchema);
 const id = new IdParamPipe();
 
 /** Teams in an age group (C2, C3). Every change returns the age group and any warnings. */
@@ -38,6 +41,18 @@ export class TeamsController {
     @Body(body) input: TeamDetails,
   ): Promise<AgeGroupChangeResult> {
     return this.teams.update(user, tournamentId, ageGroupId, teamId, input);
+  }
+
+  /** Put the team in a pool, move it, or take it out ({ poolId: null }) (D3, D6). */
+  @Put(":teamId/placement")
+  place(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+    @Param("teamId", id) teamId: string,
+    @Body(placement) input: PlacementInput,
+  ): Promise<AgeGroupChangeResult> {
+    return this.teams.place(user, tournamentId, ageGroupId, teamId, input.poolId);
   }
 
   @Post(":teamId/withdraw")
