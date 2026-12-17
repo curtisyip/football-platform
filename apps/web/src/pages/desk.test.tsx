@@ -13,11 +13,13 @@ const fixture = (n: number, home: string, away: string, over: Record<string, unk
   id: uuid(n),
   ageGroupId: U9,
   ageGroupName: "U9",
+  stage: "POOL",
   poolName: "A",
   label: "Pool A, round 1",
   sequence: n,
   home: { id: uuid(100 + n), name: home },
   away: { id: uuid(200 + n), name: away },
+  winner: null,
   status: "awaiting",
   startedAt: null,
   resultVersion: 0,
@@ -28,7 +30,15 @@ const fixture = (n: number, home: string, away: string, over: Record<string, unk
 const FINISHED = {
   status: "finished",
   resultVersion: 1,
-  result: { outcome: "PLAYED", forfeitedBy: null, homeGoals: 2, awayGoals: 1 },
+  result: {
+    outcome: "PLAYED",
+    forfeitedBy: null,
+    homeGoals: 2,
+    awayGoals: 1,
+    decidedBy: null,
+    homePenalties: null,
+    awayPenalties: null,
+  },
 };
 const view = (fixtures: unknown[]) => ({
   tournament: { id: T, name: "Elite Cup", forfeitGoals: 3 },
@@ -87,7 +97,7 @@ describe("entering a score (G2, G5)", () => {
       result: { ...FINISHED.result, homeGoals: 3, awayGoals: 0 },
     });
     const fetchMock = stub([fixture(1, "Harbourside", "Lakeside")], {
-      [`PUT ${resultUrl(1)}`]: json(200, { fixture: saved, replayed: false }),
+      [`PUT ${resultUrl(1)}`]: json(200, { fixture: saved, cleared: [], replayed: false }),
     });
     renderAt(PAGE);
     const user = userEvent.setup();
@@ -126,7 +136,7 @@ describe("entering a score (G2, G5)", () => {
       [`PUT ${resultUrl(1)}`]: () => {
         calls += 1;
         if (calls <= 4) throw new TypeError("Failed to fetch");
-        return Response.json({ fixture: saved, replayed: false });
+        return Response.json({ fixture: saved, cleared: [], replayed: false });
       },
     });
     renderAt(PAGE);
@@ -204,6 +214,7 @@ describe("entering a score (G2, G5)", () => {
     const fetchMock = stub([fixture(1, "Harbourside", "Lakeside")], {
       [`PUT ${resultUrl(1)}`]: json(200, {
         fixture: fixture(1, "Harbourside", "Lakeside", FINISHED),
+        cleared: [],
         replayed: true,
       }),
     });
@@ -226,8 +237,15 @@ describe("forfeits and kick-off (G3)", () => {
         fixture: fixture(1, "Harbourside", "Lakeside", {
           status: "not-played",
           resultVersion: 1,
-          result: { outcome: "FORFEIT", forfeitedBy: "AWAY", homeGoals: 3, awayGoals: 0 },
+          result: {
+            ...FINISHED.result,
+            outcome: "FORFEIT",
+            forfeitedBy: "AWAY",
+            homeGoals: 3,
+            awayGoals: 0,
+          },
         }),
+        cleared: [],
         replayed: false,
       }),
     });
@@ -286,8 +304,10 @@ describe("corrections (G4)", () => {
         ],
         completeBefore: false,
         completeAfter: false,
+        bracketChanges: [],
+        clears: [],
       }),
-      [`PUT ${resultUrl(1)}`]: json(200, { fixture: corrected, replayed: false }),
+      [`PUT ${resultUrl(1)}`]: json(200, { fixture: corrected, cleared: [], replayed: false }),
     });
     renderAt(PAGE);
     const user = userEvent.setup();

@@ -80,7 +80,7 @@ export class AgeGroupsService {
         return [
           {
             id: f.id,
-            stage: f.stage,
+            stage: "POOL" as const,
             poolId: f.poolId,
             round: f.round,
             sequence: f.sequence,

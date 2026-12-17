@@ -1,5 +1,10 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { DEFAULT_STANDINGS_RULES, TIEBREAKERS, computeStandings } from "@football/engine";
+import {
+  DEFAULT_SEEDING_MAP,
+  DEFAULT_STANDINGS_RULES,
+  TIEBREAKERS,
+  computeStandings,
+} from "@football/engine";
 import {
   DEFAULT_FORFEIT_GOALS,
   TIEBREAKER_IDS,
@@ -48,7 +53,11 @@ afterAll(async () => {
 });
 
 /** The engine's standings defaults plus the forfeit score (decisions 0006 and 0007). */
-const DEFAULT_RULES = { ...DEFAULT_STANDINGS_RULES, forfeitGoals: DEFAULT_FORFEIT_GOALS };
+const DEFAULT_RULES = {
+  ...DEFAULT_STANDINGS_RULES,
+  forfeitGoals: DEFAULT_FORFEIT_GOALS,
+  seeding: DEFAULT_SEEDING_MAP,
+};
 
 const ELITE_CUP = { name: "Elite Cup", startDate: "2027-01-16", endDate: "2027-01-17" };
 
@@ -219,6 +228,15 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     tiebreakers: ["goal-difference", "h2h-points", "wins"],
     reapplyHeadToHead: false,
     forfeitGoals: 2,
+    seeding: {
+      cup: [
+        ["A1", "D2"],
+        ["B1", "C2"],
+        ["C1", "B2"],
+        ["D1", "A2"],
+      ],
+      plate: DEFAULT_SEEDING_MAP.plate,
+    },
   };
 
   it("start with the engine's documented defaults", async () => {
@@ -263,6 +281,17 @@ describe("standings rules (B3, H1; decision 0006)", () => {
       { path: "tiebreakers", message: "Choose at least one tiebreaker." },
     ]);
     await put({ ...PARTICIPATION, tiebreakers: ["coin-toss"] });
+    // A seeding map must use each Cup or Plate position once (E5; decision 0008 §2).
+    res = await put({
+      ...PARTICIPATION,
+      seeding: {
+        ...PARTICIPATION.seeding,
+        cup: [["A1", "A3"], ...PARTICIPATION.seeding.cup.slice(1)],
+      },
+    });
+    expect(res.body.message).toBe(
+      "The Cup takes A1, A2, B1, B2, C1, C2, D1, D2; A3 cannot be used in it.",
+    );
     await put({ ...PARTICIPATION, points: { win: 11, draw: 1, loss: 0 } });
 
     const after = tournamentDetailSchema.parse(

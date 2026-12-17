@@ -1,6 +1,7 @@
 import {
   ageGroupChangeResultSchema,
   ageGroupDetailSchema,
+  ageGroupBracketSchema,
   ageGroupStandingsSchema,
   clubListSchema,
   lockPreviewSchema,
@@ -109,6 +110,17 @@ export function useSwapPreview(tournamentId: string, ageGroupId: string) {
 }
 
 /** Pool standings for one age group (H1), derived on the server from results. */
+/** The Cup and Plate with sides resolved now, and final placings (E2, E3). */
+export const bracketQuery = (tournamentId: string, ageGroupId: string) =>
+  queryOptions({
+    queryKey: ["tournaments", tournamentId, "age-groups", ageGroupId, "bracket"],
+    queryFn: () =>
+      getJson(
+        `/api/tournaments/${tournamentId}/age-groups/${ageGroupId}/bracket`,
+        ageGroupBracketSchema,
+      ),
+  });
+
 export const standingsQuery = (tournamentId: string, ageGroupId: string) =>
   queryOptions({
     queryKey: ["tournaments", tournamentId, "age-groups", ageGroupId, "standings"],
@@ -130,7 +142,12 @@ export function useTieDecision(tournamentId: string, ageGroupId: string) {
         { order: input.order },
         ageGroupStandingsSchema,
       ),
-    onSuccess: (standings) =>
-      queryClient.setQueryData(standingsQuery(tournamentId, ageGroupId).queryKey, standings),
+    onSuccess: (standings) => {
+      queryClient.setQueryData(standingsQuery(tournamentId, ageGroupId).queryKey, standings);
+      // A decided tie can fill a bracket side (decision 0008 §3).
+      void queryClient.invalidateQueries({
+        queryKey: bracketQuery(tournamentId, ageGroupId).queryKey,
+      });
+    },
   });
 }

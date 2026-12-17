@@ -81,7 +81,8 @@ function UnlockedDraw({
             </div>
           )}
           <p>
-            Locking fixes the pools and creates {preview.data.fixtures.length} fixtures. After that,
+            Locking fixes the pools and creates {preview.data.fixtures.length} fixtures: the pool
+            matches, then the Cup and Plate, whose teams fill in as results arrive. After that,
             teams can only be swapped between pools, with a preview.
           </p>
           <PairingList pairings={preview.data.fixtures} label="Fixtures to be created" />
@@ -124,7 +125,7 @@ function LockedDraw({
   return (
     <div className="flex flex-col gap-3">
       <p>
-        Locked {lockedAt}. {ageGroup.fixtures.length} fixtures.
+        Locked {lockedAt}. {ageGroup.fixtures.length} pool fixtures, then the Cup and Plate.
       </p>
       <FormError error={change.error} />
       {swapping ? (
@@ -145,7 +146,7 @@ function LockedDraw({
             onClick={() => {
               if (
                 window.confirm(
-                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, and teams can be placed freely again.`,
+                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, with the Cup and Plate, and teams can be placed freely again.`,
                 )
               ) {
                 change.mutate({ kind: "unlock" });

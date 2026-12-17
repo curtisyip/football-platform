@@ -18,3 +18,11 @@ Format:
 - `pools.<name>.expected`: one line per team,
   `position name | played won drawn lost | for-against | points | what separated it`.
   A shared position is written `2=`, and an unbroken tie shows `tied`.
+
+## Bracket (E3)
+
+`u11-provisional-bracket.json` takes a pools file (`pools`), adds any tie decisions the
+knockout stage needs (`decisions`), and lists every knockout result in the order played:
+`Cup QF1: Home 2-1 Away`, with `, aet`, `, 4-3 pens` or `, Away forfeited` when that is
+how it ended. Each line names the teams, so the sides the bracket resolved are checked
+before the result is applied. `expectedPlacings` lists positions 1 to 16.

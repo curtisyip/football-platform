@@ -10,9 +10,24 @@ const goalsSchema = z.coerce
 export const sideSchema = z.enum(["HOME", "AWAY"]);
 export type Side = z.infer<typeof sideSchema>;
 
-/** What the desk asks for: two scores, a forfeit, or clearing a wrong entry (G3, G4). */
+/** How a played knockout match was decided (G3; decision 0008 §4). */
+export const deciderSchema = z.enum(["NORMAL", "EXTRA_TIME", "PENALTIES"]);
+export type Decider = z.infer<typeof deciderSchema>;
+
+/**
+ * What the desk asks for: two scores, a forfeit, or clearing a wrong entry (G3, G4). In a
+ * knockout, a score also says how the match was decided, with the shoot-out score for
+ * penalties.
+ */
 export const resultChangeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("score"), homeGoals: goalsSchema, awayGoals: goalsSchema }),
+  z.object({
+    kind: z.literal("score"),
+    homeGoals: goalsSchema,
+    awayGoals: goalsSchema,
+    decidedBy: deciderSchema.optional(),
+    homePenalties: goalsSchema.optional(),
+    awayPenalties: goalsSchema.optional(),
+  }),
   z.object({ kind: z.literal("forfeit"), forfeitedBy: sideSchema }),
   z.object({ kind: z.literal("clear") }),
 ]);
@@ -26,6 +41,11 @@ export const resultSaveInputSchema = z.object({
   saveKey: z.uuid(),
   expectedVersion: z.number().int().min(0),
   change: resultChangeSchema,
+  /**
+   * Knockout matches the preview said this correction clears or whose kick-off it undoes
+   * (E4; decision 0008 §5). The save is refused if it would touch any other.
+   */
+  confirmClears: z.array(idSchema).max(48).optional(),
 });
 export type ResultSaveInput = z.infer<typeof resultSaveInputSchema>;
 
@@ -37,6 +57,10 @@ export const resultSchema = z.object({
   forfeitedBy: sideSchema.nullable(),
   homeGoals: z.number().int(),
   awayGoals: z.number().int(),
+  /** Knockouts only; null in the pool stage and for a forfeit. */
+  decidedBy: deciderSchema.nullable(),
+  homePenalties: z.number().int().nullable(),
+  awayPenalties: z.number().int().nullable(),
 });
 export type Result = z.infer<typeof resultSchema>;
 
@@ -46,22 +70,39 @@ export type MatchStatus = z.infer<typeof matchStatusSchema>;
 
 const teamRefSchema = z.object({ id: idSchema, name: z.string() });
 
+/**
+ * A side of a fixture: a team, or in a bracket a placeholder not resolved yet (id null,
+ * name the rule in words, e.g. "Winner Cup QF1"; decision 0008 §3).
+ */
+export const fixtureTeamSchema = z.object({ id: idSchema.nullable(), name: z.string() });
+export type FixtureTeam = z.infer<typeof fixtureTeamSchema>;
+
+export const stageSchema = z.enum(["POOL", "CUP", "PLATE"]);
+export type Stage = z.infer<typeof stageSchema>;
+
 /** A fixture as the desk sees it (G1). */
 export const deskFixtureSchema = z.object({
   id: idSchema,
   ageGroupId: idSchema,
   ageGroupName: z.string(),
-  poolName: z.string(),
+  stage: stageSchema,
+  /** Pool fixtures only. */
+  poolName: z.string().nullable(),
   label: z.string(),
   sequence: z.number().int(),
-  home: teamRefSchema,
-  away: teamRefSchema,
+  home: fixtureTeamSchema,
+  away: fixtureTeamSchema,
+  /** Knockouts: the winning side once the result stands. */
+  winner: sideSchema.nullable(),
   status: matchStatusSchema,
   startedAt: z.iso.datetime().nullable(),
   resultVersion: z.number().int(),
   result: resultSchema.nullable(),
-  /** "withdrawn-team" when either team withdrew after the draw was locked. */
-  flags: z.array(z.enum(["withdrawn-team"])),
+  /**
+   * "withdrawn-team": either team withdrew after the draw was locked. "result-for-other-teams":
+   * a knockout result was entered for teams no longer in the fixture (decision 0008 §5).
+   */
+  flags: z.array(z.enum(["withdrawn-team", "result-for-other-teams"])),
 });
 export type DeskFixture = z.infer<typeof deskFixtureSchema>;
 
@@ -76,6 +117,8 @@ export type DeskView = z.infer<typeof deskViewSchema>;
 
 export const resultSaveResponseSchema = z.object({
   fixture: deskFixtureSchema,
+  /** Other matches this save changed: knockout results cleared, kick-offs undone. */
+  cleared: z.array(deskFixtureSchema),
   /** True when this save key had already been applied: nothing changed this time. */
   replayed: z.boolean(),
 });
@@ -91,9 +134,17 @@ export type ResultConflict = z.infer<typeof resultConflictSchema>;
 
 const placeSchema = z.object({ position: z.number().int(), tied: z.boolean(), points: z.number() });
 
-/** What a correction would change, shown before it is applied (G4). */
+const clearedMatchSchema = z.object({
+  fixtureId: idSchema,
+  label: z.string(),
+  /** The result that would be cleared, as "A 2-1 B"; null for a kick-off undone. */
+  result: z.string().nullable(),
+});
+
+/** What a correction would change, shown before it is applied (G4, E3, E4). */
 export const resultPreviewSchema = z.object({
-  poolName: z.string(),
+  /** The pool whose standings change; null for a knockout match. */
+  poolName: z.string().nullable(),
   /** Pass this as expectedVersion when confirming. */
   currentVersion: z.number().int(),
   before: resultSchema.nullable(),
@@ -103,8 +154,35 @@ export const resultPreviewSchema = z.object({
   ),
   completeBefore: z.boolean(),
   completeAfter: z.boolean(),
+  /** Bracket sides that change, as team names or placeholders in words. */
+  bracketChanges: z.array(z.object({ label: z.string(), before: z.string(), after: z.string() })),
+  /**
+   * Knockout matches already under way whose teams change: confirming clears their
+   * results or undoes their kick-off (decision 0008 §5). Pass their ids as confirmClears.
+   */
+  clears: z.array(clearedMatchSchema),
 });
 export type ResultPreview = z.infer<typeof resultPreviewSchema>;
 
 export const kickOffInputSchema = z.object({ started: z.boolean() });
 export type KickOffInput = z.infer<typeof kickOffInputSchema>;
+
+/** An age group's Cup and Plate (E2, E3) and final placings once known (decision 0008 §6). */
+export const ageGroupBracketSchema = z.object({
+  ageGroupId: idSchema,
+  brackets: z.array(
+    z.object({
+      bracket: z.enum(["CUP", "PLATE"]),
+      name: z.string(),
+      fixtures: z.array(deskFixtureSchema),
+    }),
+  ),
+  placings: z.array(z.object({ position: z.number().int(), team: teamRefSchema.nullable() })),
+});
+export type AgeGroupBracket = z.infer<typeof ageGroupBracketSchema>;
+
+/** The 409 body when a correction would clear knockout matches it was not confirmed for. */
+export const bracketConflictSchema = z.object({
+  message: z.string(),
+  code: z.literal("bracket-changed"),
+});

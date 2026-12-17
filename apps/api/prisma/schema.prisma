@@ -76,6 +76,9 @@ model Tournament {
   reapplyHeadToHead Boolean  @default(true) @map("reapply_head_to_head")
   /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
   forfeitGoals      Int      @default(3) @map("forfeit_goals")
+  /// Quarter-final pairings as pool positions, two per match (E5; decision 0008 §2) [CONFIRM].
+  cupSeeding        String[] @default(["A1", "B2", "C1", "D2", "B1", "A2", "D1", "C2"]) @map("cup_seeding")
+  plateSeeding      String[] @default(["A3", "B4", "C3", "D4", "B3", "A4", "D3", "C4"]) @map("plate_seeding")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -235,6 +238,8 @@ model PoolPlacement {
 // Cup and Plate are added in Phase 5 (E2).
 enum Stage {
   POOL
+  CUP
+  PLATE
 
   @@map("stage")
 }
@@ -249,7 +254,13 @@ model Fixture {
   poolId        String?   @map("pool_id") @db.Uuid
   round         Int
   sequence      Int // order through the age group: round 1 of every pool, then round 2, ...
-  label         String // e.g. "Pool A, round 1"
+  label         String // e.g. "Pool A, round 1", "Cup QF1"
+  /// Bracket fixtures only: unique in the age group, e.g. "CUP-QF1" (decision 0008 §1).
+  code          String?
+  /// Bracket fixtures only: where each side comes from, e.g. "A1", "W CUP-QF1" (§3).
+  /// The team is resolved from standings and results each time, never stored.
+  homeSource    String?   @map("home_source")
+  awaySource    String?   @map("away_source")
   homeTeamId    String?   @map("home_team_id") @db.Uuid
   awayTeamId    String?   @map("away_team_id") @db.Uuid
   /// Set when the desk marks the match as kicked off (G3; decision 0007 §2).
@@ -266,6 +277,7 @@ model Fixture {
   saves    ScoreSave[]
 
   @@unique([ageGroupId, sequence])
+  @@unique([ageGroupId, code])
   @@index([poolId])
   @@index([homeTeamId])
   @@index([awayTeamId])
@@ -298,6 +310,15 @@ model AuditEntry {
   @@map("audit_entries")
 }
 
+/// How a played knockout match was decided (G3; decision 0008 §4). Null in the pool stage.
+enum Decider {
+  NORMAL
+  EXTRA_TIME
+  PENALTIES
+
+  @@map("decider")
+}
+
 enum ResultOutcome {
   PLAYED
   FORFEIT
@@ -315,16 +336,24 @@ enum Side {
 /// The current result of a fixture (G3; decision 0007 §2). Corrections replace it; the
 /// audit log keeps every earlier value.
 model Result {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  fixtureId   String        @unique @map("fixture_id") @db.Uuid
-  outcome     ResultOutcome
+  id            String        @id @default(uuid(7)) @db.Uuid
+  fixtureId     String        @unique @map("fixture_id") @db.Uuid
+  outcome       ResultOutcome
   /// Set only for a forfeit: the side that forfeited.
-  forfeitedBy Side?         @map("forfeited_by")
-  homeGoals   Int           @map("home_goals")
-  awayGoals   Int           @map("away_goals")
-  enteredById String        @map("entered_by_id") @db.Uuid
-  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  forfeitedBy   Side?         @map("forfeited_by")
+  homeGoals     Int           @map("home_goals")
+  awayGoals     Int           @map("away_goals")
+  /// Knockouts: how a played match was decided, and the shoot-out score.
+  decidedBy     Decider?      @map("decided_by")
+  homePenalties Int?          @map("home_penalties")
+  awayPenalties Int?          @map("away_penalties")
+  /// Knockouts: the teams the result was entered for (decision 0008 §4, §5). No foreign
+  /// key: the record must survive whatever happens to the entries.
+  homeTeamId    String?       @map("home_team_id") @db.Uuid
+  awayTeamId    String?       @map("away_team_id") @db.Uuid
+  enteredById   String        @map("entered_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
 

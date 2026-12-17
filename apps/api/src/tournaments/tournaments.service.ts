@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { POOLS_4X4_CUP8_PLATE8, seedingMapProblems } from "@football/engine";
 import type {
   CurrentUser,
   PitchDetails,
@@ -11,8 +17,11 @@ import type {
 import { AuditService } from "../audit/audit.service.js";
 import { assertOrganiser } from "../auth/roles.js";
 import { fromIsoDate, isUniqueViolation, toIsoDate } from "../common/prisma-errors.js";
+import { pairs } from "../common/seeding.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { standingsRules } from "../results/access.js";
+import { assertBracketUntouched, loadAgeGroupState } from "../results/age-group-state.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -122,14 +131,36 @@ export class TournamentsService {
     return this.get(user, tournamentId);
   }
 
-  /** Standings rules (B3, H1; decision 0006). Standings are derived, so nothing else changes. */
+  /**
+   * The rule set (B3, H1, E5; decisions 0006, 0008 §2). Standings are derived, so a points
+   * or tiebreaker change applies everywhere at once, unless it would change a knockout
+   * match already played or under way. The seeding map applies to draws locked later.
+   */
   updateRules(
     user: CurrentUser,
     tournamentId: string,
     input: TournamentRulesValues,
   ): Promise<TournamentDetail> {
+    const problems = seedingMapProblems(input.seeding, POOLS_4X4_CUP8_PLATE8);
+    if (problems.length > 0) throw new BadRequestException(problems.join(" "));
     return this.change(user, tournamentId, "", async (tx) => {
       const before = await this.findOwned(tx, user, tournamentId);
+      const current = standingsRules(before);
+      const next = {
+        points: input.points,
+        tiebreakers: input.tiebreakers,
+        reapplyHeadToHead: input.reapplyHeadToHead,
+      };
+      if (JSON.stringify(current) !== JSON.stringify(next)) {
+        const locked = await tx.ageGroup.findMany({
+          where: { tournamentId, drawLockedAt: { not: null } },
+          select: { id: true, name: true },
+        });
+        for (const ageGroup of locked) {
+          const state = await loadAgeGroupState(tx, ageGroup.id);
+          assertBracketUntouched(state, { rules: current }, { rules: next }, ageGroup.name);
+        }
+      }
       const after = await tx.tournament.update({
         where: { id: tournamentId },
         data: {
@@ -139,6 +170,8 @@ export class TournamentsService {
           tiebreakers: input.tiebreakers,
           reapplyHeadToHead: input.reapplyHeadToHead,
           forfeitGoals: input.forfeitGoals,
+          cupSeeding: input.seeding.cup.flat(),
+          plateSeeding: input.seeding.plate.flat(),
         },
       });
       return {
@@ -416,6 +449,8 @@ function toRules(row: {
   tiebreakers: string[];
   reapplyHeadToHead: boolean;
   forfeitGoals: number;
+  cupSeeding: string[];
+  plateSeeding: string[];
 }): TournamentRulesValues {
   return {
     points: { win: row.pointsWin, draw: row.pointsDraw, loss: row.pointsLoss },
@@ -423,5 +458,6 @@ function toRules(row: {
     tiebreakers: row.tiebreakers as TournamentRulesValues["tiebreakers"],
     reapplyHeadToHead: row.reapplyHeadToHead,
     forfeitGoals: row.forfeitGoals,
+    seeding: { cup: pairs(row.cupSeeding), plate: pairs(row.plateSeeding) },
   };
 }

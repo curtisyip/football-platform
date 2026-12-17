@@ -17,6 +17,7 @@ import type {
 } from "@football/schemas";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import { PrismaService } from "../database/prisma.service.js";
+import { bracketRow, bracketTemplates, describeBracket } from "./bracket-rows.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
 type Tx = Prisma.TransactionClient;
@@ -60,7 +61,13 @@ export class DrawService {
       ready: problems.length === 0,
       problems,
       warnings: sameClubWarnings(state),
-      fixtures: problems.length === 0 ? describe(generate(state), state.teamNames) : [],
+      fixtures:
+        problems.length === 0
+          ? [
+              ...describe(generate(state), state.teamNames),
+              ...describeBracket(await this.bracketFor(state, generate(state).length)),
+            ]
+          : [],
     };
   }
 
@@ -70,8 +77,13 @@ export class DrawService {
       const problems = lockProblems(state);
       if (problems.length > 0)
         throw new ConflictException(`The draw cannot be locked yet. ${problems.join(" ")}`);
-      const fixtures = generate(state);
-      await tx.fixture.createMany({ data: fixtures.map((f) => toRow(ageGroupId, f)) });
+      const pool = generate(state);
+      const bracket = await this.bracketFor(state, pool.length, tx);
+      const fixtures = [
+        ...pool.map((f) => toRow(ageGroupId, f)),
+        ...bracket.map((f) => bracketRow(ageGroupId, f)),
+      ];
+      await tx.fixture.createMany({ data: fixtures });
       await tx.ageGroup.update({ where: { id: ageGroupId }, data: { drawLockedAt: new Date() } });
       return {
         entries: [
@@ -95,6 +107,15 @@ export class DrawService {
         })),
       };
     });
+  }
+
+  /** The age group's Cup and Plate fixtures, numbered after its pool fixtures. */
+  private async bracketFor(state: DrawState, poolFixtures: number, db: Tx = this.prisma) {
+    const ageGroup = await db.ageGroup.findUniqueOrThrow({
+      where: { id: state.ageGroupId },
+      select: { tournament: { select: { cupSeeding: true, plateSeeding: true } } },
+    });
+    return bracketTemplates(state.format, ageGroup.tournament, poolFixtures + 1);
   }
 
   /** Undo a lock while no fixture has a time or a result (decision 0005 §4). */

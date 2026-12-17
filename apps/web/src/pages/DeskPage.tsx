@@ -69,12 +69,13 @@ export function DeskPage() {
       open={open === f.id}
       onOpen={() => setOpen(f.id)}
       onClose={() => setOpen(null)}
-      onSubmit={(change, expectedVersion) => {
+      onSubmit={(change, expectedVersion, confirmClears) => {
         saves.submit(
           f,
           change,
           changeSummary(f, change, view.tournament.forfeitGoals),
           expectedVersion,
+          confirmClears,
         );
         setOpen(null);
       }}

@@ -1,5 +1,11 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { compareStandings } from "@football/engine";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { compareStandings, knockoutResultProblems } from "@football/engine";
 import type {
   CurrentUser,
   DeskFixture,
@@ -15,6 +21,17 @@ import { isUniqueViolation } from "../common/prisma-errors.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { accessibleTournament, standingsRules } from "./access.js";
+import {
+  bracketDeskFixtures,
+  cascadeOf,
+  describeBracketChanges,
+  describeClears,
+  evaluate,
+  loadAgeGroupState,
+  resolved,
+  type AgeGroupState,
+  type Scenario,
+} from "./age-group-state.js";
 import { DESK_FIXTURE_INCLUDE, loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
 import { loadPool, standingsOf, teamNames } from "./pool-standings.js";
 
@@ -51,11 +68,18 @@ export class ResultsService {
         ],
       }),
     ]);
+    // Bracket sides are resolved per age group from its standings and results.
+    const rules = standingsRules(t);
+    const bracket = new Map<string, DeskFixture>();
+    for (const ageGroup of ageGroups) {
+      const state = await loadAgeGroupState(this.prisma, ageGroup.id);
+      for (const [id, f] of bracketDeskFixtures(state, rules)) bracket.set(id, f);
+    }
     return {
       tournament: { id: t.id, name: t.name, forfeitGoals: t.forfeitGoals },
       access: t.access,
       ageGroups,
-      fixtures: fixtures.map(toDeskFixture),
+      fixtures: fixtures.map((f) => bracket.get(f.id) ?? toDeskFixture(f)),
     };
   }
 
@@ -78,37 +102,70 @@ export class ResultsService {
           fixtureId,
           expectedVersion: input.expectedVersion,
           change: input.change,
+          confirmClears: [...(input.confirmClears ?? [])].sort(),
         });
+        const rules = standingsRules(t);
+        const state = await loadAgeGroupState(tx, fixture.ageGroupId);
+        const shown = () => this.shown(tx, tournamentId, fixtureId, rules);
+
         const prior = await tx.scoreSave.findUnique({ where: { key: input.saveKey } });
         if (prior) {
           if (prior.fixtureId !== fixtureId || prior.fingerprint !== fingerprint) {
             throw new ConflictException("This save key was already used for a different entry.");
           }
           // Already applied (the first reply was lost, or a double tap): nothing to do.
-          return { fixture: toDeskFixture(fixture), replayed: true };
+          return { fixture: await shown(), cleared: [], replayed: true };
         }
         if (fixture.resultVersion !== input.expectedVersion) {
-          throw resultChanged(toDeskFixture(fixture));
+          throw resultChanged(await shown());
         }
 
         const before = fixture.result ? toResult(fixture.result) : null;
-        const after = resultFor(input.change, t.forfeitGoals);
+        const planned = plan(state, fixture, input.change, t.forfeitGoals, rules);
         if (input.change.kind === "clear" && !before) {
           throw new ConflictException("This match has no result to clear.");
         }
         let version = fixture.resultVersion;
-        if (!sameResult(before, after)) {
+        const cleared: DeskFixture[] = [];
+        if (!sameResult(before, planned.after)) {
+          const cascade = cascadeOf(state, { rules }, planned.scenario);
+          if (cascade.clearIds.length > 0) {
+            if (t.access !== "organiser") {
+              throw new ForbiddenException(
+                "This correction changes knockout matches already played or under way. Only the organiser can confirm it.",
+              );
+            }
+            const confirmed = new Set(input.confirmClears ?? []);
+            if (cascade.clearIds.some((id) => !confirmed.has(id))) {
+              const labels = describeClears(state, cascade.clearIds).map((c) => c.label);
+              throw new ConflictException({
+                message: `This correction also changes ${labels.join(", ")}. Preview it again and confirm.`,
+                code: "bracket-changed",
+              });
+            }
+          }
           version += 1;
-          await this.apply(tx, fixtureId, user.id, after, version);
+          const recorded = planned.recordedTeams;
+          await this.apply(tx, fixtureId, user.id, planned.after, version, recorded);
           await this.audit.record(tx, {
             actor: { userId: user.id },
             tournamentId,
-            action: !before ? "result.enter" : after ? "result.correct" : "result.clear",
+            action: !before ? "result.enter" : planned.after ? "result.correct" : "result.clear",
             entityType: "fixture",
             entityId: fixtureId,
             before: { result: before, version: fixture.resultVersion },
-            after: { result: after, version, label: fixture.label },
+            after: {
+              result: planned.after,
+              version,
+              label: fixture.label,
+              ...(recorded ? { teams: recorded.map((id) => state.teamNames.get(id) ?? id) } : {}),
+            },
           });
+          for (const id of cascade.clearIds) {
+            await this.clearForCascade(tx, state, id, user.id, tournamentId, fixture.label);
+          }
+          for (const id of cascade.clearIds)
+            cleared.push(await this.shown(tx, tournamentId, id, rules));
         }
         await tx.scoreSave.create({
           data: {
@@ -119,9 +176,7 @@ export class ResultsService {
             resultVersion: version,
           },
         });
-        const saved = await loadDeskFixture(tx, tournamentId, fixtureId);
-        if (!saved) throw new NotFoundException(FIXTURE_NOT_FOUND);
-        return { fixture: toDeskFixture(saved), replayed: false };
+        return { fixture: await shown(), cleared, replayed: false };
       });
     } catch (error) {
       // The same key sent at the same moment for another fixture.
@@ -142,31 +197,52 @@ export class ResultsService {
     return this.prisma.$transaction(async (tx) => {
       const t = await accessibleTournament(tx, user, tournamentId);
       const fixture = await loadDeskFixture(tx, tournamentId, fixtureId);
-      if (!fixture?.poolId) throw new NotFoundException(FIXTURE_NOT_FOUND);
+      if (!fixture) throw new NotFoundException(FIXTURE_NOT_FOUND);
       const before = fixture.result ? toResult(fixture.result) : null;
       if (change.kind === "clear" && !before) {
         throw new ConflictException("This match has no result to clear.");
       }
-      const after = resultFor(change, t.forfeitGoals);
-      const pool = await loadPool(tx, fixture.poolId);
       const rules = standingsRules(t);
-      const diff = compareStandings(
-        standingsOf(pool, rules),
-        standingsOf(pool, rules, { override: { fixtureId, result: after } }),
-      );
-      const names = teamNames(pool);
-      return {
-        poolName: pool.name,
-        currentVersion: fixture.resultVersion,
-        before,
-        after,
-        standingsChanges: diff.changes.map((c) => ({
+      const state = await loadAgeGroupState(tx, fixture.ageGroupId);
+      const planned = plan(state, fixture, change, t.forfeitGoals, rules);
+      const cascade = cascadeOf(state, { rules }, planned.scenario);
+
+      let poolName: string | null = null;
+      let standingsChanges: ResultPreview["standingsChanges"] = [];
+      let completeBefore = true;
+      let completeAfter = true;
+      if (fixture.poolId) {
+        const pool = await loadPool(tx, fixture.poolId);
+        const after = planned.after;
+        const diff = compareStandings(
+          standingsOf(pool, rules),
+          standingsOf(pool, rules, {
+            override: {
+              fixtureId,
+              result: after ? { homeGoals: after.homeGoals, awayGoals: after.awayGoals } : null,
+            },
+          }),
+        );
+        const names = teamNames(pool);
+        poolName = pool.name;
+        standingsChanges = diff.changes.map((c) => ({
           team: { id: c.teamId, name: names.get(c.teamId)?.name ?? "?" },
           before: c.before,
           after: c.after,
-        })),
-        completeBefore: diff.completeBefore,
-        completeAfter: diff.completeAfter,
+        }));
+        completeBefore = diff.completeBefore;
+        completeAfter = diff.completeAfter;
+      }
+      return {
+        poolName,
+        currentVersion: fixture.resultVersion,
+        before,
+        after: planned.after,
+        standingsChanges,
+        completeBefore,
+        completeAfter,
+        bracketChanges: describeBracketChanges(state, cascade.before, cascade.resolved),
+        clears: describeClears(state, cascade.clearIds),
       };
     });
   }
@@ -179,10 +255,15 @@ export class ResultsService {
     started: boolean,
   ): Promise<DeskFixture> {
     return this.prisma.$transaction(async (tx) => {
-      await accessibleTournament(tx, user, tournamentId);
+      const t = await accessibleTournament(tx, user, tournamentId);
+      const rules = standingsRules(t);
       const fixture = await loadDeskFixture(tx, tournamentId, fixtureId);
       if (!fixture) throw new NotFoundException(FIXTURE_NOT_FOUND);
       if (fixture.result) throw new ConflictException("This match already has a result.");
+      if (started && fixture.stage !== "POOL") {
+        const now = await this.shown(tx, tournamentId, fixtureId, rules);
+        if (!now.home.id || !now.away.id) throw teamsNotKnown(fixture.label);
+      }
       if ((fixture.startedAt !== null) !== started) {
         const startedAt = started ? new Date() : null;
         await tx.fixture.update({ where: { id: fixtureId }, data: { startedAt } });
@@ -196,10 +277,65 @@ export class ResultsService {
           after: { startedAt: startedAt?.toISOString() ?? null, label: fixture.label },
         });
       }
-      const after = await loadDeskFixture(tx, tournamentId, fixtureId);
-      if (!after) throw new NotFoundException(FIXTURE_NOT_FOUND);
-      return toDeskFixture(after);
+      return this.shown(tx, tournamentId, fixtureId, rules);
     });
+  }
+
+  /** A fixture as the desk shows it now, with bracket sides resolved. */
+  private async shown(
+    tx: Tx,
+    tournamentId: string,
+    fixtureId: string,
+    rules: Scenario["rules"],
+  ): Promise<DeskFixture> {
+    const row = await loadDeskFixture(tx, tournamentId, fixtureId);
+    if (!row) throw new NotFoundException(FIXTURE_NOT_FOUND);
+    if (row.stage === "POOL") return toDeskFixture(row);
+    const state = await loadAgeGroupState(tx, row.ageGroupId);
+    const f = bracketDeskFixtures(state, rules).get(fixtureId);
+    if (!f) throw new NotFoundException(FIXTURE_NOT_FOUND);
+    return f;
+  }
+
+  /** Clears a knockout result or kick-off that a correction overtook (decision 0008 §5). */
+  private async clearForCascade(
+    tx: Tx,
+    state: AgeGroupState,
+    fixtureId: string,
+    userId: string,
+    tournamentId: string,
+    causeLabel: string,
+  ) {
+    const row = state.bracket.find((f) => f.id === fixtureId);
+    if (!row) return;
+    const because = { label: row.label, because: `correction of ${causeLabel}` };
+    if (row.result) {
+      await tx.result.delete({ where: { fixtureId } });
+      await tx.fixture.update({
+        where: { id: fixtureId },
+        data: { resultVersion: { increment: 1 }, startedAt: null },
+      });
+      await this.audit.record(tx, {
+        actor: { userId },
+        tournamentId,
+        action: "result.clear",
+        entityType: "fixture",
+        entityId: fixtureId,
+        before: { result: toResult(row.result), version: row.resultVersion },
+        after: { result: null, version: row.resultVersion + 1, ...because },
+      });
+    } else if (row.startedAt) {
+      await tx.fixture.update({ where: { id: fixtureId }, data: { startedAt: null } });
+      await this.audit.record(tx, {
+        actor: { userId },
+        tournamentId,
+        action: "fixture.kick-off-undo",
+        entityType: "fixture",
+        entityId: fixtureId,
+        before: { startedAt: row.startedAt.toISOString() },
+        after: { startedAt: null, ...because },
+      });
+    }
   }
 
   private async apply(
@@ -208,9 +344,15 @@ export class ResultsService {
     userId: string,
     result: Result | null,
     version: number,
+    recordedTeams: readonly [string, string] | null,
   ) {
     if (result) {
-      const data = { ...result, enteredById: userId };
+      const data = {
+        ...result,
+        homeTeamId: recordedTeams?.[0] ?? null,
+        awayTeamId: recordedTeams?.[1] ?? null,
+        enteredById: userId,
+      };
       await tx.result.upsert({
         where: { fixtureId },
         create: { fixtureId, ...data },
@@ -223,26 +365,104 @@ export class ResultsService {
   }
 }
 
+/**
+ * What a change does to one fixture: the result to store (null for clearing), the teams
+ * it is entered for (knockouts), and the scenario for previews and cascade checks.
+ * Refuses a change the stage does not allow.
+ */
+function plan(
+  state: AgeGroupState,
+  fixture: { id: string; stage: string; label: string },
+  change: ResultChange,
+  forfeitGoals: number,
+  rules: Scenario["rules"],
+): { after: Result | null; recordedTeams: [string, string] | null; scenario: Scenario } {
+  const knockout = fixture.stage !== "POOL";
+  const after = resultFor(change, forfeitGoals, knockout);
+  if (!knockout) {
+    return {
+      after,
+      recordedTeams: null,
+      scenario: {
+        rules,
+        poolResult: {
+          fixtureId: fixture.id,
+          result: after ? { homeGoals: after.homeGoals, awayGoals: after.awayGoals } : null,
+        },
+      },
+    };
+  }
+  let recordedTeams: [string, string] | null = null;
+  if (after) {
+    const now = resolved(evaluate(state, { rules }));
+    const row = state.bracket.find((f) => f.id === fixture.id);
+    const sides = now.get(row?.code ?? "");
+    if (!sides?.homeTeamId || !sides.awayTeamId) throw teamsNotKnown(fixture.label);
+    recordedTeams = [sides.homeTeamId, sides.awayTeamId];
+  }
+  return {
+    after,
+    recordedTeams,
+    scenario: { rules, bracketResult: { fixtureId: fixture.id, result: after } },
+  };
+}
+
 /** The result a change asks for; null for clearing. A forfeit uses the forfeit score. */
-function resultFor(change: ResultChange, forfeitGoals: number): Result | null {
+function resultFor(change: ResultChange, forfeitGoals: number, knockout: boolean): Result | null {
   switch (change.kind) {
-    case "score":
+    case "score": {
+      const decidedBy = change.decidedBy ?? (knockout ? "NORMAL" : null);
+      if (!knockout) {
+        if (change.decidedBy || change.homePenalties != null || change.awayPenalties != null) {
+          throw new BadRequestException(
+            "Extra time and penalties are recorded only in knockout matches.",
+          );
+        }
+      } else {
+        const problems = knockoutResultProblems({
+          outcome: "played",
+          homeGoals: change.homeGoals,
+          awayGoals: change.awayGoals,
+          decidedBy:
+            decidedBy === "PENALTIES"
+              ? "penalties"
+              : decidedBy === "EXTRA_TIME"
+                ? "extra-time"
+                : "normal",
+          homePenalties: change.homePenalties ?? null,
+          awayPenalties: change.awayPenalties ?? null,
+        });
+        if (problems.length > 0) throw new BadRequestException(problems.join(" "));
+      }
       return {
         outcome: "PLAYED",
         forfeitedBy: null,
         homeGoals: change.homeGoals,
         awayGoals: change.awayGoals,
+        decidedBy,
+        homePenalties: change.homePenalties ?? null,
+        awayPenalties: change.awayPenalties ?? null,
       };
+    }
     case "forfeit":
       return {
         outcome: "FORFEIT",
         forfeitedBy: change.forfeitedBy,
         homeGoals: change.forfeitedBy === "HOME" ? 0 : forfeitGoals,
         awayGoals: change.forfeitedBy === "AWAY" ? 0 : forfeitGoals,
+        decidedBy: null,
+        homePenalties: null,
+        awayPenalties: null,
       };
     case "clear":
       return null;
   }
+}
+
+function teamsNotKnown(label: string): ConflictException {
+  return new ConflictException(
+    `The teams for ${label} are not known yet. Enter the results that decide them first.`,
+  );
 }
 
 function sameResult(a: Result | null, b: Result | null): boolean {

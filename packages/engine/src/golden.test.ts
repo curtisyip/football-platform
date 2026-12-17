@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
+import bracketFile from "./golden/u11-provisional-bracket.json" with { type: "json" };
 import otherRules from "./golden/u11-provisional-other-rules.json" with { type: "json" };
 import u11 from "./golden/u11-provisional.json" with { type: "json" };
+import {
+  DEFAULT_SEEDING_MAP,
+  finalPlacings,
+  generateBracketFixtures,
+  knockoutWinner,
+  resolveBracket,
+  type BracketFixtureState,
+  type KnockoutScore,
+} from "./brackets.js";
 import { generatePoolFixtures } from "./fixtures.js";
+import { POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
 import {
   computeStandings,
   DEFAULT_STANDINGS_RULES,
@@ -95,5 +106,91 @@ describe.each(Object.entries(FILES))("golden standings %s (provisional)", (_name
 
   it("is marked provisional until real data replaces it", () => {
     expect(file.provisional).toBe(true);
+  });
+});
+
+/**
+ * Golden bracket (E3, N7): the pools above, then every knockout result in the order it
+ * was played. Each line must be for the teams the bracket has in that slot by then, and
+ * the final placings must match. PROVISIONAL, like the pool files.
+ */
+interface GoldenBracket {
+  description: string;
+  provisional: boolean;
+  pools: string;
+  decisions: Record<string, string[][]>;
+  seeding: "default";
+  results: string[];
+  expectedPlacings: string[];
+}
+
+const KNOCKOUT_LINE =
+  /^(.+?): (.+?) (\d+)-(\d+) (.+?)(?:, (aet|(\d+)-(\d+) pens|(.+) forfeited))?$/;
+
+describe("golden bracket u11-provisional-bracket.json (provisional)", () => {
+  const golden = bracketFile as GoldenBracket;
+  const poolsFile = FILES[golden.pools];
+
+  it("replays the knockout stage to the expected final placings", () => {
+    if (!poolsFile) throw new Error(`No pools file ${golden.pools}`);
+    const rules = poolsFile.rules === "default" ? DEFAULT_STANDINGS_RULES : poolsFile.rules;
+    const positions = Object.entries(poolsFile.pools).map(([poolName, pool]) => {
+      const standings = computeStandings({
+        teamIds: pool.teams,
+        fixtures: replay(poolName, pool),
+        rules,
+        decisions: [...(pool.decisions ?? []), ...(golden.decisions[poolName] ?? [])].map(
+          (order) => ({ order }),
+        ),
+      });
+      return { poolName, complete: standings.complete, rows: standings.rows };
+    });
+    const templates = generateBracketFixtures(POOLS_4X4_CUP8_PLATE8, DEFAULT_SEEDING_MAP, 25);
+    const states: BracketFixtureState[] = templates.map((t) => ({
+      code: t.code,
+      home: t.home,
+      away: t.away,
+      result: null,
+    }));
+
+    for (const line of golden.results) {
+      const m = KNOCKOUT_LINE.exec(line);
+      if (!m) throw new Error(`Cannot read "${line}"`);
+      const [, label, home, homeGoals, awayGoals, away, how, homePens, awayPens, forfeited] = m;
+      const template = templates.find((t) => t.label === label);
+      if (!template) throw new Error(`"${line}": no fixture ${label}`);
+      const sides = resolveBracket(positions, states).get(template.code);
+      expect(`${label}: ${sides?.homeTeamId} v ${sides?.awayTeamId}`).toBe(
+        `${label}: ${home} v ${away}`,
+      );
+      const score: KnockoutScore = forfeited
+        ? {
+            outcome: "forfeit",
+            forfeitedBy: forfeited === home ? "home" : "away",
+            homeGoals: Number(homeGoals),
+            awayGoals: Number(awayGoals),
+          }
+        : {
+            outcome: "played",
+            homeGoals: Number(homeGoals),
+            awayGoals: Number(awayGoals),
+            decidedBy: how === "aet" ? "extra-time" : homePens ? "penalties" : "normal",
+            homePenalties: homePens ? Number(homePens) : null,
+            awayPenalties: awayPens ? Number(awayPens) : null,
+          };
+      const state = states.find((s) => s.code === template.code);
+      if (state) {
+        state.result = {
+          winner: knockoutWinner(score),
+          homeTeamId: home ?? "",
+          awayTeamId: away ?? "",
+        };
+      }
+    }
+    const placings = finalPlacings(resolveBracket(positions, states)).map(
+      (p) => `${p.position} ${p.teamId ?? "?"}`,
+    );
+    expect(placings).toEqual(golden.expectedPlacings);
+    expect(golden.provisional).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import type { DeskFixture, ResultChange } from "@football/schemas";
 import { FormError } from "@/components/form/FormError";
 import { Button } from "@/components/ui/button";
 import { useKickOff, type DeskEntry } from "@/lib/desk";
-import { scoreLine, STATUS_LABEL } from "./format";
+import { scoreLine, STATUS_LABEL, teamsKnown } from "./format";
 import { ScoreEntry } from "./ScoreEntry";
 
 const ENTRY_TEXT: Record<DeskEntry["state"], string> = {
@@ -22,13 +22,16 @@ export function FixtureRow(props: {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  onSubmit: (change: ResultChange, expectedVersion: number) => void;
+  onSubmit: (change: ResultChange, expectedVersion: number, confirmClears?: string[]) => void;
   onRetry: () => void;
   onDismiss: () => void;
 }) {
   const { fixture, entry } = props;
   const kickOff = useKickOff(props.tournamentId);
   const busy = entry?.state === "saving" || entry?.state === "retrying";
+  const known = teamsKnown(fixture);
+  const winner =
+    fixture.winner === "HOME" ? fixture.home : fixture.winner === "AWAY" ? fixture.away : null;
   const forfeited = fixture.result?.forfeitedBy
     ? ` (${fixture.result.forfeitedBy === "HOME" ? fixture.home.name : fixture.away.name} forfeited)`
     : "";
@@ -50,9 +53,22 @@ export function FixtureRow(props: {
               Withdrawn team
             </span>
           )}
+          {fixture.flags.includes("result-for-other-teams") && (
+            <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-950">
+              Result was for other teams
+            </span>
+          )}
         </span>
       </div>
-      <p className="text-lg font-medium">{scoreLine(fixture, fixture.result)}</p>
+      <p className={known ? "text-lg font-medium" : "text-lg italic text-muted-foreground"}>
+        {scoreLine(fixture, fixture.result)}
+      </p>
+      {winner && fixture.stage !== "POOL" && <p className="text-sm">{winner.name} go through.</p>}
+      {!known && !fixture.result && (
+        <p className="text-sm text-muted-foreground">
+          The teams are not known yet. Scores can be entered once they are.
+        </p>
+      )}
 
       {entry && (
         <div
@@ -92,26 +108,28 @@ export function FixtureRow(props: {
           onCancel={props.onClose}
         />
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant={fixture.result ? "outline" : "default"}
-            disabled={busy}
-            onClick={props.onOpen}
-          >
-            {fixture.result ? "Correct" : "Enter score"}
-          </Button>
-          {!fixture.result && (
+        (known || fixture.result) && (
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant="outline"
-              disabled={kickOff.isPending}
-              onClick={() =>
-                kickOff.mutate({ fixtureId: fixture.id, started: fixture.startedAt === null })
-              }
+              variant={fixture.result ? "outline" : "default"}
+              disabled={busy}
+              onClick={props.onOpen}
             >
-              {fixture.startedAt ? "Undo kick-off" : "Kicked off"}
+              {fixture.result ? "Correct" : "Enter score"}
             </Button>
-          )}
-        </div>
+            {!fixture.result && known && (
+              <Button
+                variant="outline"
+                disabled={kickOff.isPending}
+                onClick={() =>
+                  kickOff.mutate({ fixtureId: fixture.id, started: fixture.startedAt === null })
+                }
+              >
+                {fixture.startedAt ? "Undo kick-off" : "Kicked off"}
+              </Button>
+            )}
+          </div>
+        )
       )}
       <FormError error={kickOff.error} />
     </li>

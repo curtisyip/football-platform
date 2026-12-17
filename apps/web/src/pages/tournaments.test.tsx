@@ -26,6 +26,20 @@ const DETAIL = {
     ],
     reapplyHeadToHead: true,
     forfeitGoals: 3,
+    seeding: {
+      cup: [
+        ["A1", "B2"],
+        ["C1", "D2"],
+        ["B1", "A2"],
+        ["D1", "C2"],
+      ],
+      plate: [
+        ["A3", "B4"],
+        ["C3", "D4"],
+        ["B3", "A4"],
+        ["D3", "C4"],
+      ],
+    },
   },
 };
 const me = json(200, TEST_USER);

@@ -140,9 +140,9 @@ describe("dev seed (C6)", () => {
     expect(summary.fixtures).toBe(0);
   });
 
-  it("locks U9 and U10 when asked, with 24 pool fixtures each (D4, E1)", async () => {
+  it("locks U9 and U10 when asked, with 24 pool and 24 bracket fixtures each (D4, E1, E2)", async () => {
     const locked = await app.get(DevSeedService).run({ email, password, lockDraws: true });
-    expect(locked.fixtures).toBe(48);
+    expect(locked.fixtures).toBe(96);
     const prisma = app.get(PrismaService);
     const ageGroups = await prisma.ageGroup.findMany({
       where: { tournamentId: locked.tournamentId },
@@ -150,8 +150,8 @@ describe("dev seed (C6)", () => {
       orderBy: { sortOrder: "asc" },
     });
     expect(ageGroups.map((a) => [a.name, a.drawLockedAt !== null, a._count.fixtures])).toEqual([
-      ["U9", true, 24],
-      ["U10", true, 24],
+      ["U9", true, 48],
+      ["U10", true, 48],
       ["U11", false, 0],
       ["U12", false, 0],
     ]);

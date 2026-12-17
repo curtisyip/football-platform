@@ -8,3 +8,4 @@ export * from "./clubs.js";
 export * from "./pools.js";
 export * from "./fixtures.js";
 export * from "./standings.js";
+export * from "./brackets.js";

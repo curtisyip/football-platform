@@ -16,11 +16,13 @@ test("lock the draw, swap two teams with a preview, and unlock (D4, E1)", async 
   await page.goto((await fullDraw(page, unique("E2E Lock Cup"))).path);
   await expect(page.getByRole("heading", { name: "Pool D (4 of 4)" })).toBeVisible();
 
-  // Review: the 24 fixtures to be created, then lock
+  // Review: the 24 pool and 24 bracket fixtures to be created, then lock
   await page.getByRole("button", { name: "Review and lock" }).click();
-  await expect(page.getByText(/creates 24 fixtures/)).toBeVisible();
+  await expect(page.getByText(/creates 48 fixtures/)).toBeVisible();
   await page.getByRole("button", { name: "Lock draw" }).click();
-  await expect(page.getByText(/Locked .* 24 fixtures\./)).toBeVisible();
+  await expect(
+    page.getByText(/Locked .* 24 pool fixtures, then the Cup and Plate\./),
+  ).toBeVisible();
   const fixtures = page.getByRole("region", { name: /^Fixtures/ });
   await expect(fixtures.getByRole("heading", { name: "Fixtures (24)" })).toBeVisible();
   await expect(fixtures.getByRole("listitem")).toHaveCount(24);

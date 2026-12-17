@@ -13,7 +13,7 @@ export async function loadPool(db: Db, poolId: string) {
         orderBy: { position: "asc" },
         include: { teamEntry: { select: { id: true, name: true, status: true } } },
       },
-      fixtures: { include: { result: true } },
+      fixtures: { where: { stage: "POOL" }, include: { result: true } },
       tieDecisions: true,
     },
   });
@@ -25,6 +25,8 @@ export interface StandingsOptions {
   override?: { fixtureId: string; result: { homeGoals: number; awayGoals: number } | null };
   /** Leave out a stored decision for this set of teams (to replace it). */
   ignoreDecisionKey?: string;
+  /** Add this decision, as if it were stored (to check what it would do). */
+  extraDecision?: readonly string[];
 }
 
 export const tieSetKey = (teamIds: readonly string[]) => [...teamIds].sort().join("|");
@@ -47,9 +49,12 @@ export function standingsOf(
       return [{ homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId, result }];
     }),
     rules,
-    decisions: pool.tieDecisions
-      .filter((d) => d.setKey !== options.ignoreDecisionKey)
-      .map((d) => ({ order: d.teamIds })),
+    decisions: [
+      ...pool.tieDecisions
+        .filter((d) => d.setKey !== options.ignoreDecisionKey)
+        .map((d) => ({ order: d.teamIds })),
+      ...(options.extraDecision ? [{ order: options.extraDecision }] : []),
+    ],
   });
 }
 
