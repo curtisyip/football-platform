@@ -26,8 +26,10 @@ async function main(): Promise<void> {
     logger: ["error"],
   });
   try {
-    const summary = await app.get(DevSeedService).run();
-    console.log(`Seeded "${summary.tournamentName}" with ${summary.teams} teams.`);
+    const summary = await app.get(DevSeedService).run({ lockDraws: true });
+    console.log(
+      `Seeded "${summary.tournamentName}" with ${summary.teams} teams and ${summary.fixtures} fixtures (U9 and U10 locked).`,
+    );
     console.log(
       summary.createdOrganiser
         ? `Created ${summary.organiserEmail} with password "${DEV_ORGANISER.password}".`

@@ -35,13 +35,15 @@ Phase 2 adds the draw lock and pool fixture generation (D4, D5, E1). A fixture i
 ### 4. Unlocking
 
 - An organiser can unlock a draw while **no fixture has a time or a result**. Unlocking deletes the age group's fixtures and is audited. It is a safe undo for locking too early.
+- Teams withdrawn after lock leave their pool on unlock, as a withdrawal before lock would.
 - Phases 4 and 7 must extend the "fixtures unused" guard. It lives in one function for that reason.
 
 ### 5. Withdrawals
 
 - **Before lock:** unchanged. The team leaves its pool.
 - **After lock:** the team stays in its pool and its fixtures stay. Each one is flagged ("withdrawn team") in the response until the organiser decides what to do (domain rule 11). Replacing a withdrawn team is an open question for the organiser (domain model §8). It is not built.
-- While the draw is locked, pool placement changes go only through the swap.
+- While the draw is locked, pool placement changes go only through the swap, and no team can be added.
+- **Reinstating after lock:** only a team that kept its pool place (withdrawn after lock) can return; its fixtures lose the flag. A team withdrawn before lock has no place, so the draw must be unlocked first.
 
 ### 6. Data shape
 

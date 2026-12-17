@@ -75,3 +75,9 @@ export function teamsFor(ageGroup: string, ageGroupIndex: number): SeedTeam[] {
 
 /** Age groups placed into pools by the snake order of seeds; the last is left unplaced. */
 export const PLACED_AGE_GROUPS = ["U9", "U10", "U11"];
+
+/**
+ * Age groups whose draw the seed script locks, creating pool fixtures (D4, E1). U11 stays
+ * placed but unlocked, to try locking; U12 stays unplaced, to try placement.
+ */
+export const LOCKED_AGE_GROUPS: readonly string[] = ["U9", "U10"];
