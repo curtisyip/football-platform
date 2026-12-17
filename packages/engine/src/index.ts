@@ -7,3 +7,4 @@ export * from "./formats.js";
 export * from "./clubs.js";
 export * from "./pools.js";
 export * from "./fixtures.js";
+export * from "./standings.js";
