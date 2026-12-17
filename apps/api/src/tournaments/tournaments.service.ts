@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import type {
   CurrentUser,
   PitchDetails,
+  StandingsRulesValues,
   TournamentDetail,
   TournamentDetails,
   TournamentSummary,
@@ -57,6 +58,7 @@ export class TournamentsService {
     if (!row) throw new NotFoundException(TOURNAMENT_NOT_FOUND);
     return {
       ...toSummary(row),
+      rules: toRules(row),
       venues: row.venues.map((v) => ({
         id: v.id,
         name: v.name,
@@ -112,6 +114,34 @@ export class TournamentsService {
       });
     });
     return this.get(user, tournamentId);
+  }
+
+  /** Standings rules (B3, H1; decision 0006). Standings are derived, so nothing else changes. */
+  updateRules(
+    user: CurrentUser,
+    tournamentId: string,
+    input: StandingsRulesValues,
+  ): Promise<TournamentDetail> {
+    return this.change(user, tournamentId, "", async (tx) => {
+      const before = await this.findOwned(tx, user, tournamentId);
+      const after = await tx.tournament.update({
+        where: { id: tournamentId },
+        data: {
+          pointsWin: input.points.win,
+          pointsDraw: input.points.draw,
+          pointsLoss: input.points.loss,
+          tiebreakers: input.tiebreakers,
+          reapplyHeadToHead: input.reapplyHeadToHead,
+        },
+      });
+      return {
+        action: "tournament.rules",
+        entityType: "tournament",
+        entityId: tournamentId,
+        before: toRules(before),
+        after: toRules(after),
+      };
+    });
   }
 
   // ---------- Venues ----------
@@ -322,4 +352,19 @@ function venueAudit(v: { name: string; address: string | null }) {
 
 function pitchAudit(p: { name: string; venueId: string }) {
   return { name: p.name, venueId: p.venueId };
+}
+
+function toRules(row: {
+  pointsWin: number;
+  pointsDraw: number;
+  pointsLoss: number;
+  tiebreakers: string[];
+  reapplyHeadToHead: boolean;
+}): StandingsRulesValues {
+  return {
+    points: { win: row.pointsWin, draw: row.pointsDraw, loss: row.pointsLoss },
+    // The database check allows only known tiebreakers.
+    tiebreakers: row.tiebreakers as StandingsRulesValues["tiebreakers"],
+    reapplyHeadToHead: row.reapplyHeadToHead,
+  };
 }
