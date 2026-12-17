@@ -19,9 +19,19 @@ const pointsSchema = z.coerce
   .min(0, "Use 0 to 10 points.")
   .max(10, "Use 0 to 10 points.");
 
+const poolPositionSchema = z.string().regex(/^[A-Z][1-9]$/, 'Use a pool and position, e.g. "A1".');
+const quarterFinalsSchema = z.array(z.tuple([poolPositionSchema, poolPositionSchema])).length(4);
+
+/**
+ * Quarter-final pairings per bracket (E5; decision 0008 §2). Whether a map fits the
+ * format is checked with the engine's seedingMapProblems.
+ */
+export const seedingMapSchema = z.object({ cup: quarterFinalsSchema, plate: quarterFinalsSchema });
+export type SeedingMapInput = z.infer<typeof seedingMapSchema>;
+
 /**
  * A tournament's rule set (B3): standings rules the engine applies (H1; decision 0006) and
- * the forfeit score (G3; decision 0007 §2).
+ * the forfeit score (G3; decision 0007 §2) and the pool-to-bracket seeding map (E5).
  */
 export const tournamentRulesSchema = z
   .object({
@@ -33,6 +43,7 @@ export const tournamentRulesSchema = z
       .int("Enter a whole number.")
       .min(1, "Use 1 to 20 goals.")
       .max(20, "Use 1 to 20 goals."),
+    seeding: seedingMapSchema,
   })
   .refine((r) => r.points.win > r.points.draw, {
     message: "A win must be worth more than a draw.",

@@ -84,7 +84,7 @@ describe("desk list (G1)", () => {
     const view = await deskView();
     expect(view.access).toBe("organiser");
     expect(view.ageGroups.map((a) => a.name)).toEqual(["U9", "U10"]);
-    expect(view.fixtures).toHaveLength(48);
+    expect(view.fixtures).toHaveLength(96);
     expect(view.fixtures[0]).toMatchObject({
       ageGroupName: "U9",
       poolName: "A",

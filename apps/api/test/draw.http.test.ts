@@ -67,16 +67,27 @@ describe("lock preview (D4)", () => {
     expect(res.body.message).toMatch(/^The draw cannot be locked yet\. Pool A has 0 of 4 teams\./);
   });
 
-  it("shows the 24 fixtures and same-club warnings for a full draw, changing nothing", async () => {
+  it("shows the 24 pool and 24 bracket fixtures and same-club warnings for a full draw, changing nothing", async () => {
     const preview = lockPreviewSchema.parse(
       (await agent.get(`${url("U10")}/draw/lock-preview`).expect(200)).body,
     );
     expect(preview.ready).toBe(true);
-    expect(preview.fixtures).toHaveLength(24);
+    expect(preview.fixtures).toHaveLength(48);
     expect(preview.fixtures[0]).toEqual({
       label: "Pool A, round 1",
       home: "Harbourside U10",
       away: "Harbourside White U10",
+    });
+    // Bracket fixtures follow, sides in words (E2; decision 0008 §1, §2).
+    expect(preview.fixtures[24]).toEqual({
+      label: "Cup QF1",
+      home: "1st in Pool A",
+      away: "2nd in Pool B",
+    });
+    expect(preview.fixtures.at(-1)).toEqual({
+      label: "Plate 7th place",
+      home: "Loser Plate 5th–8th semi 1",
+      away: "Loser Plate 5th–8th semi 2",
     });
     expect(preview.warnings).toContain(
       "Pool A has 2 Harbourside AFC teams: Harbourside U10, Harbourside White U10.",
@@ -110,7 +121,21 @@ describe("locking the draw (D4, D5, E1)", () => {
     const entry = await prisma.auditEntry.findFirstOrThrow({
       where: { tournamentId, action: "draw.lock" },
     });
-    expect(entry.after).toMatchObject({ locked: true, fixtures: 24 });
+    expect(entry.after).toMatchObject({ locked: true, fixtures: 48 });
+    // The Cup and Plate are created with the pool fixtures (E2), numbered after them.
+    const bracket = await prisma.fixture.findMany({
+      where: { ageGroupId: d.id, stage: { not: "POOL" } },
+      orderBy: { sequence: "asc" },
+    });
+    expect(bracket).toHaveLength(24);
+    expect(bracket[0]).toMatchObject({
+      sequence: 25,
+      stage: "CUP",
+      code: "CUP-QF1",
+      homeSource: "A1",
+      awaySource: "B2",
+      homeTeamId: null,
+    });
 
     const t = tournamentDetailSchema.parse(
       (await agent.get(`/api/tournaments/${tournamentId}`).expect(200)).body,
@@ -251,20 +276,20 @@ describe("unlocking (decision 0005 §4)", () => {
     const entry = await prisma.auditEntry.findFirstOrThrow({
       where: { tournamentId, action: "draw.unlock" },
     });
-    expect(entry.before).toEqual({ locked: true, fixtures: 24 });
+    expect(entry.before).toEqual({ locked: true, fixtures: 48 });
     expect(entry.after).toEqual({ locked: false, fixtures: 0, withdrawnTeamsRemovedFromPools: 1 });
     await post(`${url("U9")}/draw/unlock`).expect(409);
   });
 });
 
 describe("fixture counts across the seed (Phase 2 done-when)", () => {
-  it("gives 24 fixtures to each of U10 and U11 when locked", async () => {
+  it("gives 48 fixtures (24 pool, 24 bracket) to each of U10 and U11 when locked", async () => {
     for (const ageGroup of ["U10", "U11"]) {
       await post(`${url(ageGroup)}/draw/lock`).expect(200);
       const count = await prisma.fixture.count({
         where: { ageGroup: { tournamentId, name: ageGroup } },
       });
-      expect(count).toBe(24);
+      expect(count).toBe(48);
     }
   });
 });

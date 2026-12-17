@@ -10,6 +10,7 @@ import {
 import { AccountsService } from "../accounts/accounts.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../database/prisma.service.js";
+import { bracketRow, bracketTemplates } from "../draw/bracket-rows.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import {
   AGE_GROUPS,
@@ -232,8 +233,12 @@ export class DevSeedService {
                 .map((p) => ({ teamId: p.id, position: p.position })),
             })),
           );
+          const bracket = bracketTemplates(ageGroup.format, tournament, fixtures.length + 1);
           await tx.fixture.createMany({
-            data: fixtures.map((f) => ({ ageGroupId: ageGroup.id, stage: "POOL" as const, ...f })),
+            data: [
+              ...fixtures.map((f) => ({ ageGroupId: ageGroup.id, stage: "POOL" as const, ...f })),
+              ...bracket.map((f) => bracketRow(ageGroup.id, f)),
+            ],
           });
           await tx.ageGroup.update({
             where: { id: ageGroup.id },
@@ -245,12 +250,12 @@ export class DevSeedService {
             entityType: "age-group",
             entityId: ageGroup.id,
             before: { locked: false },
-            after: { locked: true, fixtures: fixtures.length },
+            after: { locked: true, fixtures: fixtures.length + bracket.length },
           });
-          fixtureCount += fixtures.length;
+          fixtureCount += fixtures.length + bracket.length;
 
           const storedFixtures = await tx.fixture.findMany({
-            where: { ageGroupId: ageGroup.id },
+            where: { ageGroupId: ageGroup.id, stage: "POOL" },
             include: { pool: { select: { name: true } } },
           });
           for (const f of storedFixtures) {

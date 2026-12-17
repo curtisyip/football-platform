@@ -1,8 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import type { AgeGroupStandings, CurrentUser } from "@football/schemas";
+import type { AgeGroupBracket, AgeGroupStandings, CurrentUser } from "@football/schemas";
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { accessibleTournament, assertOrganiserAccess, standingsRules } from "./access.js";
+import { assertBracketUntouched, bracketView, loadAgeGroupState } from "./age-group-state.js";
 import { loadPool, standingsOf, teamNames, tieSetKey, toPoolStandings } from "./pool-standings.js";
 
 /** Pool standings (H1) and the organiser's tie decisions (H2; decision 0007 §6). */
@@ -38,6 +39,20 @@ export class StandingsService {
     });
   }
 
+  /** The Cup and Plate with sides resolved now, and final placings (E2, E3). */
+  async bracketFor(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+  ): Promise<AgeGroupBracket> {
+    return this.prisma.$transaction(async (tx) => {
+      const t = await accessibleTournament(tx, user, tournamentId);
+      const exists = await tx.ageGroup.count({ where: { id: ageGroupId, tournamentId } });
+      if (!exists) throw new NotFoundException("Age group not found.");
+      return bracketView(await loadAgeGroupState(tx, ageGroupId), standingsRules(t));
+    });
+  }
+
   /** Records the order of a tie no rule could break, once the pool is complete (H2). */
   async decideTie(
     user: CurrentUser,
@@ -66,6 +81,14 @@ export class StandingsService {
           "Those teams are not level after every tiebreaker. Refresh the standings.",
         );
       }
+      const rules = standingsRules(t);
+      const ageGroup = await tx.ageGroup.findUniqueOrThrow({ where: { id: ageGroupId } });
+      assertBracketUntouched(
+        await loadAgeGroupState(tx, ageGroupId),
+        { rules },
+        { rules, decision: { poolId, setKey, order } },
+        ageGroup.name,
+      );
       const previous = pool.tieDecisions.find((d) => d.setKey === setKey);
       await tx.tieDecision.upsert({
         where: { poolId_setKey: { poolId, setKey } },

@@ -4,6 +4,7 @@ import {
   resultPreviewInputSchema,
   resultSaveInputSchema,
   tieDecisionInputSchema,
+  type AgeGroupBracket,
   type AgeGroupStandings,
   type CurrentUser,
   type DeskFixture,
@@ -23,7 +24,7 @@ import { StandingsService } from "./standings.service.js";
 
 const id = new IdParamPipe();
 
-/** The score desk (G1 to G5) and standings (H1, H2) for one tournament. */
+/** The score desk (G1 to G5), standings (H1, H2) and brackets (E2, E3) for one tournament. */
 @Controller("tournaments/:tournamentId")
 export class ResultsController {
   constructor(
@@ -78,6 +79,15 @@ export class ResultsController {
     @Param("ageGroupId", id) ageGroupId: string,
   ): Promise<AgeGroupStandings> {
     return this.standings.forAgeGroup(user, tournamentId, ageGroupId);
+  }
+
+  @Get("age-groups/:ageGroupId/bracket")
+  bracketFor(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+  ): Promise<AgeGroupBracket> {
+    return this.standings.bracketFor(user, tournamentId, ageGroupId);
   }
 
   @Put("age-groups/:ageGroupId/pools/:poolId/tie-decision")

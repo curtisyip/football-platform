@@ -1,4 +1,4 @@
-import type { DeskFixture, Result } from "@football/schemas";
+import type { DeskFixture, FixtureTeam, Result } from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 
 type Db = Prisma.TransactionClient;
@@ -27,16 +27,29 @@ export function toResult(row: {
   forfeitedBy: "HOME" | "AWAY" | null;
   homeGoals: number;
   awayGoals: number;
+  decidedBy: "NORMAL" | "EXTRA_TIME" | "PENALTIES" | null;
+  homePenalties: number | null;
+  awayPenalties: number | null;
 }): Result {
   return {
     outcome: row.outcome,
     forfeitedBy: row.forfeitedBy,
     homeGoals: row.homeGoals,
     awayGoals: row.awayGoals,
+    decidedBy: row.decidedBy,
+    homePenalties: row.homePenalties,
+    awayPenalties: row.awayPenalties,
   };
 }
 
-export function toDeskFixture(f: FixtureRow): DeskFixture {
+/**
+ * A fixture for the desk. Pool fixtures carry their teams; bracket fixtures need their
+ * sides resolved first (see age-group-state.ts), passed as `sides`.
+ */
+export function toDeskFixture(
+  f: FixtureRow,
+  sides?: { home: FixtureTeam; away: FixtureTeam },
+): DeskFixture {
   const home = f.homeTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
   const away = f.awayTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
   const withdrawn = home.status === "WITHDRAWN" || away.status === "WITHDRAWN";
@@ -44,11 +57,13 @@ export function toDeskFixture(f: FixtureRow): DeskFixture {
     id: f.id,
     ageGroupId: f.ageGroup.id,
     ageGroupName: f.ageGroup.name,
-    poolName: f.pool?.name ?? "",
+    stage: f.stage,
+    poolName: f.pool?.name ?? null,
     label: f.label,
     sequence: f.sequence,
-    home: { id: home.id, name: home.name },
-    away: { id: away.id, name: away.name },
+    home: sides?.home ?? { id: home.id, name: home.name },
+    away: sides?.away ?? { id: away.id, name: away.name },
+    winner: null,
     status: f.result
       ? f.result.outcome === "FORFEIT"
         ? "not-played"

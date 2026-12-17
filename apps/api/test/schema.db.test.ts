@@ -307,5 +307,96 @@ describe("database schema rules", () => {
         ).rejects.toThrow(/results_goals_check/);
       });
     });
+
+    it("keeps a penalty shoot-out consistent: both scores, not level, after a level match (G3)", async () => {
+      const level = { homeGoals: 1, awayGoals: 1, decidedBy: "PENALTIES" as const };
+      for (const bad of [
+        { ...level, homePenalties: 4, awayPenalties: null },
+        { ...level, homePenalties: 4, awayPenalties: 4 },
+        {
+          homeGoals: 2,
+          awayGoals: 1,
+          decidedBy: "PENALTIES" as const,
+          homePenalties: 4,
+          awayPenalties: 3,
+        },
+        { ...level, decidedBy: "NORMAL" as const, homePenalties: 4, awayPenalties: 3 },
+        { ...level, homePenalties: null, awayPenalties: null },
+      ]) {
+        await inRollback(async (tx) => {
+          const { fixture, userId } = await fixtureIn(tx);
+          await expect(
+            tx.result.create({ data: { ...played(fixture.id, userId), ...bad } }),
+          ).rejects.toThrow(/results_penalties_check/);
+        });
+      }
+      await inRollback(async (tx) => {
+        const { fixture, userId } = await fixtureIn(tx);
+        await tx.result.create({
+          data: { ...played(fixture.id, userId), ...level, homePenalties: 4, awayPenalties: 3 },
+        });
+      });
+    });
+  });
+
+  describe("bracket fixtures (decision 0008)", () => {
+    it("have a code and two sources, and no pool or teams; pool fixtures have neither", async () => {
+      await inRollback(async (tx) => {
+        const { u9 } = await seed(tx);
+        const bracket = {
+          ageGroupId: u9.ageGroup.id,
+          stage: "CUP" as const,
+          round: 1,
+          sequence: 25,
+          label: "Cup QF1",
+          code: "CUP-QF1",
+          homeSource: "A1",
+          awaySource: "B2",
+        };
+        await tx.fixture.create({ data: bracket });
+        await expect(
+          tx.fixture.create({
+            data: { ...bracket, sequence: 26, code: "CUP-QF2", homeSource: null },
+          }),
+        ).rejects.toThrow(/fixtures_bracket_sides_check/);
+        await expect(
+          tx.fixture.create({
+            data: { ...bracket, sequence: 27, code: "CUP-QF3", homeTeamId: u9.team.id },
+          }),
+        ).rejects.toThrow(/fixtures_bracket_sides_check/);
+      });
+      await inRollback(async (tx) => {
+        const { u9 } = await seed(tx);
+        await expect(
+          tx.fixture
+            .create({
+              data: {
+                ageGroupId: u9.ageGroup.id,
+                stage: "CUP",
+                round: 1,
+                sequence: 25,
+                label: "Cup QF1",
+                code: "CUP-QF1",
+                homeSource: "A1",
+                awaySource: "B2",
+              },
+            })
+            .then(() =>
+              tx.fixture.create({
+                data: {
+                  ageGroupId: u9.ageGroup.id,
+                  stage: "CUP",
+                  round: 1,
+                  sequence: 26,
+                  label: "Cup QF1 again",
+                  code: "CUP-QF1",
+                  homeSource: "C1",
+                  awaySource: "D2",
+                },
+              }),
+            ),
+        ).rejects.toThrow(/Unique constraint/i);
+      });
+    });
   });
 });
