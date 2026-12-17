@@ -154,6 +154,7 @@ describe("age groups (B2, B4)", () => {
     format: "POOLS_4X4_CUP8_PLATE8",
     standingsPublic: true,
     teamCount: 0,
+    drawLocked: false,
     pools: ["A", "B", "C", "D"].map((name, i) => ({
       id: `0193f4a2-7c1e-7000-8000-00000000010${i}`,
       name,

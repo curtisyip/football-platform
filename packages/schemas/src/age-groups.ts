@@ -30,6 +30,7 @@ export const ageGroupSchema = z.object({
   format: ageGroupFormatSchema,
   standingsPublic: z.boolean(),
   teamCount: z.number().int(),
+  drawLocked: z.boolean(),
   pools: z.array(poolSchema),
 });
 export type AgeGroup = z.infer<typeof ageGroupSchema>;
