@@ -5,7 +5,7 @@ import { AgeGroupsSection } from "@/components/AgeGroupsSection";
 import { RulesSection } from "@/components/RulesSection";
 import { TournamentDetailsForm } from "@/components/TournamentDetailsForm";
 import { VenuesSection } from "@/components/VenuesSection";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { formatDateRange } from "@/lib/format";
 import { tournamentQuery, useTournamentChange } from "@/lib/tournaments";
@@ -73,9 +73,14 @@ export function TournamentPage() {
               {formatDateRange(t.startDate, t.endDate)} · {t.timeZone.replaceAll("_", " ")}
             </p>
           </div>
-          <Button variant="outline" onClick={() => setEditing(true)}>
-            Edit details
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Link to={`/tournaments/${t.id}/desk`} className={buttonVariants()}>
+              Score desk
+            </Link>
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              Edit details
+            </Button>
+          </div>
         </div>
       )}
       <AgeGroupsSection tournament={t} />

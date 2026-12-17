@@ -1,0 +1,119 @@
+import type { DeskFixture, ResultChange } from "@football/schemas";
+import { FormError } from "@/components/form/FormError";
+import { Button } from "@/components/ui/button";
+import { useKickOff, type DeskEntry } from "@/lib/desk";
+import { scoreLine, STATUS_LABEL } from "./format";
+import { ScoreEntry } from "./ScoreEntry";
+
+const ENTRY_TEXT: Record<DeskEntry["state"], string> = {
+  saving: "Saving…",
+  retrying: "Not saved yet. Trying again…",
+  saved: "Saved",
+  failed: "Not saved",
+  refused: "Not saved",
+};
+
+/** One match at the desk: result or status, save state, and the entry form when open. */
+export function FixtureRow(props: {
+  tournamentId: string;
+  fixture: DeskFixture;
+  forfeitGoals: number;
+  entry: DeskEntry | undefined;
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onSubmit: (change: ResultChange, expectedVersion: number) => void;
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  const { fixture, entry } = props;
+  const kickOff = useKickOff(props.tournamentId);
+  const busy = entry?.state === "saving" || entry?.state === "retrying";
+  const forfeited = fixture.result?.forfeitedBy
+    ? ` (${fixture.result.forfeitedBy === "HOME" ? fixture.home.name : fixture.away.name} forfeited)`
+    : "";
+
+  return (
+    <li
+      className="flex flex-col gap-2 p-3"
+      aria-label={`${fixture.ageGroupName} ${fixture.label}: ${fixture.home.name} v ${fixture.away.name}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="text-sm text-muted-foreground">
+          {fixture.ageGroupName} · {fixture.label}
+        </span>
+        <span className="text-sm">
+          {STATUS_LABEL[fixture.status]}
+          {forfeited}
+          {fixture.flags.includes("withdrawn-team") && (
+            <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-950">
+              Withdrawn team
+            </span>
+          )}
+        </span>
+      </div>
+      <p className="text-lg font-medium">{scoreLine(fixture, fixture.result)}</p>
+
+      {entry && (
+        <div
+          role={entry.state === "failed" || entry.state === "refused" ? "alert" : "status"}
+          className={
+            entry.state === "saved"
+              ? "text-sm text-green-800"
+              : entry.state === "saving"
+                ? "text-sm text-muted-foreground"
+                : "flex flex-col gap-2 rounded-lg bg-destructive/10 p-2 text-sm"
+          }
+        >
+          <span className="font-medium">{ENTRY_TEXT[entry.state]}</span>
+          {entry.state !== "saved" && entry.state !== "saving" && (
+            <>
+              <span>{entry.summary}</span>
+              {entry.message && <span>{entry.message}</span>}
+            </>
+          )}
+          {(entry.state === "failed" || entry.state === "refused") && (
+            <span className="flex flex-wrap gap-2">
+              {entry.state === "failed" && <Button onClick={props.onRetry}>Retry</Button>}
+              <Button variant="outline" onClick={props.onDismiss}>
+                Discard this entry
+              </Button>
+            </span>
+          )}
+        </div>
+      )}
+
+      {props.open ? (
+        <ScoreEntry
+          tournamentId={props.tournamentId}
+          fixture={fixture}
+          forfeitGoals={props.forfeitGoals}
+          onSubmit={props.onSubmit}
+          onCancel={props.onClose}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={fixture.result ? "outline" : "default"}
+            disabled={busy}
+            onClick={props.onOpen}
+          >
+            {fixture.result ? "Correct" : "Enter score"}
+          </Button>
+          {!fixture.result && (
+            <Button
+              variant="outline"
+              disabled={kickOff.isPending}
+              onClick={() =>
+                kickOff.mutate({ fixtureId: fixture.id, started: fixture.startedAt === null })
+              }
+            >
+              {fixture.startedAt ? "Undo kick-off" : "Kicked off"}
+            </Button>
+          )}
+        </div>
+      )}
+      <FormError error={kickOff.error} />
+    </li>
+  );
+}

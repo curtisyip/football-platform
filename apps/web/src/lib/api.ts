@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The parsed JSON body, for errors that carry more than a message (e.g. a 409 with the current result). */
+    readonly body: unknown = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -14,15 +16,16 @@ export class ApiError extends Error {
 /** The API's message for a failed request, when it sent one (Nest: { message }). */
 async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
   let message = fallback;
+  let body: unknown = null;
   try {
-    const body: unknown = await res.json();
+    body = await res.json();
     if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
       message = body.message;
     }
   } catch {
     // Not JSON (e.g. a proxy error page): keep the fallback.
   }
-  return new ApiError(message, res.status);
+  return new ApiError(message, res.status, body);
 }
 
 /**
