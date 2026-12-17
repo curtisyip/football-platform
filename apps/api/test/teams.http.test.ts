@@ -253,6 +253,21 @@ describe("teams (C2, C3, C5)", () => {
 });
 
 describe("clubs belong to one organiser (decision 0004 §6, A3)", () => {
+  it("are shared, not duplicated, when two teams name a new club at the same moment", async () => {
+    const [a, b] = await Promise.all([newAgeGroup(), newAgeGroup()]);
+    const clubName = `Race FC ${Date.now()}`;
+    const [ra, rb] = await Promise.all([
+      addTeam(a.teams, { name: "Race U10", clubName }),
+      addTeam(b.teams, { name: "Race U10", clubName }),
+    ]);
+    const clubA = ra.ageGroup.teams[0]?.club.id;
+    expect(clubA).toBeDefined();
+    expect(rb.ageGroup.teams[0]?.club.id).toBe(clubA);
+    expect(
+      await prisma.auditEntry.count({ where: { action: "club.create", entityId: clubA ?? "" } }),
+    ).toBe(1);
+  });
+
   it("lists only the organiser's own clubs, and never reuses another organiser's club", async () => {
     const mine = await newAgeGroup(owner);
     const theirs = await newAgeGroup(other);

@@ -1,46 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signIn, unique } from "./support.js";
-
-/**
- * Sets up a full draw through the real API from inside the signed-in page (same origin,
- * real CSRF checks): a tournament, a U10 age group and 16 teams in 4 pools of 4. Team
- * "P1" is Pool P, position 1. Returns the age group page's path.
- */
-async function fullDraw(page: Page, name: string): Promise<string> {
-  return page.evaluate(async (tournamentName) => {
-    const call = async (method: string, path: string, body?: unknown) => {
-      const headers = { "Content-Type": "application/json", "X-Requested-With": "football-app" };
-      const res = await fetch(
-        path,
-        body === undefined ? { method, headers } : { method, headers, body: JSON.stringify(body) },
-      );
-      if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
-      return res.json();
-    };
-    const t = await call("POST", "/api/tournaments", {
-      name: tournamentName,
-      startDate: "2027-01-16",
-      endDate: "2027-01-17",
-    });
-    const withAgeGroup = await call("POST", `/api/tournaments/${t.id}/age-groups`, { name: "U10" });
-    const ageGroupId: string = withAgeGroup.ageGroups[0].id;
-    const base = `/api/tournaments/${t.id}/age-groups/${ageGroupId}`;
-    const detail = await call("GET", base);
-    for (const pool of detail.pools as { id: string; name: string }[]) {
-      for (const position of [1, 2, 3, 4]) {
-        const added = await call("POST", `${base}/teams`, {
-          name: `${pool.name}${position}`,
-          clubName: `Club ${pool.name}${position}`,
-        });
-        const team = added.ageGroup.teams.find(
-          (x: { name: string }) => x.name === `${pool.name}${position}`,
-        );
-        await call("PUT", `${base}/teams/${team.id}/placement`, { poolId: pool.id });
-      }
-    }
-    return `/tournaments/${t.id}/age-groups/${ageGroupId}`;
-  }, name);
-}
+import { expect, test } from "@playwright/test";
+import { fullDraw, signIn, unique } from "./support.js";
 
 test("lock the draw, swap two teams with a preview, and unlock (D4, E1)", async ({
   page,
@@ -54,7 +13,7 @@ test("lock the draw, swap two teams with a preview, and unlock (D4, E1)", async 
     expect(overflow).toBe(false);
   };
   await signIn(page);
-  await page.goto(await fullDraw(page, unique("E2E Lock Cup")));
+  await page.goto((await fullDraw(page, unique("E2E Lock Cup"))).path);
   await expect(page.getByRole("heading", { name: "Pool D (4 of 4)" })).toBeVisible();
 
   // Review: the 24 fixtures to be created, then lock
