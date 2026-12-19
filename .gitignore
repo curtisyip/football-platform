@@ -21,3 +21,7 @@ apps/api/src/generated/
 e2e/test-results/
 e2e/playwright-report/
 .neon
+.vercel
+
+# Vercel build output (the organiser app, copied for the CDN)
+apps/api/web-dist/

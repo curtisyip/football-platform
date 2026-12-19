@@ -17,10 +17,19 @@ Decision 0002, amendment of 20 December 2026. Free tiers: Vercel Hobby (app, fun
      | `DATABASE_URL` | `DATABASE_URL` from `.env.local` (pooled) |
      | `APP_ORIGIN` | `https://football.boonweb.co.nz` |
      | `PUBLIC_BASE_URL` | `https://football.boonweb.co.nz` |
-     | `WEB_APP_DIR` | `../web/dist` (the spike confirms this path inside the function) |
      | `NODE_ENV` | `production` |
 3. **Domain:** in Vercel, Project → Settings → Domains, add `football.boonweb.co.nz`. In Cloudflare DNS for `boonweb.co.nz`, add the CNAME Vercel shows (usually to `cname.vercel-dns.com`) with the proxy **off** (grey cloud, "DNS only"): Vercel's CDN does the caching, and two CDNs in a row would hide what we are testing. Nothing else in `boonweb.co.nz` changes.
 4. Optionally, give Claude a Vercel token limited to this project, so it can read deployments and logs.
+
+## How it runs on Vercel (20 December 2026)
+
+Vercel's NestJS preset compiled `src/main.ts` a second time with its own settings, and failed on types our strict build accepts. So the project uses Vercel's plain setup instead (`apps/api/vercel.json`, framework "Other"):
+
+- `pnpm build` builds everything once. The organiser app's build is copied to `apps/api/web-dist`, which Vercel's CDN serves.
+- `api/index.js` is one function that runs the API's compiled `dist/serverless.js`.
+- Rewrites send `/api`, `/t`, `/static` and `/spike` to the function, and every other path to the app's `index.html`.
+- `WEB_APP_DIR` is ignored there; it is only for a host that runs the API alone. A leftover `WEB_APP_DIR` variable in the Vercel project is harmless.
+- `DATABASE_URL` (pooled) is set for Production only, so preview builds of open PRs cannot write to the real database.
 
 ## What Claude does
 
@@ -35,7 +44,7 @@ Decision 0002, amendment of 20 December 2026. Free tiers: Vercel Hobby (app, fun
 |---|---|---|
 | 1, 2 | Cache hit, then fresh within about 60 s | Fetch a team page; `x-vercel-cache: HIT`, then `STALE`/`REVALIDATED` after 30 s |
 | 3 | Database down | Set `DATABASE_URL` to an unreachable host and redeploy: the API returns 503; the CDN must serve the last good copy |
-| 4 | App down | Set `WEB_APP_DIR` to a missing folder and redeploy: the function then fails at start-up on every request, like a crashed app; the CDN must serve the last good copy |
+| 4 | App down | Unset `APP_ORIGIN` and redeploy: the function then fails at start-up on every request, like a crashed app; the CDN must serve the last good copy |
 | 5 | Never-cached page while down | A clear error, not a blank page |
 | 6 | Phone on mobile data in NZ | Under 2 s |
 | 7 | Restore | Neon branch restore to a point in time into a new branch |
@@ -45,8 +54,7 @@ Each "down" test is undone by restoring the variable and redeploying.
 ## To confirm in the spike (the docs do not settle these)
 
 - That the function region `syd1` is allowed on Hobby (`regions` in `apps/api/vercel.json`).
-- That Vercel's NestJS support builds this monorepo with the install and build commands in `vercel.json`, and that the function sees the original path (`/api/...`, `/t/...`).
-- That `apps/web/dist` is included in the function, so the API can serve the organiser app (`WEB_APP_DIR`). If not, serve the app as Vercel static output and route `/api`, `/t` and `/static` to the function.
+- That the function sees the original path (`/api/...`, `/t/...`) after a rewrite.
 - That `CDN-Cache-Control: max-age=30, stale-while-revalidate=30, stale-if-error=86400` is honoured for function responses without `s-maxage`.
 - That the Hobby plan's terms (non-commercial use) fit a non-profit tournament.
 

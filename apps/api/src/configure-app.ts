@@ -15,7 +15,8 @@ const PUBLIC_ASSETS_DIR = join(import.meta.dirname, "..", "public");
  */
 export function configureApp(
   app: NestExpressApplication,
-  webAppDir: string | undefined = process.env.WEB_APP_DIR,
+  /** null: never serve the organiser app (its host serves it). */
+  webAppDir: string | null | undefined = process.env.WEB_APP_DIR,
 ): void {
   app.setGlobalPrefix("api", {
     exclude: [
@@ -27,6 +28,6 @@ export function configureApp(
   // Not /assets/: that is where the organiser app's build puts its files, and both are
   // served from one origin.
   app.useStaticAssets(PUBLIC_ASSETS_DIR, { prefix: "/static/", maxAge: "1d" });
-  serveWebApp(app, webAppDir);
+  serveWebApp(app, webAppDir ?? undefined);
   app.enableShutdownHooks();
 }

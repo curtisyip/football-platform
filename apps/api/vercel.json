@@ -1,7 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nestjs",
+  "framework": null,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm build",
-  "regions": ["syd1"]
+  "buildCommand": "cd ../.. && pnpm build && rm -rf apps/api/web-dist && cp -R apps/web/dist apps/api/web-dist",
+  "outputDirectory": "web-dist",
+  "regions": ["syd1"],
+  "functions": {
+    "api/index.js": { "includeFiles": "{dist,public}/**" }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/t/:path*", "destination": "/api/index" },
+    { "source": "/static/:path*", "destination": "/api/index" },
+    { "source": "/spike/:path*", "destination": "/api/index" },
+    { "source": "/:path*", "destination": "/index.html" }
+  ]
 }
