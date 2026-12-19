@@ -217,9 +217,34 @@ describe("team pages (J2, J3)", () => {
     await get("/t/not-an-id", 404);
     await get(`${T()}/team/${randomUUID()}`, 404);
     await get(`${T()}/a/${randomUUID()}`, 404);
-    const other = await prisma.teamEntry.findFirstOrThrow({
-      where: { ageGroup: { tournamentId: { not: tournament.id } } },
-    });
+    // A team in another tournament, made here so the test needs no other data.
+    const otherTournament = tournamentDetailSchema.parse(
+      (
+        await organiser
+          .post("/api/tournaments")
+          .set(SAME_ORIGIN)
+          .send({ name: "Other Cup", startDate: "2027-02-01", endDate: "2027-02-02" })
+          .expect(201)
+      ).body,
+    );
+    const withAgeGroup = tournamentDetailSchema.parse(
+      (
+        await organiser
+          .post(`/api/tournaments/${otherTournament.id}/age-groups`)
+          .set(SAME_ORIGIN)
+          .send({ name: "U9" })
+          .expect(201)
+      ).body,
+    );
+    const added = await organiser
+      .post(
+        `/api/tournaments/${otherTournament.id}/age-groups/${withAgeGroup.ageGroups[0]?.id}/teams`,
+      )
+      .set(SAME_ORIGIN)
+      .send({ name: "Elsewhere U9", clubName: "Elsewhere AFC" })
+      .expect(201);
+    const other = added.body.ageGroup.teams[0] as { id: string };
+    await get(`/t/${otherTournament.id}/team/${other.id}`); // it exists there
     await get(`${T()}/team/${other.id}`, 404);
     const res = await get(`${T()}/team/${randomUUID()}`, 404);
     expect(res.headers["cache-control"]).toBe("no-store");
