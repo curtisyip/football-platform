@@ -13,7 +13,8 @@ type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 let ready: Promise<Handler> | undefined;
 
 async function start(): Promise<Handler> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Throw instead of exiting the process, so a failed start is retried (below).
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { abortOnError: false });
   // The host's CDN serves the organiser app (vercel.json), so WEB_APP_DIR is ignored here.
   configureApp(app, null);
   await app.init();
