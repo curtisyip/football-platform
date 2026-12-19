@@ -328,10 +328,11 @@ async function fixtureUsage(
 ): Promise<{ scheduled: number; results: number }> {
   if (fixtureIds.length === 0) return { scheduled: 0, results: 0 };
   // Kicked off counts as used: the match is under way (decision 0007 §7).
-  const [results, started] = await Promise.all([
-    tx.result.count({ where: { fixtureId: { in: fixtureIds } } }),
-    tx.fixture.count({ where: { id: { in: fixtureIds }, startedAt: { not: null } } }),
-  ]);
+  // One after another: a transaction has one connection (pg 9 refuses parallel queries).
+  const results = await tx.result.count({ where: { fixtureId: { in: fixtureIds } } });
+  const started = await tx.fixture.count({
+    where: { id: { in: fixtureIds }, startedAt: { not: null } },
+  });
   return { scheduled: started, results };
 }
 

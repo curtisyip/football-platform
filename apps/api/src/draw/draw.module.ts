@@ -7,5 +7,6 @@ import { DrawService } from "./draw.service.js";
   imports: [AgeGroupsModule],
   controllers: [DrawController],
   providers: [DrawService],
+  exports: [DrawService],
 })
 export class DrawModule {}

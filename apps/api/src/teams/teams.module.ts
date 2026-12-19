@@ -7,5 +7,6 @@ import { TeamsService } from "./teams.service.js";
   imports: [AgeGroupsModule],
   controllers: [TeamsController, ClubsController],
   providers: [TeamsService],
+  exports: [TeamsService],
 })
 export class TeamsModule {}

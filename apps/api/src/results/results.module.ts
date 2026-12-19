@@ -6,5 +6,6 @@ import { StandingsService } from "./standings.service.js";
 @Module({
   controllers: [ResultsController],
   providers: [ResultsService, StandingsService],
+  exports: [ResultsService, StandingsService],
 })
 export class ResultsModule {}
