@@ -147,6 +147,7 @@ Daily:
 | Create an account / set a password (asks for it twice, no echo) | `pnpm build`, then `pnpm --filter @football/api user:create --email <e> --name <n> --role organiser` (or `desk`), or `user:set-password --email <e>` |
 | Stop Postgres | `docker compose stop` |
 | End-to-end tests (Playwright, desktop and 360 px) | `pnpm build`, then `pnpm e2e` (first time: `pnpm --filter @football/e2e exec playwright install chromium`; uses ports 3100 and 4173, so `pnpm dev` can stay running) |
+| Load the organiser's data (C7; format in `docs/data-load.md`, decision 0010) | `pnpm build`, then `pnpm --filter @football/api data:load --dir <folder> --organiser <email> --name <name> --start <date> --end <date>` (adds a new tournament each run; exits 2 when the report shows mismatches) |
 | Hosted site (Vercel and Neon; decision 0002) | https://football.boonweb.co.nz. Setup and operations: `docs/hosting/vercel-spike.md`. Never deploy during a tournament: a deploy empties the CDN cache |
 | Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
 

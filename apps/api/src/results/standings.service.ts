@@ -31,7 +31,9 @@ export class StandingsService {
         if (!exists) throw new NotFoundException("Age group not found.");
       }
       const rules = standingsRules(t);
-      const loaded = await Promise.all(pools.map((p) => loadPool(tx, p.id)));
+      // One after another: a transaction has one connection (pg 9 refuses parallel queries).
+      const loaded = [];
+      for (const p of pools) loaded.push(await loadPool(tx, p.id));
       return {
         ageGroupId,
         pools: loaded.map((pool) => toPoolStandings(pool, standingsOf(pool, rules))),
