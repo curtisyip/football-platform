@@ -20,7 +20,7 @@ describe("renderSpikeTeamPage", () => {
     const head = page.slice(0, page.indexOf("</head>"));
     expect(head).toContain('<meta property="og:url" content="https://example.nz/spike/team">');
     expect(head).toContain(
-      '<meta property="og:image" content="https://example.nz/assets/og-default.png">',
+      '<meta property="og:image" content="https://example.nz/static/og-default.png">',
     );
     expect(head).toContain('<meta property="og:image:width" content="1200">');
     expect(head).toContain(

@@ -1,7 +1,14 @@
-import { Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service.js";
 import { PUBLIC_BASE_URL } from "./public-site.constants.js";
+import { renderAgeGroupPage, renderBracketPage, renderPoolPage } from "./pages/age-group.js";
+import type { PageContext } from "./pages/shared.js";
+import { renderTeamPage } from "./pages/team.js";
+import { renderFixturesPage, renderTournamentPage } from "./pages/tournament.js";
+import { loadPublicTournament, type PublicTournament } from "./public-data.js";
 import { renderSpikeTeamPage, type SpikeTeamPageData } from "./spike-team-page.js";
+
+const NOT_FOUND = "Page not found.";
 
 const DEMO_TIME_ZONE = "Pacific/Auckland";
 
@@ -42,5 +49,67 @@ export class PublicSiteService {
       updatedAt,
     };
     return renderSpikeTeamPage(data, { baseUrl: this.baseUrl, path });
+  }
+
+  // ---------- The public site (J1 to J3, J5, J6, J9; decision 0009) ----------
+
+  tournamentPage(tournamentId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderTournamentPage(ctx, t));
+  }
+
+  fixturesPage(tournamentId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderFixturesPage(ctx, t));
+  }
+
+  ageGroupPage(tournamentId: string, ageGroupId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => {
+      const a = t.ageGroups.find((x) => x.id === ageGroupId);
+      return a ? renderAgeGroupPage(ctx, t, a) : null;
+    });
+  }
+
+  poolPage(tournamentId: string, ageGroupId: string, poolId: string, path: string) {
+    return this.page(tournamentId, path, (ctx, t) => {
+      const a = t.ageGroups.find((x) => x.id === ageGroupId);
+      const pool = a?.pools.find((p) => p.id === poolId);
+      return a && pool ? renderPoolPage(ctx, t, a, pool) : null;
+    });
+  }
+
+  bracketPage(tournamentId: string, ageGroupId: string, which: "CUP" | "PLATE", path: string) {
+    return this.page(tournamentId, path, (ctx, t) => {
+      const a = t.ageGroups.find((x) => x.id === ageGroupId);
+      return a ? renderBracketPage(ctx, t, a, which) : null;
+    });
+  }
+
+  teamPage(tournamentId: string, teamId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => {
+      for (const a of t.ageGroups) {
+        const team = a.teams.find((x) => x.id === teamId);
+        if (team) return renderTeamPage(ctx, t, a, team);
+      }
+      return null;
+    });
+  }
+
+  /**
+   * Loads the tournament and renders one page; null from `render` is "not found". A
+   * database failure is a 503, which the CDN answers with its last good copy (J8).
+   */
+  private async page(
+    tournamentId: string,
+    path: string,
+    render: (ctx: PageContext, t: PublicTournament) => string | null,
+  ): Promise<string> {
+    let t: PublicTournament | null;
+    try {
+      t = await loadPublicTournament(this.prisma, tournamentId);
+    } catch {
+      throw new ServiceUnavailableException("Public data is temporarily unavailable");
+    }
+    const page = t ? render({ baseUrl: this.baseUrl, path }, t) : null;
+    if (page === null) throw new NotFoundException(NOT_FOUND);
+    return page;
   }
 }

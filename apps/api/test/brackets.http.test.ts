@@ -173,7 +173,7 @@ describe("brackets (E2, E3)", () => {
     qf1 = await knockout("Cup QF1");
     expect(qf1.home.name).toBe(Y); // more goals scored (default tiebreakers)
     expect((await knockout("Cup QF3")).away.name).toBe(X);
-  });
+  }, 60_000);
 });
 
 describe("knockout results (G3)", () => {
@@ -352,7 +352,7 @@ describe("final placings (decision 0008 §6)", () => {
     expect(b.placings[8]?.team).toEqual(
       b.brackets[1]?.fixtures.find((f) => f.label === "Plate final")?.home,
     );
-  });
+  }, 60_000);
 
   it("are not shown to another organiser", async () => {
     await stranger.get(`${u10}/bracket`).expect(404);

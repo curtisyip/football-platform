@@ -78,6 +78,15 @@ export function TournamentPage() {
             <Link to={`/tournaments/${t.id}/desk`} className={buttonVariants()}>
               Score desk
             </Link>
+            {/* Rendered by the API, not the organiser app: a plain link (decision 0009). */}
+            <a
+              href={`/t/${t.id}`}
+              target="_blank"
+              rel="noopener"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Public site
+            </a>
             <Button variant="outline" onClick={() => setEditing(true)}>
               Edit details
             </Button>

@@ -41,7 +41,17 @@ export function AgeGroupPage() {
       <Link to={`/tournaments/${tournamentId}`} className="text-sm underline underline-offset-4">
         {a.tournament.name}
       </Link>
-      <h1 className="text-2xl font-semibold">{a.name}</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{a.name}</h1>
+        <a
+          href={`/t/${tournamentId}/a/${a.id}`}
+          target="_blank"
+          rel="noopener"
+          className="text-sm underline underline-offset-4"
+        >
+          Public page
+        </a>
+      </div>
       <DrawSection tournamentId={tournamentId} ageGroup={a} change={change} />
       <PoolsSection ageGroup={a} change={change} />
       <StandingsSection tournamentId={tournamentId} ageGroup={a} />

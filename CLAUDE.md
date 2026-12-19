@@ -91,7 +91,7 @@ Do Phase 0 first. If a spike fails, record the decision and adjust before buildi
 | 3. Standings engine | Configurable points and tiebreakers, golden-file tests | Standings match the reference on replayed results |
 | 4. Score desk | Fast entry, corrections, save state with retry, idempotent saves | Results entered quickly; a failed save is never lost silently |
 | 5. Brackets | Cup and Plate generation, placeholders, cascade on correction, change preview | Bracket outcomes match the reference for all age groups |
-| 6. Public site | First: hosting spike (choose host and CDN, deploy, confirm serve-stale with the app and with the database down; decision 0002). Then server-rendered pages, team pages, "last updated", best-effort link-preview metadata | Fast on throttled mobile; stays up when the API is down |
+| 6. Public site | Server-rendered pages, team pages, "last updated", best-effort link-preview metadata, built locally first (organiser's choice, decision 0009). Then the hosting spike (choose host and CDN, deploy, confirm serve-stale with the app and with the database down; decision 0002), before any public deployment | Fast on throttled mobile; stays up when the API is down |
 | 7. Data load and shadow run | One-off script (C7): loads teams and pools, locks the draw so fixtures are generated, matches the organiser's schedule and result rows to the generated fixtures and reports mismatches; correctness comparison | Correctness gate passes, or each difference is classified |
 
 ### Milestone 2: live-ready
@@ -134,7 +134,7 @@ Daily:
 
 | Task | Command |
 |---|---|
-| Run API (:3000) and web app (:5173) | `pnpm dev`, then open http://localhost:5173 (Vite forwards `/api`) |
+| Run API (:3000) and web app (:5173) | `pnpm dev`, then open http://localhost:5173 (Vite forwards `/api`, and `/t/` and `/static/` for the public pages) |
 | Test everything | `pnpm test` (needs Postgres running) |
 | Test one package | `pnpm --filter @football/engine test` |
 | Lint / format | `pnpm lint`, `pnpm format` (`pnpm format:check` in CI) |

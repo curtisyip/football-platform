@@ -112,5 +112,6 @@ describe("desk volunteers (A2)", () => {
       "href",
       `/tournaments/${ID}/desk`,
     );
+    expect(screen.getByRole("link", { name: "Public site" })).toHaveAttribute("href", `/t/${ID}`);
   });
 });

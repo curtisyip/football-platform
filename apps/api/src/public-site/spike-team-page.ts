@@ -50,7 +50,7 @@ ${data.results.map(
       title: `${data.teamName} · ${data.tournamentName}`,
       description,
       canonicalUrl: new URL(ctx.path, ctx.baseUrl).toString(),
-      imageUrl: new URL("/assets/og-default.png", ctx.baseUrl).toString(),
+      imageUrl: new URL("/static/og-default.png", ctx.baseUrl).toString(),
       imageWidth: 1200,
       imageHeight: 630,
       siteName: data.tournamentName,

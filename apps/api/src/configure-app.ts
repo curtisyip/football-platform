@@ -14,8 +14,14 @@ const PUBLIC_ASSETS_DIR = join(import.meta.dirname, "..", "public");
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix("api", {
-    exclude: [{ path: "spike/{*rest}", method: RequestMethod.GET }],
+    exclude: [
+      { path: "spike/{*rest}", method: RequestMethod.GET },
+      // The public site (J1; decision 0009).
+      { path: "t/{*rest}", method: RequestMethod.GET },
+    ],
   });
-  app.useStaticAssets(PUBLIC_ASSETS_DIR, { prefix: "/assets/", maxAge: "1d" });
+  // Not /assets/: that is where the organiser app's build puts its files, and both are
+  // served from one origin.
+  app.useStaticAssets(PUBLIC_ASSETS_DIR, { prefix: "/static/", maxAge: "1d" });
   app.enableShutdownHooks();
 }
