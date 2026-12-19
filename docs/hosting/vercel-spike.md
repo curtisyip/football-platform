@@ -1,0 +1,56 @@
+# Hosting spike on Vercel and Neon: setup steps
+
+Decision 0002, amendment of 20 December 2026. Free tiers: Vercel Hobby (app, functions and CDN) and Neon Free (Postgres). Address: `football.boonweb.co.nz`, a subdomain of a domain the organiser owns, whose DNS is already on Cloudflare. Nothing here is public until the organiser says so; every page is `noindex`.
+
+## What you do (accounts and access)
+
+1. **Neon** (https://neon.com): sign up and create a project named `football-platform`. Pick **AWS Sydney (ap-southeast-2)** if it is offered on the free plan, otherwise Singapore. From the project's Connect dialog, copy two connection strings:
+   - the **pooled** one (host contains `-pooler`), for the app;
+   - the **direct** one, for migrations and the account script.
+2. **Vercel** (https://vercel.com): sign up with GitHub on the Hobby plan. Import the `football-platform` repository with:
+   - **Root Directory:** `apps/api` (Vercel then reads `apps/api/vercel.json`);
+   - **Environment variables** (Production):
+
+     | Name | Value |
+     |---|---|
+     | `DATABASE_URL` | Neon's pooled connection string |
+     | `APP_ORIGIN` | `https://football.boonweb.co.nz` |
+     | `PUBLIC_BASE_URL` | `https://football.boonweb.co.nz` |
+     | `WEB_APP_DIR` | `../web/dist` (the spike confirms this path inside the function) |
+     | `NODE_ENV` | `production` |
+3. **Domain:** in Vercel, Project → Settings → Domains, add `football.boonweb.co.nz`. In Cloudflare DNS for `boonweb.co.nz`, add the CNAME Vercel shows (usually to `cname.vercel-dns.com`) with the proxy **off** (grey cloud, "DNS only"): Vercel's CDN does the caching, and two CDNs in a row would hide what we are testing. Nothing else in `boonweb.co.nz` changes.
+4. Give Claude the two Neon strings in `apps/api/.env.spike` (git-ignored, never committed) and, optionally, a Vercel token limited to this project, so Claude can read deployments and logs.
+
+## What Claude does
+
+1. Apply migrations to Neon with the direct string: `DATABASE_URL=<direct> pnpm --filter @football/api db:deploy`.
+2. Create your organiser account (you type the password): `user:create`.
+3. Deploy; check the organiser app, the API and a public page on `https://football.boonweb.co.nz`.
+4. Run the tests in decision 0002 and record headers (`x-vercel-cache`), timings and results there.
+
+## Tests, as they map onto Vercel
+
+| # | 0002 test | How on Vercel |
+|---|---|---|
+| 1, 2 | Cache hit, then fresh within about 60 s | Fetch a team page; `x-vercel-cache: HIT`, then `STALE`/`REVALIDATED` after 30 s |
+| 3 | Database down | Set `DATABASE_URL` to an unreachable host and redeploy: the API returns 503; the CDN must serve the last good copy |
+| 4 | App down | Set `WEB_APP_DIR` to a missing folder and redeploy: the function then fails at start-up on every request, like a crashed app; the CDN must serve the last good copy |
+| 5 | Never-cached page while down | A clear error, not a blank page |
+| 6 | Phone on mobile data in NZ | Under 2 s |
+| 7 | Restore | Neon branch restore to a point in time into a new branch |
+
+Each "down" test is undone by restoring the variable and redeploying.
+
+## To confirm in the spike (the docs do not settle these)
+
+- That the function region `syd1` is allowed on Hobby (`regions` in `apps/api/vercel.json`).
+- That Vercel's NestJS support builds this monorepo with the install and build commands in `vercel.json`, and that the function sees the original path (`/api/...`, `/t/...`).
+- That `apps/web/dist` is included in the function, so the API can serve the organiser app (`WEB_APP_DIR`). If not, serve the app as Vercel static output and route `/api`, `/t` and `/static` to the function.
+- That `CDN-Cache-Control: max-age=30, stale-while-revalidate=30, stale-if-error=86400` is honoured for function responses without `s-maxage`.
+- That the Hobby plan's terms (non-commercial use) fit a non-profit tournament.
+
+## Limits worth knowing
+
+- Hobby: one function region; logs kept for one hour (our audit log is the record).
+- Neon Free: 1 GB per project; compute pauses after 5 minutes idle and wakes in under a second.
+- A cold function start takes a second or two; the desk shows saving until it answers.
