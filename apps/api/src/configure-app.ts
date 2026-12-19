@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { RequestMethod } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { serveWebApp } from "./web-app.js";
 
 /** apps/api/public, from both src/ (tests) and dist/ (built app). */
 const PUBLIC_ASSETS_DIR = join(import.meta.dirname, "..", "public");
@@ -12,7 +13,10 @@ const PUBLIC_ASSETS_DIR = join(import.meta.dirname, "..", "public");
  * The organiser API lives under /api so the web app and API can share one origin
  * (CLAUDE.md, Auth). Public HTML pages and their assets are served outside the prefix.
  */
-export function configureApp(app: NestExpressApplication): void {
+export function configureApp(
+  app: NestExpressApplication,
+  webAppDir: string | undefined = process.env.WEB_APP_DIR,
+): void {
   app.setGlobalPrefix("api", {
     exclude: [
       { path: "spike/{*rest}", method: RequestMethod.GET },
@@ -23,5 +27,6 @@ export function configureApp(app: NestExpressApplication): void {
   // Not /assets/: that is where the organiser app's build puts its files, and both are
   // served from one origin.
   app.useStaticAssets(PUBLIC_ASSETS_DIR, { prefix: "/static/", maxAge: "1d" });
+  serveWebApp(app, webAppDir);
   app.enableShutdownHooks();
 }

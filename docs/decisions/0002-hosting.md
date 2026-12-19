@@ -75,3 +75,16 @@ A WhatsApp preview-card check is out of scope: previews are best effort (decisio
 - Which domain to use (Cloudflare needs one on its nameservers; Bunny and DigitalOcean give free subdomains for a spike).
 - Who owns the accounts and billing.
 - Whether to keep the spike environment as staging afterwards.
+
+## Amendment, 20 December 2026: free tiers first
+
+The organiser asked for free hosting. Revised plan for the spike, replacing option A for now:
+
+- **Vercel Hobby** runs the API as one function, with its CDN in front. Vercel documents `stale-if-error` for function responses: the last good copy is served when the function errors or cannot be reached ([changelog](https://vercel.com/changelog/stale-if-error-cache-control-header-is-now-supported), [cache headers](https://vercel.com/docs/caching/cache-control-headers)). No Cloudflare caching is needed.
+- **Neon Free** for Postgres, through its pooled connection string, since serverless opens many short-lived connections ([free plan](https://neon.com/docs/introduction/free-plan)).
+- **Address:** `football.boonweb.co.nz`. The domain's DNS is already on Cloudflare; the subdomain is a DNS-only CNAME to Vercel.
+- **One origin:** when `WEB_APP_DIR` is set, the API also serves the organiser app's build (`apps/api/src/web-app.ts`), so this works on any host that runs only the API.
+- **Why not Render's free tier:** it sleeps after 15 minutes and takes about a minute to wake ([Render](https://render.com/docs/free)), too slow for the desk.
+- **Live use (milestone 2):** revisit the plan and its terms before the real tournament. A paid always-on host (option A) stays the fallback.
+
+Setup steps, test mapping and open points: `docs/hosting/vercel-spike.md`. The app and the sessions keep no state in memory (sessions and sign-in throttling are in Postgres), so many short-lived function instances are safe.
