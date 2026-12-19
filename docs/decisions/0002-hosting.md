@@ -101,7 +101,7 @@ Setup: `https://football.boonweb.co.nz` (a DNS-only CNAME in Cloudflare to Verce
 | 5 | Never-cached page with the database down | **Pass.** Clear 503 page |
 | — | Recovery | **Pass.** Fresh page as soon as the compute was enabled |
 | 4 | App down | **Not testable as specified, and not needed.** On Vercel the function can only be "down" by deploying a broken version, and **every deploy empties the CDN cache** (checked: a redeploy of identical code turned a `HIT` into a `MISS`, 0.98 s with a cold start). A function that fails at runtime returns 5xx, which is case 3. |
-| 6 | Phone on mobile data in NZ | **Still to do by the organiser** on their phone. From a home connection: 0.11 to 0.24 s cached or warm, about 1 s on a cold start |
+| 6 | Phone on mobile data in NZ | **Pass** (organiser, 20 December 2026): signed in, and a team page loaded on their phone. From a home connection: 0.11 to 0.24 s cached or warm, about 1 s on a cold start |
 | 7 | Restore | **Pass.** A Neon branch from a point in time 7 minutes earlier had the state of that moment (1 account, no tournaments); deleted afterwards |
 
 Other checks on the live site: the organiser app, API, public pages and images all served; sign-in accepted from the site's own origin and refused (403) from another; deployment URLs (`*.vercel.app`) sit behind Vercel's login, so only the custom domain is public; every page is `noindex`.
