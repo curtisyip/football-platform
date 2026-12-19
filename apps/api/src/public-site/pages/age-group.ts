@@ -1,0 +1,94 @@
+import type { DeskFixture } from "@football/schemas";
+import { html, type SafeHtml } from "../html.js";
+import { paths } from "../paths.js";
+import type { PublicAgeGroup, PublicPool, PublicTournament } from "../public-data.js";
+import { matchList, ordinal, shell, standingsTable, type PageContext } from "./shared.js";
+
+/** A pool as a table when standings are public, otherwise its teams in draw order (J6). */
+function poolSummary(t: PublicTournament, a: PublicAgeGroup, pool: PublicPool): SafeHtml {
+  return a.standingsPublic
+    ? standingsTable(t.id, pool.standings)
+    : html`<ul class="plain links">${pool.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul>`;
+}
+
+const ROUNDS = [
+  { name: "Quarter-finals", match: (f: DeskFixture) => /QF\d$/.test(f.label) },
+  { name: "Semi-finals", match: (f: DeskFixture) => /SF\d$|semi \d$/.test(f.label) },
+  { name: "Final and placings", match: (f: DeskFixture) => /final$|place$/.test(f.label) },
+];
+
+/** Age group (J1): pools, links to each pool and bracket, final placings once known. */
+export function renderAgeGroupPage(
+  ctx: PageContext,
+  t: PublicTournament,
+  a: PublicAgeGroup,
+): string {
+  const placed = a.placings.filter((p) => p.team);
+  const body = !a.locked
+    ? html`<p>The draw has not been made yet.</p>
+<h2>Teams</h2><ul class="plain links">${a.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul>`
+    : html`<ul class="plain links">${a.brackets.map((b) => html`<li><a href="${paths.bracket(t.id, a.id, b.bracket)}">${b.name}</a></li>`)}</ul>
+${a.pools.map(
+  (p) =>
+    html`<section aria-labelledby="pool-${p.id}"><h2 id="pool-${p.id}"><a href="${paths.pool(t.id, a.id, p.id)}">Pool ${p.name}</a></h2>${poolSummary(t, a, p)}</section>`,
+)}
+${
+  placed.length > 0
+    ? html`<h2>Final placings</h2><ol class="plain">${a.placings.map(
+        (p) =>
+          html`<li>${ordinal(p.position)}: ${p.team ? html`<a href="${paths.team(t.id, p.team.id)}">${p.team.name}</a>` : html`<span class="ph">not decided yet</span>`}</li>`,
+      )}</ol>`
+    : ""
+}`;
+  return shell(ctx, t, {
+    title: a.name,
+    description: `${a.name} at ${t.name}: pools, results${a.standingsPublic ? ", standings" : ""} and the Cup and Plate.`,
+    crumbs: [{ label: a.name, href: paths.ageGroup(t.id, a.id) }],
+    body,
+  });
+}
+
+/** One pool (J1, J2): its table (when public) and its matches. */
+export function renderPoolPage(
+  ctx: PageContext,
+  t: PublicTournament,
+  a: PublicAgeGroup,
+  pool: PublicPool,
+): string {
+  const body = html`${poolSummary(t, a, pool)}
+<h2>Matches</h2>${matchList(t.id, pool.matches, (f) => f.label.replace(`Pool ${pool.name}, `, "").replace(/^r/, "R"))}`;
+  return shell(ctx, t, {
+    title: `${a.name} Pool ${pool.name}`,
+    description: `${a.name} Pool ${pool.name} at ${t.name}: ${pool.teams.map((tm) => tm.name).join(", ")}.`,
+    crumbs: [
+      { label: a.name, href: paths.ageGroup(t.id, a.id) },
+      { label: `Pool ${pool.name}`, href: paths.pool(t.id, a.id, pool.id) },
+    ],
+    body,
+  });
+}
+
+/** The Cup or the Plate (J1, J2), round by round, with placeholders until teams are known. */
+export function renderBracketPage(
+  ctx: PageContext,
+  t: PublicTournament,
+  a: PublicAgeGroup,
+  which: "CUP" | "PLATE",
+): string | null {
+  const b = a.brackets.find((x) => x.bracket === which);
+  if (!b) return null;
+  const body = html`<div class="cols">${ROUNDS.map(
+    (r) =>
+      html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => f.label.replace(`${b.name} `, ""))}</section>`,
+  )}</div>`;
+  return shell(ctx, t, {
+    title: `${a.name} ${b.name}`,
+    description: `${a.name} ${b.name} at ${t.name}.`,
+    crumbs: [
+      { label: a.name, href: paths.ageGroup(t.id, a.id) },
+      { label: b.name, href: paths.bracket(t.id, a.id, which) },
+    ],
+    body,
+    wide: true,
+  });
+}

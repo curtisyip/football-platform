@@ -66,7 +66,7 @@ describe("public spike page", () => {
 
   it("serves the link-preview image as a PNG", async () => {
     app = await startApp();
-    const res = await request(app.getHttpServer()).get("/assets/og-default.png").expect(200);
+    const res = await request(app.getHttpServer()).get("/static/og-default.png").expect(200);
     expect(res.headers["content-type"]).toBe("image/png");
   });
 
@@ -74,5 +74,20 @@ describe("public spike page", () => {
     app = await startApp();
     await request(app.getHttpServer()).get("/api/spike/team").expect(404);
     await request(app.getHttpServer()).get("/api/health").expect(200);
+  });
+});
+
+describe("public pages when the database is down (J8)", () => {
+  it("fail with an uncached 503, so the CDN serves its last copy", async () => {
+    const app = await startApp("postgresql://nobody:nothing@127.0.0.1:1/none");
+    try {
+      const res = await request(app.getHttpServer())
+        .get("/t/0193f4a2-7c1e-7000-8000-0000000000aa")
+        .expect(503);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(res.text).toContain("temporarily unavailable");
+    } finally {
+      await app.close();
+    }
   });
 });

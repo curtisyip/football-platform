@@ -1,0 +1,139 @@
+import type { DeskFixture, PoolStandings } from "@football/schemas";
+import { formatUpdatedAt } from "../format.js";
+import { html, type SafeHtml } from "../html.js";
+import { renderPage } from "../layout.js";
+import { paths } from "../paths.js";
+import type { PublicTournament } from "../public-data.js";
+
+export interface PageContext {
+  baseUrl: string;
+  path: string;
+}
+
+/**
+ * The frame of every public page: where you are, the content, and when it last changed
+ * with a refresh link (J5, J9). No JavaScript (N2). Not indexed: these pages are for
+ * people with the link, not for search engines (decision 0009 §4).
+ */
+export function shell(
+  ctx: PageContext,
+  t: PublicTournament,
+  page: {
+    title: string;
+    description: string;
+    crumbs?: { label: string; href: string }[];
+    body: SafeHtml;
+    wide?: boolean;
+  },
+): string {
+  const crumbs = [{ label: t.name, href: paths.tournament(t.id) }, ...(page.crumbs ?? [])];
+  const isHome = ctx.path === paths.tournament(t.id);
+  const body = html`<main${page.wide ? html` class="wide"` : ""}>
+${
+  isHome
+    ? ""
+    : html`<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(
+        (c, i) => html`${i > 0 ? " › " : ""}<a href="${c.href}">${c.label}</a>`,
+      )}</nav>`
+}
+<h1>${page.title}</h1>
+${page.body}
+<footer>Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></footer>
+</main>`;
+  return renderPage(
+    {
+      title: isHome ? t.name : `${page.title} · ${t.name}`,
+      description: page.description,
+      canonicalUrl: new URL(ctx.path, ctx.baseUrl).toString(),
+      imageUrl: new URL("/static/og-default.png", ctx.baseUrl).toString(),
+      imageWidth: 1200,
+      imageHeight: 630,
+      siteName: t.name,
+      noindex: true,
+    },
+    body,
+  );
+}
+
+const DECIDER: Record<string, string> = { EXTRA_TIME: "after extra time" };
+
+/** How a result ended, in words, when it is not plain: "4–3 on penalties", "forfeit". */
+export function resultNote(f: DeskFixture): string | null {
+  const r = f.result;
+  if (!r) return f.status === "in-progress" ? "In progress" : null;
+  if (r.outcome === "FORFEIT") {
+    const side = r.forfeitedBy === "HOME" ? f.home : f.away;
+    return `${side.name} forfeited`;
+  }
+  if (r.decidedBy === "PENALTIES") return `${r.homePenalties}–${r.awayPenalties} on penalties`;
+  return r.decidedBy ? (DECIDER[r.decidedBy] ?? null) : null;
+}
+
+/** The side to show in bold: a knockout's winner, or in a pool the side that scored more. */
+function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
+  if (f.stage !== "POOL") return f.winner;
+  const r = f.result;
+  if (!r || r.homeGoals === r.awayGoals) return null;
+  return r.homeGoals > r.awayGoals ? "HOME" : "AWAY";
+}
+
+/** A match: label, both sides (linked to team pages once known) and the score. */
+export function matchItem(tournamentId: string, f: DeskFixture, label = f.label): SafeHtml {
+  const winner = winnerOf(f);
+  const side = (which: "HOME" | "AWAY") => {
+    const team = which === "HOME" ? f.home : f.away;
+    const goals = f.result ? (which === "HOME" ? f.result.homeGoals : f.result.awayGoals) : null;
+    const cls = winner === which ? "win" : "";
+    const name =
+      team.id === null
+        ? html`<span class="ph">${team.name}</span>`
+        : html`<a href="${paths.team(tournamentId, team.id)}">${team.name}</a>`;
+    return html`<div class="side"><span class="${cls}">${name}</span><span class="${cls}">${goals ?? ""}</span></div>`;
+  };
+  const note = resultNote(f);
+  return html`<li class="match"><div class="label">${label}</div>${side("HOME")}${side("AWAY")}${
+    note ? html`<div class="label">${note}</div>` : ""
+  }${f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""}</li>`;
+}
+
+export function matchList(
+  tournamentId: string,
+  fixtures: readonly DeskFixture[],
+  label?: (f: DeskFixture) => string,
+): SafeHtml {
+  if (fixtures.length === 0) return html`<p class="muted">No matches.</p>`;
+  return html`<ul class="matches">${fixtures.map((f) => matchItem(tournamentId, f, label ? label(f) : f.label))}</ul>`;
+}
+
+/** A pool's table (H1). Shown only where the age group's standings are public (J6). */
+export function standingsTable(
+  tournamentId: string,
+  s: PoolStandings,
+  highlight?: string,
+): SafeHtml {
+  return html`<table aria-label="Pool ${s.poolName} standings">
+<thead><tr><th>Pos</th><th>Team</th><th class="n">P</th><th class="n hide-sm">W</th><th class="n hide-sm">D</th><th class="n hide-sm">L</th><th class="n">GD</th><th class="n">Pts</th></tr></thead>
+<tbody>${s.rows.map(
+    (r) =>
+      html`<tr${r.team.id === highlight ? html` style="background:#eef6ef"` : ""}><td>${r.position}${r.tied ? "=" : ""}</td><td><a href="${paths.team(tournamentId, r.team.id)}">${r.team.name}</a>${r.withdrawn ? html` <span class="badge">Withdrawn</span>` : ""}</td><td class="n">${r.played}</td><td class="n hide-sm">${r.won}</td><td class="n hide-sm">${r.drawn}</td><td class="n hide-sm">${r.lost}</td><td class="n">${r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}</td><td class="n">${r.points}</td></tr>`,
+  )}</tbody></table>
+${s.complete ? "" : html`<p class="muted">Positions are provisional until every pool match has a result.</p>`}`;
+}
+
+const ORDINAL = ["", "1st", "2nd", "3rd"];
+export const ordinal = (n: number) => ORDINAL[n] ?? `${n}th`;
+
+/** "16–17 Jan 2027" or "16 Jan 2027". Dates are calendar days, so read them in UTC. */
+export function formatDates(start: Date, end: Date): string {
+  const day = (d: Date, withMonth: boolean, withYear: boolean) =>
+    new Intl.DateTimeFormat("en-NZ", {
+      timeZone: "UTC",
+      day: "numeric",
+      ...(withMonth ? { month: "short" } : {}),
+      ...(withYear ? { year: "numeric" } : {}),
+    }).format(d);
+  if (start.getTime() === end.getTime()) return day(start, true, true);
+  const sameMonth =
+    start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
+  return `${day(start, !sameMonth, start.getUTCFullYear() !== end.getUTCFullYear())}–${day(end, true, true)}`;
+}

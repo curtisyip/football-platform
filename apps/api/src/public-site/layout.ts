@@ -28,9 +28,26 @@ th,td{padding:.5rem;border-bottom:1px solid #e5e9e5;text-align:left}
 td.n,th.n{text-align:right}
 footer{margin:2rem 0 1rem;color:#555;font-size:.85rem}
 a{color:#1d5f30}
+nav.crumbs{font-size:.9rem;margin-bottom:.25rem}
+nav.crumbs a{display:inline-block;padding:.35rem 0}
+ul.plain{list-style:none;margin:0;padding:0}
+ul.links li a{display:block;padding:.6rem 0;min-height:44px}
+ul.matches{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.match{background:#fff;border:1px solid #dde3dd;border-radius:.5rem;padding:.6rem .75rem}
+.match .side{display:flex;justify-content:space-between;gap:.5rem}
+.match .label{color:#555;font-size:.85rem}
+.win{font-weight:600}
+.ph{font-style:italic;color:#666}
+.badge{display:inline-block;background:#fdf1d6;color:#5c4200;border-radius:.25rem;padding:0 .35rem;font-size:.8rem}
+.cols{display:grid;gap:1rem}
+@media(min-width:44rem){.cols{grid-template-columns:repeat(3,1fr)}main.wide{max-width:64rem}}
+.hide-sm{display:none}
+@media(min-width:30rem){.hide-sm{display:table-cell}}
+.refresh{display:inline-block;padding:.6rem 0}
 `;
 
 export function renderPage(meta: PageMeta, body: SafeHtml): string {
+  // Every page, including the spike, goes through here.
   return html`<!doctype html>
 <html lang="en-NZ">
 <head>

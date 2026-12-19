@@ -19,6 +19,10 @@ export default defineConfig({
         target: process.env.API_PROXY_TARGET ?? "http://localhost:3000",
         changeOrigin: false,
       },
+      // Public pages and their images are rendered by the API too (decision 0009).
+      // Regexes, so "/t/" does not catch the organiser app's "/tournaments".
+      "^/t/": { target: process.env.API_PROXY_TARGET ?? "http://localhost:3000" },
+      "^/static/": { target: process.env.API_PROXY_TARGET ?? "http://localhost:3000" },
     },
   },
   test: {

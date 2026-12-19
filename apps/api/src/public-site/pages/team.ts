@@ -1,0 +1,84 @@
+import type { DeskFixture } from "@football/schemas";
+import { html } from "../html.js";
+import { paths } from "../paths.js";
+import type { PublicAgeGroup, PublicTeam, PublicTournament } from "../public-data.js";
+import {
+  matchItem,
+  matchList,
+  ordinal,
+  shell,
+  standingsTable,
+  type PageContext,
+} from "./shared.js";
+
+const involves = (f: DeskFixture, teamId: string) => f.home.id === teamId || f.away.id === teamId;
+
+/** "v Lakeside" from the team's side of a match. */
+function opponentOf(f: DeskFixture, teamId: string): string {
+  return `v ${f.home.id === teamId ? f.away.name : f.home.name}`;
+}
+
+/**
+ * A team page (J3): the next match first, then pool matches and results, the pool
+ * position (when standings are public, J6), and the bracket path with placeholders.
+ */
+export function renderTeamPage(
+  ctx: PageContext,
+  t: PublicTournament,
+  a: PublicAgeGroup,
+  team: PublicTeam,
+): string {
+  const pool = a.pools.find((p) => p.id === team.poolId);
+  const poolMatches = pool?.matches.filter((f) => involves(f, team.id)) ?? [];
+  const knockouts = a.brackets.flatMap((b) => b.fixtures).filter((f) => involves(f, team.id));
+  const next = [...poolMatches, ...knockouts]
+    .filter((f) => f.result === null)
+    .sort((x, y) => x.sequence - y.sequence)[0];
+  const row = pool?.standings.rows.find((r) => r.team.id === team.id);
+  const placing = a.placings.find((p) => p.team?.id === team.id);
+  const routes = a.routes.filter((r) => r.poolId === team.poolId);
+  const poolDone = pool?.standings.complete ?? false;
+
+  const nextCard = !a.locked
+    ? html`<p>The draw has not been made yet.</p>`
+    : next
+      ? html`<section class="card next" aria-labelledby="next-heading"><h2 id="next-heading" style="margin-top:0">Next match</h2>
+<p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br><span class="muted">Time and pitch to be confirmed</span>${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
+      : placing
+        ? html`<section class="card next"><p style="margin:0">Finished <strong>${ordinal(placing.position)}</strong> in ${a.name}.</p></section>`
+        : html`<section class="card next"><p style="margin:0">The next match depends on other results. See the path below.</p></section>`;
+
+  const position =
+    a.standingsPublic && row && pool
+      ? html`<h2>Pool ${pool.name}</h2><p>${row.tied ? "Level " : ""}${ordinal(row.position)} with ${row.points} ${row.points === 1 ? "point" : "points"}${poolDone ? "" : " so far"}.</p>${standingsTable(t.id, pool.standings, team.id)}`
+      : "";
+
+  const path =
+    knockouts.length > 0
+      ? html`<h2>Cup and Plate</h2>${matchList(t.id, knockouts)}`
+      : pool && !poolDone && routes.length > 0
+        ? html`<h2>Where they could go</h2><ul class="plain">${routes.map(
+            (r) =>
+              html`<li>Finish ${ordinal(r.position)} in Pool ${pool.name}: <a href="${paths.bracket(t.id, a.id, r.bracket)}">${r.label}</a> v ${r.opponentKnown ? r.opponent : html`<span class="ph">${r.opponent}</span>`}</li>`,
+          )}</ul>`
+        : "";
+
+  const description = next
+    ? `Next: ${next.label} ${opponentOf(next, team.id)}.`
+    : `${team.name} at ${t.name}.`;
+  const body = html`<p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">Pool ${pool.name}</a>` : ""}</p>
+${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has withdrawn from the tournament.</p>` : ""}
+${nextCard}
+${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t.id, f))}</ul>` : ""}
+${position}
+${path}`;
+  return shell(ctx, t, {
+    title: team.name,
+    description,
+    crumbs: [
+      { label: a.name, href: paths.ageGroup(t.id, a.id) },
+      { label: team.name, href: paths.team(t.id, team.id) },
+    ],
+    body,
+  });
+}
