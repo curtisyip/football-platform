@@ -1,6 +1,6 @@
 # 0002: Hosting and public-site caching
 
-Status: **deferred to the start of Phase 6**, then (18 December 2026) to after the public pages are built locally, at the organiser's choice (decision 0009). Research only; no accounts created. Date: 13 December 2026.
+Status: **accepted for the shadow run** (20 December 2026): Vercel Hobby and Neon Free, results below. Earlier: deferred to the start of Phase 6, then (18 December 2026) to after the public pages were built locally, at the organiser's choice (decision 0009). Research only; no accounts created. Date: 13 December 2026.
 
 Decision to defer: Phases 1 to 5 do not depend on hosting, so the hosting spike moves from Phase 0 to the start of Phase 6, before any public-site work. Phase 0 instead checks the cache headers and serve-stale behaviour locally through a caching proxy. Re-check the findings below when the spike starts: regions, prices and CDN behaviour change. This record is completed with spike results before it is accepted. The requirements this serves: J7, J8, N3, N12, N13, and the same-origin auth rule in CLAUDE.md.
 
@@ -88,3 +88,27 @@ The organiser asked for free hosting. Revised plan for the spike, replacing opti
 - **Live use (milestone 2):** revisit the plan and its terms before the real tournament. A paid always-on host (option A) stays the fallback.
 
 Setup steps, test mapping and open points: `docs/hosting/vercel-spike.md`. The app and the sessions keep no state in memory (sessions and sign-in throttling are in Postgres), so many short-lived function instances are safe.
+
+## Spike results, 20 December 2026
+
+Setup: `https://football.boonweb.co.nz` (a DNS-only CNAME in Cloudflare to Vercel); Vercel Hobby, function in Sydney (`syd1`); Neon Free, AWS Sydney, Postgres 18. Test data: the invented Dev Cup (64 teams, no draws locked) under the organiser's account, with no extra accounts (the seed's desk account has a published password, so it is never created there). Times are from a Mac on a home connection in New Zealand.
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Team page twice | **Pass.** First `MISS` 0.21 s, then `HIT` 0.13 s |
+| 2 | After 30 s | **Pass.** `STALE` served at once (0.12 s) while refreshing; the next fetch was a fresh `HIT` |
+| 3 | Database down (Neon compute disabled) | **Pass.** The cached team page stayed up as `STALE` at 40 s, 70 s and 120 s (past the 60 s refresh window), with its original "last updated" time. Health showed `database: fail` |
+| 5 | Never-cached page with the database down | **Pass.** Clear 503 page |
+| — | Recovery | **Pass.** Fresh page as soon as the compute was enabled |
+| 4 | App down | **Not testable as specified, and not needed.** On Vercel the function can only be "down" by deploying a broken version, and **every deploy empties the CDN cache** (checked: a redeploy of identical code turned a `HIT` into a `MISS`, 0.98 s with a cold start). A function that fails at runtime returns 5xx, which is case 3. |
+| 6 | Phone on mobile data in NZ | **Still to do by the organiser** on their phone. From a home connection: 0.11 to 0.24 s cached or warm, about 1 s on a cold start |
+| 7 | Restore | **Pass.** A Neon branch from a point in time 7 minutes earlier had the state of that moment (1 account, no tournaments); deleted afterwards |
+
+Other checks on the live site: the organiser app, API, public pages and images all served; sign-in accepted from the site's own origin and refused (403) from another; deployment URLs (`*.vercel.app`) sit behind Vercel's login, so only the custom domain is public; every page is `noindex`.
+
+### Rules that follow
+
+- **No deploys during a tournament.** A deploy empties the cache that keeps the public pages up. If one goes wrong, use Vercel's instant rollback to the previous deployment.
+- **The cache covers a database failure, not a bad deploy.** The snapshot fallback (J8) is not needed for the shadow run.
+- **Migrations and accounts** run from the organiser's machine with Neon's direct string (`.env.local`, `DATABASE_URL_UNPOOLED`); the app uses the pooled one.
+- **Before live use (milestone 2):** re-check the Hobby plan's non-commercial terms and Neon's free limits, and decide whether to stay free.

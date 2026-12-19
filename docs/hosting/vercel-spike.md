@@ -1,4 +1,4 @@
-# Hosting spike on Vercel and Neon: setup steps
+# Hosting on Vercel and Neon: setup and operations
 
 Decision 0002, amendment of 20 December 2026. Free tiers: Vercel Hobby (app, functions and CDN) and Neon Free (Postgres). Address: `football.boonweb.co.nz`, a subdomain of a domain the organiser owns, whose DNS is already on Cloudflare. Nothing here is public until the organiser says so; every page is `noindex`.
 
@@ -43,13 +43,13 @@ Vercel's NestJS preset compiled `src/main.ts` a second time with its own setting
 | # | 0002 test | How on Vercel |
 |---|---|---|
 | 1, 2 | Cache hit, then fresh within about 60 s | Fetch a team page; `x-vercel-cache: HIT`, then `STALE`/`REVALIDATED` after 30 s |
-| 3 | Database down | Set `DATABASE_URL` to an unreachable host and redeploy: the API returns 503; the CDN must serve the last good copy |
-| 4 | App down | Unset `APP_ORIGIN` and redeploy: the function then fails at start-up on every request, like a crashed app; the CDN must serve the last good copy |
+| 3 | Database down | Disable the Neon compute, without a deploy: `neon api /projects/<project>/endpoints/<endpoint> -X PATCH -F endpoint.disabled=true` (and `false` to undo). The CDN must serve the last good copy |
+| 4 | App down | Not testable: a deploy empties the cache (decision 0002, spike results) |
 | 5 | Never-cached page while down | A clear error, not a blank page |
 | 6 | Phone on mobile data in NZ | Under 2 s |
 | 7 | Restore | Neon branch restore to a point in time into a new branch |
 
-Each "down" test is undone by restoring the variable and redeploying.
+Results are in decision 0002.
 
 ## To confirm in the spike (the docs do not settle these)
 
