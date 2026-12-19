@@ -164,6 +164,8 @@ describe("team pages (J2, J3)", () => {
     expect(text.indexOf("Pool matches")).toBeGreaterThan(next);
     expect(text).toContain(`<strong>${fixture.label}</strong><br>v ${fixture.away.name}`);
     expect(text).toContain("Time and pitch to be confirmed");
+    // N1: one small request, no JavaScript.
+    expect(Buffer.byteLength(text)).toBeLessThan(20_000);
     expect(text).toContain("Where they could go");
     expect(text).toMatch(
       /Finish 1st in Pool B: <a href="[^"]+\/cup">Cup QF3<\/a> v <span class="ph">2nd in Pool A<\/span>/,

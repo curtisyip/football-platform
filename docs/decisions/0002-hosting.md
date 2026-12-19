@@ -1,6 +1,6 @@
 # 0002: Hosting and public-site caching
 
-Status: **deferred to the start of Phase 6**. Research only; no accounts created. Date: 13 December 2026.
+Status: **deferred to the start of Phase 6**, then (18 December 2026) to after the public pages are built locally, at the organiser's choice (decision 0009). Research only; no accounts created. Date: 13 December 2026.
 
 Decision to defer: Phases 1 to 5 do not depend on hosting, so the hosting spike moves from Phase 0 to the start of Phase 6, before any public-site work. Phase 0 instead checks the cache headers and serve-stale behaviour locally through a caching proxy. Re-check the findings below when the spike starts: regions, prices and CDN behaviour change. This record is completed with spike results before it is accepted. The requirements this serves: J7, J8, N3, N12, N13, and the same-origin auth rule in CLAUDE.md.
 
