@@ -4,26 +4,27 @@ Decision 0002, amendment of 20 December 2026. Free tiers: Vercel Hobby (app, fun
 
 ## What you do (accounts and access)
 
-1. **Neon** (https://neon.com): sign up and create a project named `football-platform`. Pick **AWS Sydney (ap-southeast-2)** if it is offered on the free plan, otherwise Singapore. From the project's Connect dialog, copy two connection strings:
-   - the **pooled** one (host contains `-pooler`), for the app;
-   - the **direct** one, for migrations and the account script.
+1. **Neon: done (20 December 2026).** Project `football-platform` (`spring-cell-76170265`), AWS Sydney (`aws-ap-southeast-2`), Postgres 18, linked to this repo with `neon init --agent claude-code --no-config` (no `neon.ts`, no new dependencies):
+   - `.neon` (git-ignored) holds the org, project and branch ids; the linked branch is `production`.
+   - `.env.local` at the repo root (git-ignored) holds `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct). The app never reads this file, so local development and tests stay on Docker Postgres.
+   - The Neon plugin for Claude Code (skills and the Neon MCP server, OAuth) is installed for the user, not in the repo.
 2. **Vercel** (https://vercel.com): sign up with GitHub on the Hobby plan. Import the `football-platform` repository with:
    - **Root Directory:** `apps/api` (Vercel then reads `apps/api/vercel.json`);
    - **Environment variables** (Production):
 
      | Name | Value |
      |---|---|
-     | `DATABASE_URL` | Neon's pooled connection string |
+     | `DATABASE_URL` | `DATABASE_URL` from `.env.local` (pooled) |
      | `APP_ORIGIN` | `https://football.boonweb.co.nz` |
      | `PUBLIC_BASE_URL` | `https://football.boonweb.co.nz` |
      | `WEB_APP_DIR` | `../web/dist` (the spike confirms this path inside the function) |
      | `NODE_ENV` | `production` |
 3. **Domain:** in Vercel, Project → Settings → Domains, add `football.boonweb.co.nz`. In Cloudflare DNS for `boonweb.co.nz`, add the CNAME Vercel shows (usually to `cname.vercel-dns.com`) with the proxy **off** (grey cloud, "DNS only"): Vercel's CDN does the caching, and two CDNs in a row would hide what we are testing. Nothing else in `boonweb.co.nz` changes.
-4. Give Claude the two Neon strings in `apps/api/.env.spike` (git-ignored, never committed) and, optionally, a Vercel token limited to this project, so Claude can read deployments and logs.
+4. Optionally, give Claude a Vercel token limited to this project, so it can read deployments and logs.
 
 ## What Claude does
 
-1. Apply migrations to Neon with the direct string: `DATABASE_URL=<direct> pnpm --filter @football/api db:deploy`.
+1. Apply migrations to Neon with the direct string (`DATABASE_URL_UNPOOLED` from `.env.local`) via `pnpm --filter @football/api db:deploy`.
 2. Create your organiser account (you type the password): `user:create`.
 3. Deploy; check the organiser app, the API and a public page on `https://football.boonweb.co.nz`.
 4. Run the tests in decision 0002 and record headers (`x-vercel-cache`), timings and results there.
