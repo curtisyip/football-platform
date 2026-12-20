@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
 import {
+  ageGroupCreateSchema,
   ageGroupInputSchema,
+  type AgeGroupCreate,
   type AgeGroupDetail,
   type AgeGroupDetails,
   type CurrentUser,
@@ -12,6 +14,7 @@ import { ZodValidationPipe } from "../common/zod-validation.pipe.js";
 import { AgeGroupsService } from "./age-groups.service.js";
 
 const body = new ZodValidationPipe(ageGroupInputSchema);
+const createBody = new ZodValidationPipe(ageGroupCreateSchema);
 const id = new IdParamPipe();
 
 /** Age groups within a tournament (B2, B4). Every change returns the updated tournament. */
@@ -32,7 +35,7 @@ export class AgeGroupsController {
   add(
     @SignedInUser() user: CurrentUser,
     @Param("tournamentId", id) tournamentId: string,
-    @Body(body) input: AgeGroupDetails,
+    @Body(createBody) input: AgeGroupCreate,
   ): Promise<TournamentDetail> {
     return this.ageGroups.add(user, tournamentId, input);
   }

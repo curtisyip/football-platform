@@ -122,6 +122,8 @@ model Pitch {
 // Other formats become new values here plus a new generator.
 enum AgeGroupFormat {
   POOLS_4X4_CUP8_PLATE8
+  /// One group of 3 to 16, single round robin, then a final (decision 0011).
+  GROUP_ROUND_ROBIN_FINAL
 
   @@map("age_group_format")
 }

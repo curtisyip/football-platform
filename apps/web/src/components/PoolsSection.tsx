@@ -1,4 +1,9 @@
-import { findSameClubInPools, getFormat, sameClubMessage } from "@football/engine";
+import {
+  describePoolSize,
+  findSameClubInPools,
+  getFormat,
+  sameClubMessage,
+} from "@football/engine";
 import type { AgeGroupDetail, Team } from "@football/schemas";
 import type { useAgeGroupChange } from "@/lib/age-groups";
 
@@ -14,7 +19,8 @@ const selectClass =
  * team withdrawn after lock stays in its place, marked (decision 0005 §5).
  */
 export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; change: Change }) {
-  const poolSize = getFormat(ageGroup.format).poolSize;
+  const format = getFormat(ageGroup.format);
+  const poolSize = format.poolSize.max;
   const locked = ageGroup.drawLockedAt !== null;
   const confirmed = ageGroup.teams.filter((t) => t.status === "CONFIRMED");
   const shown = locked ? ageGroup.teams.filter((t) => t.poolId !== null) : confirmed;
@@ -75,7 +81,7 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
               <h3 className="font-medium">
                 Pool {pool.name}{" "}
                 <span className="font-normal text-muted-foreground">
-                  ({teams.length} of {poolSize})
+                  ({teams.length} of {describePoolSize(format)})
                 </span>
               </h3>
               {teams.length === 0 && <p className="text-sm text-muted-foreground">Empty</p>}

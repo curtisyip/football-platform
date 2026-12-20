@@ -3,7 +3,7 @@ import { formatUpdatedAt } from "../format.js";
 import { html, type SafeHtml } from "../html.js";
 import { renderPage } from "../layout.js";
 import { paths } from "../paths.js";
-import type { PublicTournament } from "../public-data.js";
+import type { PublicAgeGroup, PublicTournament } from "../public-data.js";
 
 export interface PageContext {
   baseUrl: string;
@@ -136,4 +136,9 @@ export function formatDates(start: Date, end: Date): string {
   const sameMonth =
     start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
   return `${day(start, !sameMonth, start.getUTCFullYear() !== end.getUTCFullYear())}–${day(end, true, true)}`;
+}
+
+/** "Cup and Plate", or "Final" in one group then a final (decision 0011). */
+export function knockoutNames(a: PublicAgeGroup): string {
+  return a.brackets.map((b) => b.name).join(" and ") || "knockouts";
 }

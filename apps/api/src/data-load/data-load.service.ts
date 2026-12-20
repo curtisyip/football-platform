@@ -14,7 +14,7 @@ import { ResultsService } from "../results/results.service.js";
 import { StandingsService } from "../results/standings.service.js";
 import { TeamsService } from "../teams/teams.service.js";
 import { TournamentsService } from "../tournaments/tournaments.service.js";
-import { nameKey, type LoadInput, type MatchRow, type ReferenceRow } from "./input.js";
+import { formatFor, nameKey, type LoadInput, type MatchRow, type ReferenceRow } from "./input.js";
 
 /**
  * The one-off data load (C7; decision 0010). It builds a new tournament from the
@@ -93,6 +93,7 @@ export class DataLoadService {
         name,
         teamCap: 16,
         standingsPublic: true,
+        format: formatFor(input.teams, name),
       });
       reports.push(await this.loadAgeGroup(user, tournament, name, input, warnings));
     }

@@ -6,7 +6,10 @@ Save each sheet as CSV (UTF-8) from a spreadsheet. Column names are not case-sen
 
 ## teams.csv (required)
 
-One row per team: exactly 16 per age group, 4 in each of Pools A to D.
+One row per team. The rows of an age group decide its format (decision 0011):
+
+- **One group, then a final:** every team in Pool `A`, 3 to 16 teams. Everyone plays everyone once, then 1st plays 2nd in the final.
+- **Four pools of 4, then the Cup and Plate:** exactly 16 teams, 4 in each of Pools A to D.
 
 | Column | Required | Example |
 |---|---|---|
@@ -24,7 +27,7 @@ One row per match, from the organiser's schedule and results.
 | Column | Required | Notes |
 |---|---|---|
 | `age_group` | yes | |
-| `stage` | yes | `Pool` (or `Pool A`), `Cup` or `Plate` |
+| `stage` | yes | `Pool` (or `Pool A`), `Cup`, `Plate`, or `Final` for the final after one group |
 | `home`, `away` | yes | team names as in teams.csv |
 | `home_goals`, `away_goals` | for a result | leave both empty for a match not played yet |
 | `decided_by` | no | knockouts: `normal`, `extra time` or `penalties` |
@@ -35,7 +38,7 @@ One row per match, from the organiser's schedule and results.
 **How rows are matched:**
 
 - **Pool matches:** by age group, pool and team pair, in either order. A row with home and away the other way round is applied turned round, and the report lists it.
-- **Cup and Plate matches:** by bracket and team pair, once the earlier results have decided who plays. Rows are applied in passes, quarter-finals first, so the order in the file does not matter.
+- **Cup, Plate and final matches:** by bracket and team pair, once the earlier results have decided who plays. Rows are applied in passes, quarter-finals first, so the order in the file does not matter.
 
 ## reference.csv (optional): the correctness gate
 
@@ -44,7 +47,7 @@ The organiser's own results, to compare with ours.
 | Column | Notes |
 |---|---|
 | `age_group` | |
-| `table` | `Pool A` to `Pool D`, or `Final` for positions 1 to 16 |
+| `table` | `Pool A` to `Pool D`, or `Final` for the final placings (1 to 16, or 1 to the group's size) |
 | `position` | 1, 2, ... |
 | `team` | |
 
@@ -76,3 +79,7 @@ DATABASE_URL="$(grep '^DATABASE_URL_UNPOOLED=' .env.local | cut -d= -f2- | tr -d
 - Otherwise it creates a new tournament for the organiser, loads teams and pools, locks each draw (generating the fixtures) and applies the results. Every change is audited as the organiser.
 - It then prints the report and exits 0 if everything matched, or 2 if there are mismatches or differences.
 - Each run adds a new tournament and never changes an earlier one.
+
+## Example: the 2026 Elite Cup
+
+`apps/api/test/fixtures/elite-2026/` holds the real 2026 event in this format: three age groups, each one group then a final. It was built from the event's published results (team and club names and scores only). Walkovers are written as forfeits. Level group matches went to a shoot-out, and Cup Manager records the winner with one extra goal; those rows keep that recorded score and say so in their label. `test/elite-2026.db.test.ts` replays it: every published table and final placing matches. The one row not applied is the Elite Group A & B final, which ended 0-0 with no winner, something our knockouts do not allow (decision 0011).

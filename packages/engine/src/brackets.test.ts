@@ -13,6 +13,7 @@ import {
   parseSource,
   resolveBracket,
   seedingMapProblems,
+  type BracketFixtureState,
   type BracketFixtureTemplate,
   type CascadeFixture,
   type PoolPositions,
@@ -435,7 +436,7 @@ describe("one group, then a final (decision 0011)", () => {
     })),
   });
   const [final] = generateBracketFixtures(group, DEFAULT_SEEDING_MAP, 11);
-  const played = (winner: "home" | "away" | null): CascadeFixture[] => [
+  const played = (winner: "home" | "away" | null): BracketFixtureState[] => [
     {
       code: GROUP_FINAL_CODE,
       home: final?.home ?? { kind: "pool", poolName: "A", position: 1 },

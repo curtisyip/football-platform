@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { getFormat } from "@football/engine";
+import { FORMATS, getFormat } from "@football/engine";
 import {
-  ageGroupInputSchema,
+  ageGroupCreateSchema,
+  ageGroupFormatSchema,
   type AgeGroup,
-  type AgeGroupInput,
+  type AgeGroupCreateInput,
   type TournamentDetail,
 } from "@football/schemas";
 import { useState } from "react";
@@ -37,6 +38,7 @@ export function AgeGroupsSection({ tournament }: { tournament: TournamentDetail 
       {adding && (
         <AgeGroupForm
           idPrefix="new-age-group"
+          chooseFormat
           submitLabel="Add age group"
           pending={change.isPending}
           onCancel={() => setAdding(false)}
@@ -58,11 +60,12 @@ export function AgeGroupsSection({ tournament }: { tournament: TournamentDetail 
                   name: ageGroup.name,
                   teamCap: ageGroup.teamCap,
                   standingsPublic: ageGroup.standingsPublic,
+                  format: ageGroup.format,
                 }}
                 submitLabel="Save age group"
                 pending={change.isPending}
                 onCancel={() => setEditing(null)}
-                onSubmit={(body) =>
+                onSubmit={({ format: _fixed, ...body }) =>
                   change.mutate(
                     { kind: "updateAgeGroup", ageGroupId: ageGroup.id, body },
                     { onSuccess: () => setEditing(null) },
@@ -129,17 +132,25 @@ function AgeGroupRow(props: {
   );
 }
 
+/** Add or edit an age group. The format is chosen when it is added and fixed after (B2). */
 function AgeGroupForm(props: {
   idPrefix: string;
-  defaultValues?: AgeGroupInput;
+  /** Show the format choice: only when adding (decision 0011). */
+  chooseFormat?: boolean;
+  defaultValues?: AgeGroupCreateInput;
   submitLabel: string;
   pending: boolean;
-  onSubmit: (body: AgeGroupInput) => void;
+  onSubmit: (body: AgeGroupCreateInput) => void;
   onCancel: () => void;
 }) {
-  const form = useForm<AgeGroupInput>({
-    resolver: zodResolver(ageGroupInputSchema),
-    defaultValues: props.defaultValues ?? { name: "", teamCap: 16, standingsPublic: true },
+  const form = useForm<AgeGroupCreateInput>({
+    resolver: zodResolver(ageGroupCreateSchema),
+    defaultValues: props.defaultValues ?? {
+      name: "",
+      teamCap: 16,
+      standingsPublic: true,
+      format: "POOLS_4X4_CUP8_PLATE8",
+    },
   });
   const { errors } = form.formState;
   const p = props.idPrefix;
@@ -165,6 +176,17 @@ function AgeGroupForm(props: {
           )}
         </Field>
       </div>
+      {props.chooseFormat && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-sm font-medium">Format</legend>
+          {ageGroupFormatSchema.options.map((id) => (
+            <label key={id} className="flex min-h-11 items-center gap-3 md:min-h-8">
+              <input type="radio" className="size-5" value={id} {...form.register("format")} />
+              {FORMATS[id]?.label ?? id}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <label className="flex min-h-11 items-center gap-3 md:min-h-8">
         <input type="checkbox" className="size-5" {...form.register("standingsPublic")} />
         Show standings on the public site
