@@ -4,6 +4,7 @@ import {
   compareBrackets,
   describeSource,
   finalPlacings,
+  getFormat,
   knockoutWinner,
   parseSource,
   resolveBracket,
@@ -30,6 +31,10 @@ type BracketRow = Prisma.FixtureGetPayload<{ include: typeof DESK_FIXTURE_INCLUD
  * fixtures with results, and its teams' names.
  */
 export async function loadAgeGroupState(db: Db, ageGroupId: string) {
+  const { format } = await db.ageGroup.findUniqueOrThrow({
+    where: { id: ageGroupId },
+    select: { format: true },
+  });
   const poolIds = await db.pool.findMany({
     where: { ageGroupId },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -46,7 +51,13 @@ export async function loadAgeGroupState(db: Db, ageGroupId: string) {
     where: { ageGroupId },
     select: { id: true, name: true },
   });
-  return { ageGroupId, pools, bracket, teamNames: new Map(teams.map((t) => [t.id, t.name])) };
+  return {
+    ageGroupId,
+    format: getFormat(format),
+    pools,
+    bracket,
+    teamNames: new Map(teams.map((t) => [t.id, t.name])),
+  };
 }
 export type AgeGroupState = Awaited<ReturnType<typeof loadAgeGroupState>>;
 
@@ -262,21 +273,22 @@ export function describeClears(state: AgeGroupState, clearIds: readonly string[]
 
 /** The whole bracket view of an age group (E2, E3; decision 0008 §6). */
 export function bracketView(state: AgeGroupState, rules: StandingsRules): AgeGroupBracket {
-  const now = resolved(evaluate(state, { rules }));
+  const evaluated = evaluate(state, { rules });
+  const now = resolved(evaluated);
   const fixtures = bracketDeskFixtures(state, rules);
   return {
     ageGroupId: state.ageGroupId,
     brackets: (["CUP", "PLATE"] as const)
       .map((bracket) => ({
         bracket,
-        name: BRACKET_LABELS[bracket],
+        name: state.format.bracketNames[bracket] ?? BRACKET_LABELS[bracket],
         fixtures: state.bracket
           .filter((f) => f.stage === bracket)
           .flatMap((f) => fixtures.get(f.id) ?? []),
       }))
       .filter((b) => b.fixtures.length > 0),
     placings: state.bracket.length
-      ? finalPlacings(now).map((p) => ({
+      ? finalPlacings(now, state.format, evaluated.positions).map((p) => ({
           position: p.position,
           team: p.teamId ? { id: p.teamId, name: state.teamNames.get(p.teamId) ?? "?" } : null,
         }))

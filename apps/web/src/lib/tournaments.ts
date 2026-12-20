@@ -1,6 +1,7 @@
 import {
   tournamentDetailSchema,
   tournamentSummarySchema,
+  type AgeGroupCreateInput,
   type AgeGroupInput,
   type PitchInput,
   type TournamentRulesInput,
@@ -45,7 +46,7 @@ type Change =
   | { kind: "addPitch"; venueId: string; body: PitchInput }
   | { kind: "updatePitch"; venueId: string; pitchId: string; body: PitchInput }
   | { kind: "deletePitch"; venueId: string; pitchId: string }
-  | { kind: "addAgeGroup"; body: AgeGroupInput }
+  | { kind: "addAgeGroup"; body: AgeGroupCreateInput }
   | { kind: "updateAgeGroup"; ageGroupId: string; body: AgeGroupInput }
   | { kind: "deleteAgeGroup"; ageGroupId: string };
 

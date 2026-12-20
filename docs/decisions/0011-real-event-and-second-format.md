@@ -32,6 +32,21 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 3. **Two tournaments:** the 2026 event is loaded as its own tournament in the new format, and the 4×4 format stays for tournaments that use it.
 4. **The rule differences** (shoot-outs in group play, a final with no winner) are recorded here and not built until the organiser confirms how they should work.
 
+## Results
+
+- **Golden standings:** our engine reproduces all three published group tables (`packages/engine/src/golden/elite-2026-*.json`).
+- **The whole event, replayed through the data load** (`apps/api/test/fixtures/elite-2026`, `test/elite-2026.db.test.ts`):
+  - all 29 teams load and each age group's draw locks in the new format;
+  - each age group gets its group matches and its final (36 + 1, 45 + 1, 45 + 1);
+  - every row matches a generated fixture;
+  - every published table and final placing matches.
+  - The one row not applied is the Elite Group A & B final: 0-0, with no winner (point 6 above).
+- **Pool positions:** a draw position may now run from 1 to 16 (it was 1 to 4).
+- **Format choice:**
+  - The organiser app asks for the format when an age group is added, and the format is fixed after.
+  - The data load treats an age group with every team in Pool A as one group, then a final.
+- **Naming:** the group is shown as "Pool A", and the final as "Final".
+
 ## Revisit when
 
 - The organiser confirms the shoot-out scoring in group play, and whether a final may end without a winner.

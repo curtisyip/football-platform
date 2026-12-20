@@ -72,7 +72,7 @@ describe("database schema rules", () => {
     });
   });
 
-  it("refuses a draw position outside 1 to 4", async () => {
+  it("refuses a draw position outside 1 to 16 (one group holds 16; decision 0011)", async () => {
     await inRollback(async (tx) => {
       const { u9 } = await seed(tx);
       await expect(
@@ -81,7 +81,7 @@ describe("database schema rules", () => {
             teamEntryId: u9.team.id,
             ageGroupId: u9.ageGroup.id,
             poolId: u9.pool.id,
-            position: 5,
+            position: 17,
           },
         }),
       ).rejects.toThrow(/pool_placements_position_check/);

@@ -240,7 +240,7 @@ export class TeamsService {
           });
           position = nextFreePosition(
             taken.map((t) => t.position),
-            getFormat(ageGroup.format).poolSize,
+            getFormat(ageGroup.format).poolSize.max,
           );
           if (position === null) {
             throw new ConflictException(

@@ -3,6 +3,7 @@ import { html } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTeam, PublicTournament } from "../public-data.js";
 import {
+  knockoutNames,
   matchItem,
   matchList,
   ordinal,
@@ -55,7 +56,7 @@ export function renderTeamPage(
 
   const path =
     knockouts.length > 0
-      ? html`<h2>Cup and Plate</h2>${matchList(t.id, knockouts)}`
+      ? html`<h2>${knockoutNames(a)}</h2>${matchList(t.id, knockouts)}`
       : pool && !poolDone && routes.length > 0
         ? html`<h2>Where they could go</h2><ul class="plain">${routes.map(
             (r) =>

@@ -5,6 +5,7 @@ import {
   compareBrackets,
   describeSource,
   finalPlacings,
+  GROUP_FINAL_CODE,
   formatSource,
   generateBracketFixtures,
   knockoutResultProblems,
@@ -12,12 +13,13 @@ import {
   parseSource,
   resolveBracket,
   seedingMapProblems,
+  type BracketFixtureState,
   type BracketFixtureTemplate,
   type CascadeFixture,
   type PoolPositions,
   type SeedingMap,
 } from "./brackets.js";
-import { POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
+import { GROUP_ROUND_ROBIN_FINAL, POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
 
 const FORMAT = POOLS_4X4_CUP8_PLATE8;
 const templates = generateBracketFixtures(FORMAT, DEFAULT_SEEDING_MAP, 25);
@@ -418,5 +420,79 @@ describe("corrections that cascade (E3, E4)", () => {
     expect(bracketCascade({ pools, fixtures }, { pools: swappedA, fixtures }).clearResults).toEqual(
       [],
     );
+  });
+});
+
+describe("one group, then a final (decision 0011)", () => {
+  const group = GROUP_ROUND_ROBIN_FINAL;
+  const names = ["Gold", "FFC", "Ballers", "Project", "AIFC"];
+  const pool = (complete: boolean, tiedFrom?: number): PoolPositions => ({
+    poolName: "A",
+    complete,
+    rows: names.map((teamId, i) => ({
+      teamId,
+      position: tiedFrom !== undefined && i > tiedFrom ? tiedFrom + 1 : i + 1,
+      tied: tiedFrom !== undefined && i >= tiedFrom,
+    })),
+  });
+  const [final] = generateBracketFixtures(group, DEFAULT_SEEDING_MAP, 11);
+  const played = (winner: "home" | "away" | null): BracketFixtureState[] => [
+    {
+      code: GROUP_FINAL_CODE,
+      home: final?.home ?? { kind: "pool", poolName: "A", position: 1 },
+      away: final?.away ?? { kind: "pool", poolName: "A", position: 2 },
+      result: winner ? { winner, homeTeamId: "Gold", awayTeamId: "FFC" } : null,
+    },
+  ];
+
+  it("has one fixture, 1st v 2nd in the group, numbered after the group games", () => {
+    expect(generateBracketFixtures(group, DEFAULT_SEEDING_MAP, 11)).toEqual([
+      {
+        code: "CUP-F",
+        bracket: "CUP",
+        round: 1,
+        sequence: 11,
+        label: "Final",
+        home: { kind: "pool", poolName: "A", position: 1 },
+        away: { kind: "pool", poolName: "A", position: 2 },
+      },
+    ]);
+  });
+
+  it("knows the finalists only once the group is complete", () => {
+    expect(resolveBracket([pool(false)], played(null)).get("CUP-F")).toMatchObject({
+      homeTeamId: null,
+      awayTeamId: null,
+    });
+    expect(resolveBracket([pool(true)], played(null)).get("CUP-F")).toMatchObject({
+      homeTeamId: "Gold",
+      awayTeamId: "FFC",
+    });
+  });
+
+  it("places 1st and 2nd by the final and the rest by the group", () => {
+    const placings = finalPlacings(resolveBracket([pool(true)], played("away")), group, [
+      pool(true),
+    ]);
+    expect(placings).toEqual([
+      { position: 1, teamId: "FFC" },
+      { position: 2, teamId: "Gold" },
+      { position: 3, teamId: "Ballers" },
+      { position: 4, teamId: "Project" },
+      { position: 5, teamId: "AIFC" },
+    ]);
+  });
+
+  it("leaves places open until they are settled", () => {
+    const unplayed = finalPlacings(resolveBracket([pool(true)], played(null)), group, [pool(true)]);
+    expect(unplayed.slice(0, 3).map((p) => p.teamId)).toEqual([null, null, "Ballers"]);
+    const tied = finalPlacings(resolveBracket([pool(true, 3)], played("home")), group, [
+      pool(true, 3),
+    ]);
+    expect(tied.map((p) => p.teamId)).toEqual(["Gold", "FFC", "Ballers", null, null]);
+    const incomplete = finalPlacings(resolveBracket([pool(false)], played(null)), group, [
+      pool(false),
+    ]);
+    expect(incomplete.every((p) => p.teamId === null)).toBe(true);
   });
 });

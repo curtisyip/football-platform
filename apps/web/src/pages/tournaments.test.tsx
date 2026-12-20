@@ -201,6 +201,7 @@ describe("age groups (B2, B4)", () => {
     await user.type(screen.getByLabelText("Name, e.g. U10"), "U10");
     expect(screen.getByLabelText("Team cap")).toHaveValue(16);
     expect(screen.getByLabelText("Show standings on the public site")).toBeChecked();
+    expect(screen.getByLabelText(/^16 teams: 4 pools of 4/)).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Add age group" }));
 
     expect(await screen.findByRole("link", { name: "U10" })).toHaveAttribute(
@@ -214,6 +215,43 @@ describe("age groups (B2, B4)", () => {
       name: "U10",
       teamCap: 16,
       standingsPublic: true,
+      format: "POOLS_4X4_CUP8_PLATE8",
+    });
+  });
+
+  it("adds an age group in one group, then a final (decision 0011)", async () => {
+    const fetchMock = stubApi({
+      "GET /api/auth/me": me,
+      [`GET /api/tournaments/${ID}`]: json(200, DETAIL),
+      [`POST /api/tournaments/${ID}/age-groups`]: json(201, {
+        ...DETAIL,
+        ageGroups: [
+          {
+            ...AGE_GROUP,
+            name: "Elite Group D",
+            teamCap: 10,
+            format: "GROUP_ROUND_ROBIN_FINAL",
+            pools: [{ id: AGE_GROUP.pools[0]?.id, name: "A" }],
+          },
+        ],
+      }),
+    });
+    renderAt(`/tournaments/${ID}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add age group" }));
+    await user.type(screen.getByLabelText("Name, e.g. U10"), "Elite Group D");
+    await user.clear(screen.getByLabelText("Team cap"));
+    await user.type(screen.getByLabelText("Team cap"), "10");
+    await user.click(screen.getByLabelText(/^One group of 3 to 16/));
+    await user.click(screen.getByRole("button", { name: "Add age group" }));
+
+    expect(await screen.findByText(/0 of 10 teams · Pools A ·/)).toBeInTheDocument();
+    expect(screen.getByText(/^One group of 3 to 16/)).toBeInTheDocument();
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${ID}/age-groups`)).toEqual({
+      name: "Elite Group D",
+      teamCap: 10,
+      standingsPublic: true,
+      format: "GROUP_ROUND_ROBIN_FINAL",
     });
   });
 

@@ -2,10 +2,10 @@ import { z } from "zod";
 import { idSchema, nameSchema } from "./common.js";
 
 /** Formats the API accepts. Each must have a definition in @football/engine's FORMATS. */
-export const ageGroupFormatSchema = z.enum(["POOLS_4X4_CUP8_PLATE8"]);
+export const ageGroupFormatSchema = z.enum(["POOLS_4X4_CUP8_PLATE8", "GROUP_ROUND_ROBIN_FINAL"]);
 export type AgeGroupFormatId = z.infer<typeof ageGroupFormatSchema>;
 
-/** Create or edit an age group (B2, B4). The format is fixed once created. */
+/** Edit an age group (B2, B4). The format is fixed once created. */
 export const ageGroupInputSchema = z.object({
   name: nameSchema(40),
   teamCap: z.coerce
@@ -19,6 +19,13 @@ export const ageGroupInputSchema = z.object({
 });
 export type AgeGroupInput = z.input<typeof ageGroupInputSchema>;
 export type AgeGroupDetails = z.output<typeof ageGroupInputSchema>;
+
+/** Create an age group: its details and its format (decision 0011). */
+export const ageGroupCreateSchema = ageGroupInputSchema.extend({
+  format: ageGroupFormatSchema.default("POOLS_4X4_CUP8_PLATE8"),
+});
+export type AgeGroupCreateInput = z.input<typeof ageGroupCreateSchema>;
+export type AgeGroupCreate = z.output<typeof ageGroupCreateSchema>;
 
 export const poolSchema = z.object({ id: idSchema, name: z.string() });
 export type Pool = z.infer<typeof poolSchema>;

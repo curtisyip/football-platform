@@ -2,7 +2,14 @@ import type { DeskFixture } from "@football/schemas";
 import { html, type SafeHtml } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicPool, PublicTournament } from "../public-data.js";
-import { matchList, ordinal, shell, standingsTable, type PageContext } from "./shared.js";
+import {
+  knockoutNames,
+  matchList,
+  ordinal,
+  shell,
+  standingsTable,
+  type PageContext,
+} from "./shared.js";
 
 /** A pool as a table when standings are public, otherwise its teams in draw order (J6). */
 function poolSummary(t: PublicTournament, a: PublicAgeGroup, pool: PublicPool): SafeHtml {
@@ -42,7 +49,7 @@ ${
 }`;
   return shell(ctx, t, {
     title: a.name,
-    description: `${a.name} at ${t.name}: pools, results${a.standingsPublic ? ", standings" : ""} and the Cup and Plate.`,
+    description: `${a.name} at ${t.name}: pools, results${a.standingsPublic ? ", standings" : ""} and the ${knockoutNames(a)}.`,
     crumbs: [{ label: a.name, href: paths.ageGroup(t.id, a.id) }],
     body,
   });
@@ -68,7 +75,7 @@ export function renderPoolPage(
   });
 }
 
-/** The Cup or the Plate (J1, J2), round by round, with placeholders until teams are known. */
+/** The Cup, the Plate or the final (J1, J2), round by round, with placeholders until teams are known. */
 export function renderBracketPage(
   ctx: PageContext,
   t: PublicTournament,
@@ -77,10 +84,14 @@ export function renderBracketPage(
 ): string | null {
   const b = a.brackets.find((x) => x.bracket === which);
   if (!b) return null;
-  const body = html`<div class="cols">${ROUNDS.map(
-    (r) =>
-      html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => f.label.replace(`${b.name} `, ""))}</section>`,
-  )}</div>`;
+  // One group then a final (decision 0011) has a single match: no rounds to lay out.
+  const body =
+    b.fixtures.length === 1
+      ? matchList(t.id, b.fixtures)
+      : html`<div class="cols">${ROUNDS.map(
+          (r) =>
+            html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => f.label.replace(`${b.name} `, ""))}</section>`,
+        )}</div>`;
   return shell(ctx, t, {
     title: `${a.name} ${b.name}`,
     description: `${a.name} ${b.name} at ${t.name}.`,

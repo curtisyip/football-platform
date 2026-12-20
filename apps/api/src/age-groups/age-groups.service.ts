@@ -3,6 +3,7 @@ import { getFormat } from "@football/engine";
 import type {
   AgeGroupChangeResult,
   AgeGroupDetail,
+  AgeGroupCreate,
   AgeGroupDetails,
   CurrentUser,
   TournamentDetail,
@@ -15,7 +16,6 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { TournamentsService } from "../tournaments/tournaments.service.js";
 
 type Tx = Prisma.TransactionClient;
-const FORMAT = "POOLS_4X4_CUP8_PLATE8";
 
 /**
  * Age groups (B2, B4). Creating one also creates its pools from the format definition
@@ -137,9 +137,10 @@ export class AgeGroupsService {
     return { ageGroup: await this.getDetail(user, tournamentId, ageGroupId), warnings };
   }
 
-  add(user: CurrentUser, tournamentId: string, input: AgeGroupDetails): Promise<TournamentDetail> {
+  /** Adds an age group in the format chosen (B2; decision 0011), with its empty pools. */
+  add(user: CurrentUser, tournamentId: string, input: AgeGroupCreate): Promise<TournamentDetail> {
     return this.tournaments.change(user, tournamentId, duplicate(input.name), async (tx) => {
-      const format = getFormat(FORMAT);
+      const format = getFormat(input.format);
       const last = await tx.ageGroup.aggregate({
         where: { tournamentId },
         _max: { sortOrder: true },
@@ -148,7 +149,6 @@ export class AgeGroupsService {
         data: {
           tournamentId,
           ...input,
-          format: FORMAT,
           sortOrder: (last._max.sortOrder ?? -1) + 1,
           pools: {
             create: format.poolNames.map((name, index) => ({ name, sortOrder: index })),

@@ -97,17 +97,23 @@ export function generatePoolFixtures(pools: readonly PoolForFixtures[]): Generat
 }
 
 /**
- * Why a draw cannot be locked yet: each pool must hold exactly `poolSize` confirmed teams.
- * An empty list means it is ready. These are blocks, not warnings: the generator needs them.
+ * Why a draw cannot be locked yet: each pool must hold between `size.min` and `size.max`
+ * confirmed teams (exactly 4 in four pools of 4; 3 to 16 in one group), and every
+ * confirmed team must be placed. An empty list means it is ready. These are blocks, not
+ * warnings: the generator needs them.
  */
 export function drawLockProblems(
   pools: readonly { poolName: string; teamCount: number }[],
-  poolSize: number,
+  size: { min: number; max: number },
   unplacedTeams: number,
 ): string[] {
   const problems = pools
-    .filter((pool) => pool.teamCount !== poolSize)
-    .map((pool) => `Pool ${pool.poolName} has ${pool.teamCount} of ${poolSize} teams.`);
+    .filter((pool) => pool.teamCount < size.min || pool.teamCount > size.max)
+    .map((pool) =>
+      size.min === size.max
+        ? `Pool ${pool.poolName} has ${pool.teamCount} of ${size.min} teams.`
+        : `Pool ${pool.poolName} has ${pool.teamCount} ${pool.teamCount === 1 ? "team" : "teams"}; it needs ${size.min} to ${size.max}.`,
+    );
   if (unplacedTeams > 0) {
     problems.push(
       `${unplacedTeams} confirmed ${unplacedTeams === 1 ? "team is" : "teams are"} not in a pool.`,

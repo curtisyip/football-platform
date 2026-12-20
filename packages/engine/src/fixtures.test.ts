@@ -140,7 +140,7 @@ describe("generatePoolFixtures (E1)", () => {
 describe("drawLockProblems (D4)", () => {
   it("is empty when every pool is full and every team is placed", () => {
     const full = ["A", "B", "C", "D"].map((poolName) => ({ poolName, teamCount: 4 }));
-    expect(drawLockProblems(full, 4, 0)).toEqual([]);
+    expect(drawLockProblems(full, { min: 4, max: 4 }, 0)).toEqual([]);
   });
 
   it("lists short and overfull pools and unplaced teams", () => {
@@ -151,7 +151,7 @@ describe("drawLockProblems (D4)", () => {
           { poolName: "B", teamCount: 3 },
           { poolName: "C", teamCount: 0 },
         ],
-        4,
+        { min: 4, max: 4 },
         1,
       ),
     ).toEqual([
@@ -159,6 +159,18 @@ describe("drawLockProblems (D4)", () => {
       "Pool C has 0 of 4 teams.",
       "1 confirmed team is not in a pool.",
     ]);
-    expect(drawLockProblems([], 4, 2)).toEqual(["2 confirmed teams are not in a pool."]);
+    expect(drawLockProblems([], { min: 4, max: 4 }, 2)).toEqual([
+      "2 confirmed teams are not in a pool.",
+    ]);
+  });
+
+  it("takes one group of 3 to 16 (decision 0011)", () => {
+    const group = (teamCount: number) =>
+      drawLockProblems([{ poolName: "A", teamCount }], { min: 3, max: 16 }, 0);
+    expect(group(3)).toEqual([]);
+    expect(group(9)).toEqual([]);
+    expect(group(16)).toEqual([]);
+    expect(group(2)).toEqual(["Pool A has 2 teams; it needs 3 to 16."]);
+    expect(group(17)).toEqual(["Pool A has 17 teams; it needs 3 to 16."]);
   });
 });
