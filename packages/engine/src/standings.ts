@@ -27,8 +27,24 @@ export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
   "goals-against": "Fewest goals conceded",
 };
 
+/**
+ * A level pool match settled by a shoot-out (decision 0011 §4): points for the shoot-out
+ * winner and loser, and whether the winner is also counted one extra goal, as Cup Manager
+ * records it (0-0 and a shoot-out counts as 1-0).
+ */
+export interface ShootOutRules {
+  win: number;
+  loss: number;
+  winnerGoal: boolean;
+}
+
+/** The 2026 Elite Cup's scoring, confirmed by the organiser (decision 0011 §4). */
+export const DEFAULT_SHOOT_OUT_RULES: ShootOutRules = { win: 3, loss: 0, winnerGoal: true };
+
 export interface StandingsRules {
   points: { win: number; draw: number; loss: number };
+  /** How a pool match settled by a shoot-out scores; the default when left out. */
+  shootOut?: ShootOutRules;
   /** Applied after points, in order. A manual decision is always the last resort (H2). */
   tiebreakers: readonly Tiebreaker[];
   /** Restart head-to-head among teams still level after a partial split (H1). */
@@ -70,6 +86,14 @@ export function standingsRulesProblems(rules: StandingsRules): string[] {
   } else if (!(win > draw && draw >= loss)) {
     problems.push("A win must be worth more than a draw, and a draw at least as much as a loss.");
   }
+  if (rules.shootOut) {
+    const { win: soWin, loss: soLoss } = rules.shootOut;
+    if (![soWin, soLoss].every((n) => Number.isInteger(n) && n >= 0 && n <= 10)) {
+      problems.push("Shoot-out points must be whole numbers from 0 to 10.");
+    } else if (soWin <= soLoss) {
+      problems.push("A shoot-out win must be worth more than a shoot-out loss.");
+    }
+  }
   if (rules.tiebreakers.length === 0) problems.push("Choose at least one tiebreaker.");
   if (new Set(rules.tiebreakers).size !== rules.tiebreakers.length) {
     problems.push("Each tiebreaker can be used once.");
@@ -80,11 +104,18 @@ export function standingsRulesProblems(rules: StandingsRules): string[] {
   return problems;
 }
 
+/** A pool match's score; a level one may name the shoot-out winner (decision 0011 §4). */
+export interface PoolResult {
+  homeGoals: number;
+  awayGoals: number;
+  shootOutWinner?: "home" | "away" | null;
+}
+
 export interface PoolFixtureResult {
   homeTeamId: string;
   awayTeamId: string;
   /** null until the match is finished; unfinished matches do not count. */
-  result: { homeGoals: number; awayGoals: number } | null;
+  result: PoolResult | null;
 }
 
 /** The organiser's order for teams still level after every tiebreaker (H2). */
@@ -103,8 +134,10 @@ export interface StandingsRow {
   /** What placed this team apart from the teams level with it; null while tied. */
   separatedBy: SeparatedBy | null;
   played: number;
+  /** Includes shoot-outs won (decision 0011 §4). */
   won: number;
   drawn: number;
+  /** Includes shoot-outs lost. */
   lost: number;
   goalsFor: number;
   goalsAgainst: number;
@@ -129,7 +162,14 @@ interface Record_ {
   goalsAgainst: number;
 }
 
-type Played = { home: string; away: string; homeGoals: number; awayGoals: number };
+/** Goals as they count, with the shoot-out winner's extra goal when the rules add one. */
+type Played = {
+  home: string;
+  away: string;
+  homeGoals: number;
+  awayGoals: number;
+  shootOutWinner: "home" | "away" | null;
+};
 
 /** One block of the final order: one team, or several still level. */
 interface Block {
@@ -154,6 +194,7 @@ export function computeStandings(input: {
   if (members.size !== teamIds.length) throw new Error("A team is listed twice in the pool.");
   const problems = standingsRulesProblems(rules);
   if (problems.length > 0) throw new Error(problems.join(" "));
+  const shootOut = rules.shootOut ?? DEFAULT_SHOOT_OUT_RULES;
 
   const played: Played[] = [];
   for (const f of fixtures) {
@@ -166,11 +207,33 @@ export function computeStandings(input: {
     if (![homeGoals, awayGoals].every((g) => Number.isInteger(g) && g >= 0)) {
       throw new Error("Goals must be whole numbers, 0 or more.");
     }
-    played.push({ home: f.homeTeamId, away: f.awayTeamId, homeGoals, awayGoals });
+    const shootOutWinner = f.result.shootOutWinner ?? null;
+    if (shootOutWinner && homeGoals !== awayGoals) {
+      throw new Error("Only a level match goes to a shoot-out.");
+    }
+    const extra = shootOutWinner && shootOut.winnerGoal ? 1 : 0;
+    played.push({
+      home: f.homeTeamId,
+      away: f.awayTeamId,
+      homeGoals: homeGoals + (shootOutWinner === "home" ? extra : 0),
+      awayGoals: awayGoals + (shootOutWinner === "away" ? extra : 0),
+      shootOutWinner,
+    });
   }
 
-  const recordOf = (teamId: string, among: ReadonlySet<string> | null): Record_ => {
-    const r: Record_ = { played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0 };
+  /** Won and lost include shoot-outs; the shoot-out counts say how many, for points. */
+  type Tally = Record_ & { shootOutsWon: number; shootOutsLost: number };
+  const recordOf = (teamId: string, among: ReadonlySet<string> | null): Tally => {
+    const r: Tally = {
+      played: 0,
+      won: 0,
+      drawn: 0,
+      lost: 0,
+      goalsFor: 0,
+      goalsAgainst: 0,
+      shootOutsWon: 0,
+      shootOutsLost: 0,
+    };
     for (const m of played) {
       if (among && !(among.has(m.home) && among.has(m.away))) continue;
       const side = m.home === teamId ? "home" : m.away === teamId ? "away" : null;
@@ -180,16 +243,26 @@ export function computeStandings(input: {
       r.played += 1;
       r.goalsFor += scored;
       r.goalsAgainst += conceded;
-      if (scored > conceded) r.won += 1;
+      if (m.shootOutWinner === side) {
+        r.won += 1;
+        r.shootOutsWon += 1;
+      } else if (m.shootOutWinner) {
+        r.lost += 1;
+        r.shootOutsLost += 1;
+      } else if (scored > conceded) r.won += 1;
       else if (scored === conceded) r.drawn += 1;
       else r.lost += 1;
     }
     return r;
   };
-  const pointsOf = (r: Record_) =>
-    r.won * rules.points.win + r.drawn * rules.points.draw + r.lost * rules.points.loss;
+  const pointsOf = (r: Tally) =>
+    (r.won - r.shootOutsWon) * rules.points.win +
+    r.shootOutsWon * shootOut.win +
+    r.drawn * rules.points.draw +
+    (r.lost - r.shootOutsLost) * rules.points.loss +
+    r.shootOutsLost * shootOut.loss;
   const overall = new Map(teamIds.map((id) => [id, recordOf(id, null)]));
-  const overallOf = (id: string): Record_ => overall.get(id) ?? recordOf(id, null);
+  const overallOf = (id: string): Tally => overall.get(id) ?? recordOf(id, null);
 
   /** Higher is better for every criterion. */
   const value = (criterion: Tiebreaker, teamId: string, among: ReadonlySet<string>): number => {
@@ -280,7 +353,12 @@ export function computeStandings(input: {
         position,
         tied,
         separatedBy: tied ? null : block.separatedBy,
-        ...r,
+        played: r.played,
+        won: r.won,
+        drawn: r.drawn,
+        lost: r.lost,
+        goalsFor: r.goalsFor,
+        goalsAgainst: r.goalsAgainst,
         goalDifference: r.goalsFor - r.goalsAgainst,
         points: pointsOf(r),
       });
