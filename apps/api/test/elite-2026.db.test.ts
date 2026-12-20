@@ -69,11 +69,11 @@ describe("the 2026 Elite Cup replayed (C7; decision 0011)", () => {
     for (const a of report.ageGroups) expect(a.differences).toEqual([]);
     expect(ageGroup("Elite Group C")?.referenceChecked).toBe(10 + 10);
     expect(ageGroup("Elite Group D")?.referenceChecked).toBe(10 + 10);
-    // A & B: no 1st and 2nd in the reference, because its final had no winner (below).
+    // A & B: no 1st and 2nd in the reference: its final shows no winner, an incomplete result (below).
     expect(ageGroup("Elite Group A & B")?.referenceChecked).toBe(9 + 7);
   });
 
-  it("applies every result but the A & B final, which ended 0-0 with no winner", () => {
+  it("applies every result but the A & B final, shown 0-0 with no winner (incomplete)", () => {
     expect(ageGroup("Elite Group C")?.resultsApplied).toBe(46);
     expect(ageGroup("Elite Group D")?.resultsApplied).toBe(46);
     expect(ageGroup("Elite Group A & B")?.resultsApplied).toBe(36);
