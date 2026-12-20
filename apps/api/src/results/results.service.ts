@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { compareStandings, knockoutResultProblems } from "@football/engine";
+import { compareStandings, knockoutResultProblems, poolResultProblems } from "@football/engine";
 import type {
   CurrentUser,
   DeskFixture,
@@ -33,7 +33,7 @@ import {
   type Scenario,
 } from "./age-group-state.js";
 import { DESK_FIXTURE_INCLUDE, loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
-import { loadPool, standingsOf, teamNames } from "./pool-standings.js";
+import { loadPool, poolResultOf, standingsOf, teamNames } from "./pool-standings.js";
 
 type Tx = Prisma.TransactionClient;
 const FIXTURE_NOT_FOUND = "Match not found.";
@@ -76,7 +76,12 @@ export class ResultsService {
       for (const [id, f] of bracketDeskFixtures(state, rules)) bracket.set(id, f);
     }
     return {
-      tournament: { id: t.id, name: t.name, forfeitGoals: t.forfeitGoals },
+      tournament: {
+        id: t.id,
+        name: t.name,
+        forfeitGoals: t.forfeitGoals,
+        poolShootOuts: t.poolShootOuts,
+      },
       access: t.access,
       ageGroups,
       fixtures: fixtures.map((f) => bracket.get(f.id) ?? toDeskFixture(f)),
@@ -121,7 +126,7 @@ export class ResultsService {
         }
 
         const before = fixture.result ? toResult(fixture.result) : null;
-        const planned = plan(state, fixture, input.change, t.forfeitGoals, rules);
+        const planned = plan(state, fixture, input.change, t, rules);
         if (input.change.kind === "clear" && !before) {
           throw new ConflictException("This match has no result to clear.");
         }
@@ -204,7 +209,7 @@ export class ResultsService {
       }
       const rules = standingsRules(t);
       const state = await loadAgeGroupState(tx, fixture.ageGroupId);
-      const planned = plan(state, fixture, change, t.forfeitGoals, rules);
+      const planned = plan(state, fixture, change, t, rules);
       const cascade = cascadeOf(state, { rules }, planned.scenario);
 
       let poolName: string | null = null;
@@ -219,7 +224,7 @@ export class ResultsService {
           standingsOf(pool, rules, {
             override: {
               fixtureId,
-              result: after ? { homeGoals: after.homeGoals, awayGoals: after.awayGoals } : null,
+              result: after ? poolResultOf(after) : null,
             },
           }),
         );
@@ -374,11 +379,11 @@ function plan(
   state: AgeGroupState,
   fixture: { id: string; stage: string; label: string },
   change: ResultChange,
-  forfeitGoals: number,
+  tournament: { forfeitGoals: number; poolShootOuts: boolean },
   rules: Scenario["rules"],
 ): { after: Result | null; recordedTeams: [string, string] | null; scenario: Scenario } {
   const knockout = fixture.stage !== "POOL";
-  const after = resultFor(change, forfeitGoals, knockout);
+  const after = resultFor(change, tournament, knockout);
   if (!knockout) {
     return {
       after,
@@ -408,16 +413,32 @@ function plan(
 }
 
 /** The result a change asks for; null for clearing. A forfeit uses the forfeit score. */
-function resultFor(change: ResultChange, forfeitGoals: number, knockout: boolean): Result | null {
+function resultFor(
+  change: ResultChange,
+  { forfeitGoals, poolShootOuts }: { forfeitGoals: number; poolShootOuts: boolean },
+  knockout: boolean,
+): Result | null {
   switch (change.kind) {
     case "score": {
-      const decidedBy = change.decidedBy ?? (knockout ? "NORMAL" : null);
+      const penalties = change.homePenalties != null || change.awayPenalties != null;
+      let decidedBy = change.decidedBy ?? (knockout ? "NORMAL" : null);
       if (!knockout) {
-        if (change.decidedBy || change.homePenalties != null || change.awayPenalties != null) {
-          throw new BadRequestException(
-            "Extra time and penalties are recorded only in knockout matches.",
-          );
+        // A pool shoot-out is stored as decided on penalties (decision 0011 §4).
+        const problems = poolResultProblems(
+          {
+            homeGoals: change.homeGoals,
+            awayGoals: change.awayGoals,
+            extraTime: change.decidedBy === "EXTRA_TIME",
+            homePenalties: change.homePenalties ?? null,
+            awayPenalties: change.awayPenalties ?? null,
+          },
+          poolShootOuts,
+        );
+        if (problems.length === 0 && change.decidedBy && !poolShootOuts) {
+          problems.push("Extra time and penalties are recorded only in knockout matches.");
         }
+        if (problems.length > 0) throw new BadRequestException(problems.join(" "));
+        decidedBy = penalties ? "PENALTIES" : null;
       } else {
         const problems = knockoutResultProblems({
           outcome: "played",

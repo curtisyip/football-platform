@@ -25,6 +25,7 @@ const DETAIL = {
       "goals-for",
     ],
     reapplyHeadToHead: true,
+    shootOuts: { enabled: false, win: 3, loss: 0, winnerGoal: true },
     forfeitGoals: 3,
     seeding: {
       cup: [

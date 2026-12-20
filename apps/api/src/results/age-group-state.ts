@@ -11,6 +11,7 @@ import {
   type CascadeFixture,
   type CascadeOutcome,
   type PoolPositions,
+  type PoolResult,
   type ResolvedBracket,
   type ResolvedFixture,
   type Standings,
@@ -65,7 +66,7 @@ export type AgeGroupState = Awaited<ReturnType<typeof loadAgeGroupState>>;
 export interface Scenario {
   rules: StandingsRules;
   /** A pool fixture's result replaced (null: cleared). */
-  poolResult?: { fixtureId: string; result: { homeGoals: number; awayGoals: number } | null };
+  poolResult?: { fixtureId: string; result: PoolResult | null };
   /** A tie decision replaced or added in one pool. */
   decision?: { poolId: string; setKey: string; order: readonly string[] };
   /** A knockout fixture's result replaced, entered for the teams now in it. */

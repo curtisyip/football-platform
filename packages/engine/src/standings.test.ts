@@ -4,6 +4,7 @@ import {
   computeStandings,
   DEFAULT_STANDINGS_RULES,
   HEAD_TO_HEAD_FIRST,
+  poolResultProblems,
   standingsRulesProblems,
   TIEBREAKERS,
   type PoolFixtureResult,
@@ -435,6 +436,45 @@ describe("shoot-outs in pool matches (decision 0011 §4)", () => {
     expect(
       standingsRulesProblems(rules({ shootOut: { win: 11, loss: 0, winnerGoal: true } })),
     ).toEqual(["Shoot-out points must be whole numbers from 0 to 10."]);
+  });
+});
+
+describe("pool match scores (G3; decision 0011 §4)", () => {
+  const score = (
+    h: number,
+    a: number,
+    pens: [number, number] | null = null,
+    extraTime = false,
+  ) => ({
+    homeGoals: h,
+    awayGoals: a,
+    extraTime,
+    homePenalties: pens?.[0] ?? null,
+    awayPenalties: pens?.[1] ?? null,
+  });
+
+  it("takes a plain score, level or not, without shoot-outs", () => {
+    expect(poolResultProblems(score(1, 1), false)).toEqual([]);
+    expect(poolResultProblems(score(1, 1, [4, 3]), false)).toEqual([
+      "Extra time and penalties are recorded only in knockout matches.",
+    ]);
+  });
+
+  it("needs the shoot-out score for a level match with shoot-outs", () => {
+    expect(poolResultProblems(score(2, 1), true)).toEqual([]);
+    expect(poolResultProblems(score(1, 1, [4, 3]), true)).toEqual([]);
+    expect(poolResultProblems(score(1, 1), true)).toEqual([
+      "A level pool match goes to a shoot-out: enter the shoot-out score.",
+    ]);
+    expect(poolResultProblems(score(1, 1, [3, 3]), true)).toEqual([
+      "A penalty shoot-out cannot end level.",
+    ]);
+    expect(poolResultProblems(score(2, 1, [4, 3]), true)).toEqual([
+      "Only a level match goes to a shoot-out.",
+    ]);
+    expect(poolResultProblems(score(1, 1, [4, 3], true), true)).toEqual([
+      "Pool matches have no extra time: a level match goes to a shoot-out.",
+    ]);
   });
 });
 

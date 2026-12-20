@@ -38,6 +38,13 @@ export const tournamentRulesSchema = z
     points: z.object({ win: pointsSchema, draw: pointsSchema, loss: pointsSchema }),
     tiebreakers: z.array(tiebreakerSchema).min(1, "Choose at least one tiebreaker."),
     reapplyHeadToHead: z.boolean(),
+    /** A level pool match goes to a shoot-out (decision 0011 §4). */
+    shootOuts: z.object({
+      enabled: z.boolean(),
+      win: pointsSchema,
+      loss: pointsSchema,
+      winnerGoal: z.boolean(),
+    }),
     forfeitGoals: z.coerce
       .number("Enter a number.")
       .int("Enter a whole number.")
@@ -52,6 +59,10 @@ export const tournamentRulesSchema = z
   .refine((r) => r.points.draw >= r.points.loss, {
     message: "A draw must be worth at least as much as a loss.",
     path: ["points", "draw"],
+  })
+  .refine((r) => r.shootOuts.win > r.shootOuts.loss, {
+    message: "A shoot-out win must be worth more than a shoot-out loss.",
+    path: ["shootOuts", "win"],
   })
   .refine((r) => new Set(r.tiebreakers).size === r.tiebreakers.length, {
     message: "Each tiebreaker can be used once.",

@@ -118,6 +118,39 @@ export interface PoolFixtureResult {
   result: PoolResult | null;
 }
 
+/**
+ * Problems with a pool match's score, in plain language (G3; decision 0011 §4). Without
+ * shoot-outs a pool match is just a score. With them, a level match needs the shoot-out
+ * score, which cannot end level, and a match with a winner has none.
+ */
+export function poolResultProblems(
+  score: {
+    homeGoals: number;
+    awayGoals: number;
+    extraTime: boolean;
+    homePenalties: number | null;
+    awayPenalties: number | null;
+  },
+  shootOuts: boolean,
+): string[] {
+  const hasPenalties = score.homePenalties != null || score.awayPenalties != null;
+  if (!shootOuts) {
+    return score.extraTime || hasPenalties
+      ? ["Extra time and penalties are recorded only in knockout matches."]
+      : [];
+  }
+  if (score.extraTime)
+    return ["Pool matches have no extra time: a level match goes to a shoot-out."];
+  if (score.homeGoals !== score.awayGoals) {
+    return hasPenalties ? ["Only a level match goes to a shoot-out."] : [];
+  }
+  if (score.homePenalties == null || score.awayPenalties == null) {
+    return ["A level pool match goes to a shoot-out: enter the shoot-out score."];
+  }
+  if (score.homePenalties === score.awayPenalties) return ["A penalty shoot-out cannot end level."];
+  return [];
+}
+
 /** The organiser's order for teams still level after every tiebreaker (H2). */
 export interface TieDecision {
   order: readonly string[];

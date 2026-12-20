@@ -1,5 +1,6 @@
 import {
   DEFAULT_SEEDING_MAP,
+  DEFAULT_SHOOT_OUT_RULES,
   DEFAULT_STANDINGS_RULES,
   POOLS_4X4_CUP8_PLATE8,
   TIEBREAKER_LABELS,
@@ -28,7 +29,8 @@ const selectClass =
 /**
  * The rule set (B3): points, tiebreaker order and whether head-to-head is reapplied among
  * teams still level (H1; decision 0006), the forfeit score (G3; decision 0007) and the
- * pool-to-bracket seeding map (E5; decision 0008 §2).
+ * pool-to-bracket seeding map (E5; decision 0008 §2), and shoot-outs for level pool
+ * matches (decision 0011 §4).
  * A manual decision is always the last tiebreaker.
  */
 export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
@@ -52,6 +54,11 @@ export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
         <div className="flex flex-col gap-2 text-sm">
           <p>
             Win {rules.points.win}, draw {rules.points.draw}, loss {rules.points.loss} points.
+          </p>
+          <p>
+            {rules.shootOuts.enabled
+              ? `A level pool match goes to a shoot-out: ${rules.shootOuts.win} points to the winner, ${rules.shootOuts.loss} to the loser${rules.shootOuts.winnerGoal ? ", and the winner is counted one extra goal" : ""}.`
+              : "Pool matches can end level (a draw)."}
           </p>
           <p>A forfeit counts as {rules.forfeitGoals}-0 to the other team.</p>
           <p>Teams level on points are separated by:</p>
@@ -98,6 +105,12 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
   const [order, setOrder] = useState<TiebreakerId[]>([...props.rules.tiebreakers]);
   const [reapply, setReapply] = useState(props.rules.reapplyHeadToHead);
   const [forfeitGoals, setForfeitGoals] = useState(String(props.rules.forfeitGoals));
+  const [shootOuts, setShootOuts] = useState({
+    enabled: props.rules.shootOuts.enabled,
+    win: String(props.rules.shootOuts.win),
+    loss: String(props.rules.shootOuts.loss),
+    winnerGoal: props.rules.shootOuts.winnerGoal,
+  });
   const [seeding, setSeeding] = useState<SeedingMapInput>(copySeeding(props.rules.seeding));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const unused = TIEBREAKERS.filter((t) => !order.includes(t));
@@ -115,6 +128,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
       points,
       tiebreakers: order,
       reapplyHeadToHead: reapply,
+      shootOuts,
       forfeitGoals,
       seeding,
     });
@@ -140,6 +154,12 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
     setOrder([...DEFAULT_STANDINGS_RULES.tiebreakers]);
     setReapply(DEFAULT_STANDINGS_RULES.reapplyHeadToHead);
     setForfeitGoals(String(DEFAULT_FORFEIT_GOALS));
+    setShootOuts({
+      enabled: false,
+      win: String(DEFAULT_SHOOT_OUT_RULES.win),
+      loss: String(DEFAULT_SHOOT_OUT_RULES.loss),
+      winnerGoal: DEFAULT_SHOOT_OUT_RULES.winnerGoal,
+    });
     setSeeding(copySeeding(DEFAULT_SEEDING_MAP));
     setErrors({});
   };
@@ -241,6 +261,53 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
         />
         <span>Apply head-to-head again to teams still level after a partial split</span>
       </label>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium">Level pool matches</legend>
+        <label className="flex min-h-11 items-center gap-3 md:min-h-0">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={shootOuts.enabled}
+            onChange={(e) => setShootOuts({ ...shootOuts, enabled: e.target.checked })}
+          />
+          <span>A level pool match goes to a penalty shoot-out (no draws)</span>
+        </label>
+        {shootOuts.enabled && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {(["win", "loss"] as const).map((key) => (
+                <Field
+                  key={key}
+                  id={`shoot-out-${key}`}
+                  label={`For a shoot-out ${key}`}
+                  error={errors[`shootOuts.${key}`]}
+                >
+                  {(aria) => (
+                    <Input
+                      {...aria}
+                      inputMode="numeric"
+                      value={shootOuts[key]}
+                      onChange={(e) => setShootOuts({ ...shootOuts, [key]: e.target.value })}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
+            <label className="flex min-h-11 items-center gap-3 md:min-h-0">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={shootOuts.winnerGoal}
+                onChange={(e) => setShootOuts({ ...shootOuts, winnerGoal: e.target.checked })}
+              />
+              <span>
+                Count the shoot-out winner one extra goal (0-0 counts as 1-0, as Cup Manager does)
+              </span>
+            </label>
+          </>
+        )}
+      </fieldset>
 
       <Field
         id="forfeit-goals"

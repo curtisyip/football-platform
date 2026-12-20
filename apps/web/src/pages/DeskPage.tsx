@@ -65,6 +65,7 @@ export function DeskPage() {
       tournamentId={tournamentId}
       fixture={f}
       forfeitGoals={view.tournament.forfeitGoals}
+      poolShootOuts={view.tournament.poolShootOuts}
       entry={saves.entries[f.id]}
       open={open === f.id}
       onOpen={() => setOpen(f.id)}

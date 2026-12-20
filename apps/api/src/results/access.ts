@@ -35,9 +35,17 @@ export function standingsRules(row: {
   pointsLoss: number;
   tiebreakers: string[];
   reapplyHeadToHead: boolean;
+  shootOutWin: number;
+  shootOutLoss: number;
+  shootOutWinnerGoal: boolean;
 }): StandingsRules {
   return {
     points: { win: row.pointsWin, draw: row.pointsDraw, loss: row.pointsLoss },
+    shootOut: {
+      win: row.shootOutWin,
+      loss: row.shootOutLoss,
+      winnerGoal: row.shootOutWinnerGoal,
+    },
     // The database check allows only known tiebreakers.
     tiebreakers: row.tiebreakers as Tiebreaker[],
     reapplyHeadToHead: row.reapplyHeadToHead,

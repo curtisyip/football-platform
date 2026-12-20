@@ -1,4 +1,9 @@
-import { computeStandings, type Standings, type StandingsRules } from "@football/engine";
+import {
+  computeStandings,
+  type PoolResult,
+  type Standings,
+  type StandingsRules,
+} from "@football/engine";
 import type { PoolStandings } from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 
@@ -22,11 +27,34 @@ export type LoadedPool = Awaited<ReturnType<typeof loadPool>>;
 
 export interface StandingsOptions {
   /** Pretend this fixture had this result (null: no result), for a correction preview. */
-  override?: { fixtureId: string; result: { homeGoals: number; awayGoals: number } | null };
+  override?: { fixtureId: string; result: PoolResult | null };
   /** Leave out a stored decision for this set of teams (to replace it). */
   ignoreDecisionKey?: string;
   /** Add this decision, as if it were stored (to check what it would do). */
   extraDecision?: readonly string[];
+}
+
+/** A stored pool result as the standings count it: a shoot-out names its winner. */
+export function poolResultOf(result: {
+  homeGoals: number;
+  awayGoals: number;
+  decidedBy: string | null;
+  homePenalties: number | null;
+  awayPenalties: number | null;
+}): PoolResult {
+  const shootOut =
+    result.decidedBy === "PENALTIES" &&
+    result.homePenalties != null &&
+    result.awayPenalties != null;
+  return {
+    homeGoals: result.homeGoals,
+    awayGoals: result.awayGoals,
+    shootOutWinner: shootOut
+      ? (result.homePenalties ?? 0) > (result.awayPenalties ?? 0)
+        ? "home"
+        : "away"
+      : null,
+  };
 }
 
 export const tieSetKey = (teamIds: readonly string[]) => [...teamIds].sort().join("|");
@@ -44,7 +72,7 @@ export function standingsOf(
       const result = overridden
         ? (options.override?.result ?? null)
         : f.result
-          ? { homeGoals: f.result.homeGoals, awayGoals: f.result.awayGoals }
+          ? poolResultOf(f.result)
           : null;
       return [{ homeTeamId: f.homeTeamId, awayTeamId: f.awayTeamId, result }];
     }),

@@ -15,17 +15,20 @@ import { scoreLine } from "./format";
  * Entering or correcting one result (G2, G4). A first entry saves straight away; a
  * correction or clearing shows its effect on the standings and the bracket first and is
  * confirmed against the version previewed (decision 0007 §4). A knockout needs a winner:
- * a level score asks for the penalty shoot-out, and extra time can be noted (G3).
+ * a level score asks for the penalty shoot-out, and extra time can be noted (G3). So does
+ * a level pool match when the tournament plays shoot-outs in pools (decision 0011 §4).
  */
 export function ScoreEntry(props: {
   tournamentId: string;
   fixture: DeskFixture;
   forfeitGoals: number;
+  poolShootOuts: boolean;
   onSubmit: (change: ResultChange, expectedVersion: number, confirmClears?: string[]) => void;
   onCancel: () => void;
 }) {
   const { fixture } = props;
   const knockout = fixture.stage !== "POOL";
+  const shootOut = knockout || props.poolShootOuts;
   const correcting = fixture.result !== null;
   const played = fixture.result?.outcome === "PLAYED" ? fixture.result : null;
   const [home, setHome] = useState(played ? String(played.homeGoals) : "");
@@ -50,15 +53,16 @@ export function ScoreEntry(props: {
 
   const submitScore = (event: React.FormEvent) => {
     event.preventDefault();
-    const knockoutFields = !knockout
-      ? {}
-      : level
+    const knockoutFields =
+      shootOut && level
         ? {
             decidedBy: "PENALTIES",
             homePenalties: homePens.trim() || undefined,
             awayPenalties: awayPens.trim() || undefined,
           }
-        : { decidedBy: extraTime ? "EXTRA_TIME" : "NORMAL" };
+        : knockout
+          ? { decidedBy: extraTime ? "EXTRA_TIME" : "NORMAL" }
+          : {};
     const parsed = resultChangeSchema.safeParse({
       kind: "score",
       homeGoals: home.trim() || undefined,
@@ -67,13 +71,13 @@ export function ScoreEntry(props: {
     });
     if (!parsed.success) {
       setError(
-        knockout && level
+        shootOut && level
           ? "Enter both scores and the penalty shoot-out score as whole numbers."
           : "Enter both scores as whole numbers from 0 to 99.",
       );
       return;
     }
-    if (parsed.data.kind === "score" && knockout && level) {
+    if (parsed.data.kind === "score" && shootOut && level) {
       const { homePenalties, awayPenalties } = parsed.data;
       if (homePenalties === undefined || awayPenalties === undefined) {
         setError("Enter both scores and the penalty shoot-out score as whole numbers.");
@@ -133,7 +137,7 @@ export function ScoreEntry(props: {
           />
         </div>
       </div>
-      {knockout && level && (
+      {shootOut && level && (
         <fieldset className="flex flex-col gap-2 rounded-lg bg-muted p-3">
           <legend className="text-sm font-medium">Level: who won the penalty shoot-out?</legend>
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">

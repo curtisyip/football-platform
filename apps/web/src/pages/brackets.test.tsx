@@ -173,7 +173,7 @@ describe("placing matches after one group (decision 0011)", () => {
 
 describe("knockouts at the desk (G3, E4)", () => {
   const view = (fixtures: unknown[]) => ({
-    tournament: { id: T, name: "Elite Cup", forfeitGoals: 3 },
+    tournament: { id: T, name: "Elite Cup", forfeitGoals: 3, poolShootOuts: false },
     access: "organiser",
     ageGroups: [{ id: A, name: "U10" }],
     fixtures,

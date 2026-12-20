@@ -40,8 +40,8 @@ const FINISHED = {
     awayPenalties: null,
   },
 };
-const view = (fixtures: unknown[]) => ({
-  tournament: { id: T, name: "Elite Cup", forfeitGoals: 3 },
+const view = (fixtures: unknown[], poolShootOuts = false) => ({
+  tournament: { id: T, name: "Elite Cup", forfeitGoals: 3, poolShootOuts },
   access: "desk",
   ageGroups: [{ id: U9, name: "U9" }],
   fixtures,
@@ -87,6 +87,62 @@ describe("finding a match (G1)", () => {
     ).toBeInTheDocument();
     await user.type(screen.getByLabelText("Team"), "kauri");
     expect(screen.getByText("Showing 1 of 2 matches")).toBeInTheDocument();
+  });
+});
+
+describe("shoot-outs in pool matches (decision 0011 §4)", () => {
+  it("asks who won the shoot-out after a level pool score, and saves it", async () => {
+    const saved = fixture(1, "Harbourside", "Lakeside", {
+      ...FINISHED,
+      result: {
+        ...FINISHED.result,
+        homeGoals: 0,
+        awayGoals: 0,
+        decidedBy: "PENALTIES",
+        homePenalties: 4,
+        awayPenalties: 3,
+      },
+    });
+    const fetchMock = stubApi({
+      "GET /api/auth/me": json(200, { ...TEST_USER, role: "DESK" }),
+      [`GET /api/tournaments/${T}/desk`]: json(
+        200,
+        view([fixture(1, "Harbourside", "Lakeside")], true),
+      ),
+      [`PUT ${resultUrl(1)}`]: json(200, { fixture: saved, cleared: [], replayed: false }),
+    });
+    renderAt(PAGE);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Enter score" }));
+    await user.keyboard("0");
+    await user.type(screen.getByLabelText("Lakeside"), "0");
+    await user.click(screen.getByRole("button", { name: "Save score" }));
+    expect(
+      screen.getByText("Enter both scores and the penalty shoot-out score as whole numbers."),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Harbourside penalties"), "4");
+    await user.type(screen.getByLabelText("Lakeside penalties"), "3");
+    await user.click(screen.getByRole("button", { name: "Save score" }));
+
+    expect(await within(row(/Harbourside v Lakeside/)).findByText("Saved")).toBeInTheDocument();
+    expect(bodiesTo(fetchMock, resultUrl(1))[0]?.change).toEqual({
+      kind: "score",
+      homeGoals: 0,
+      awayGoals: 0,
+      decidedBy: "PENALTIES",
+      homePenalties: 4,
+      awayPenalties: 3,
+    });
+  });
+
+  it("does not ask for a shoot-out when the tournament plays draws", async () => {
+    stub([fixture(1, "Harbourside", "Lakeside")]);
+    renderAt(PAGE);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Enter score" }));
+    await user.keyboard("1");
+    await user.type(screen.getByLabelText("Lakeside"), "1");
+    expect(screen.queryByLabelText("Harbourside penalties")).not.toBeInTheDocument();
   });
 });
 

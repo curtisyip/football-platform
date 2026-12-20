@@ -79,6 +79,20 @@ export class DataLoadService {
     });
     if (input.rules) {
       tournament = await this.tournaments.updateRules(user, tournament.id, input.rules);
+    } else if (
+      input.matches.some(
+        (m) =>
+          m.stage === "POOL" && m.result?.kind === "score" && m.result.decidedBy === "PENALTIES",
+      )
+    ) {
+      // Pool shoot-outs in the results and no rules.json: play them (decision 0011 §4).
+      tournament = await this.tournaments.updateRules(user, tournament.id, {
+        ...tournament.rules,
+        shootOuts: { ...tournament.rules.shootOuts, enabled: true },
+      });
+      warnings.push(
+        "Some pool matches went to a shoot-out, so level pool matches go to a shoot-out in this tournament (the default points: 3 to the winner, 0 to the loser).",
+      );
     }
 
     const ageGroupNames: string[] = [];

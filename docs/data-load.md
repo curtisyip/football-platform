@@ -31,8 +31,8 @@ One row per match, from the organiser's schedule and results.
 | `stage` | yes | `Pool` (or `Pool A`), `Cup`, `Plate`, `Final` for the final after one group, or `Placing` for another placing match after one group |
 | `home`, `away` | yes | team names as in teams.csv |
 | `home_goals`, `away_goals` | for a result | leave both empty for a match not played yet |
-| `decided_by` | no | knockouts: `normal`, `extra time` or `penalties` |
-| `home_penalties`, `away_penalties` | no | knockouts: the shoot-out score; implies `penalties` |
+| `decided_by` | no | knockouts: `normal`, `extra time` or `penalties`; pool matches: `penalties` only |
+| `home_penalties`, `away_penalties` | no | the shoot-out score, in a knockout or a level pool match; implies `penalties` |
 | `forfeit` | no | `home` or `away`: the side that forfeited, instead of goals |
 | `label` | no | the organiser's own name for the match, shown in the report |
 
@@ -56,7 +56,7 @@ The organiser's own results, to compare with ours.
 
 ## rules.json (optional)
 
-The tournament's points, tiebreakers, forfeit score and seeding map, in the shape the organiser app saves (`tournamentRulesSchema`). Without it, the documented defaults apply (decisions 0006 and 0008).
+The tournament's points, tiebreakers, shoot-outs in pool matches, forfeit score and seeding map, in the shape the organiser app saves (`tournamentRulesSchema`). Without it, the documented defaults apply (decisions 0006, 0008 and 0011), and shoot-outs in pool matches are turned on if any pool row has a shoot-out score. A rules.json without `shootOuts` plays draws in pools.
 
 ## Running it
 
@@ -83,4 +83,4 @@ DATABASE_URL="$(grep '^DATABASE_URL_UNPOOLED=' .env.local | cut -d= -f2- | tr -d
 
 ## Example: the 2026 Elite Cup
 
-`apps/api/test/fixtures/elite-2026/` holds the real 2026 event in this format: three age groups, each one group then a final. It was built from the event's published results (team and club names and scores only). Walkovers are written as forfeits. Level group matches went to a shoot-out, and Cup Manager records the winner with one extra goal; those rows keep that recorded score and say so in their label. `test/elite-2026.db.test.ts` replays it: every published table and final placing matches. The one row not applied is the Elite Group A & B final, shown as 0-0 with no winner: the shoot-out was most likely never entered, and a final must have a winner (decision 0011).
+`apps/api/test/fixtures/elite-2026/` holds the real 2026 event in this format: three age groups, each one group then a final. It was built from the event's published results (team and club names and scores only). Walkovers are written as forfeits. Level group matches went to a shoot-out, and Cup Manager records the winner with one extra goal; Cup Manager does not publish the shoot-out score, so those rows keep the recorded score and say so in their label. `test/elite-2026.db.test.ts` replays it: every published table and final placing matches. The one row not applied is the Elite Group A & B final, shown as 0-0 with no winner: the shoot-out was most likely never entered, and a final must have a winner (decision 0011).
