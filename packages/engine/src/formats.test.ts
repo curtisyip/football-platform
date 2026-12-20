@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { describePoolSize, FORMATS, getFormat, isSingleGroup } from "./formats.js";
+import {
+  describeKnockouts,
+  describePoolSize,
+  FORMATS,
+  getFormat,
+  isSingleGroup,
+} from "./formats.js";
 
 describe("age group formats (B2; decision 0011)", () => {
   it("has four pools of 4, then a Cup and a Plate", () => {
@@ -34,6 +40,14 @@ describe("age group formats (B2; decision 0011)", () => {
         .filter(isSingleGroup)
         .map((f) => f.id),
     ).toEqual(["GROUP_ROUND_ROBIN_FINAL", "GROUP_ROUND_ROBIN_PLACINGS"]);
+  });
+
+  it("names the knockouts in running text", () => {
+    expect(Object.values(FORMATS).map(describeKnockouts)).toEqual([
+      "the Cup and Plate",
+      "the final",
+      "the placing matches",
+    ]);
   });
 
   it("keeps every format internally consistent", () => {

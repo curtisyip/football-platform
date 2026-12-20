@@ -70,6 +70,13 @@ export function isSingleGroup(format: AgeGroupFormat): boolean {
   return format.kind === "group-final" || format.kind === "group-placings";
 }
 
+/** The knockouts in running text: "the Cup and Plate", "the final", "the placing matches". */
+export function describeKnockouts(format: AgeGroupFormat): string {
+  const names = Object.values(format.bracketNames);
+  const text = names.join(" and ");
+  return `the ${isSingleGroup(format) ? text.toLowerCase() : text}`;
+}
+
 /** "4" for a fixed pool size, "3 to 16" for a range. */
 export function describePoolSize(format: AgeGroupFormat): string {
   const { min, max } = format.poolSize;
