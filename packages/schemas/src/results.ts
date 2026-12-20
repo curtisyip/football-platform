@@ -57,7 +57,7 @@ export const resultSchema = z.object({
   forfeitedBy: sideSchema.nullable(),
   homeGoals: z.number().int(),
   awayGoals: z.number().int(),
-  /** Knockouts only; null in the pool stage and for a forfeit. */
+  /** Knockouts, and pool shoot-outs (decision 0011 §4); null otherwise and for a forfeit. */
   decidedBy: deciderSchema.nullable(),
   homePenalties: z.number().int().nullable(),
   awayPenalties: z.number().int().nullable(),
@@ -107,7 +107,13 @@ export const deskFixtureSchema = z.object({
 export type DeskFixture = z.infer<typeof deskFixtureSchema>;
 
 export const deskViewSchema = z.object({
-  tournament: z.object({ id: idSchema, name: z.string(), forfeitGoals: z.number().int() }),
+  tournament: z.object({
+    id: idSchema,
+    name: z.string(),
+    forfeitGoals: z.number().int(),
+    /** A level pool match goes to a shoot-out (decision 0011 §4). */
+    poolShootOuts: z.boolean(),
+  }),
   access: z.enum(["organiser", "desk"]),
   ageGroups: z.array(z.object({ id: idSchema, name: z.string() })),
   /** Every fixture of locked age groups, in age group then sequence order. */

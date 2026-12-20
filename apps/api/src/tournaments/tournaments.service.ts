@@ -148,6 +148,11 @@ export class TournamentsService {
       const current = standingsRules(before);
       const next = {
         points: input.points,
+        shootOut: {
+          win: input.shootOuts.win,
+          loss: input.shootOuts.loss,
+          winnerGoal: input.shootOuts.winnerGoal,
+        },
         tiebreakers: input.tiebreakers,
         reapplyHeadToHead: input.reapplyHeadToHead,
       };
@@ -169,6 +174,10 @@ export class TournamentsService {
           pointsLoss: input.points.loss,
           tiebreakers: input.tiebreakers,
           reapplyHeadToHead: input.reapplyHeadToHead,
+          poolShootOuts: input.shootOuts.enabled,
+          shootOutWin: input.shootOuts.win,
+          shootOutLoss: input.shootOuts.loss,
+          shootOutWinnerGoal: input.shootOuts.winnerGoal,
           forfeitGoals: input.forfeitGoals,
           cupSeeding: input.seeding.cup.flat(),
           plateSeeding: input.seeding.plate.flat(),
@@ -448,6 +457,10 @@ function toRules(row: {
   pointsLoss: number;
   tiebreakers: string[];
   reapplyHeadToHead: boolean;
+  poolShootOuts: boolean;
+  shootOutWin: number;
+  shootOutLoss: number;
+  shootOutWinnerGoal: boolean;
   forfeitGoals: number;
   cupSeeding: string[];
   plateSeeding: string[];
@@ -457,6 +470,12 @@ function toRules(row: {
     // The database check allows only known tiebreakers.
     tiebreakers: row.tiebreakers as TournamentRulesValues["tiebreakers"],
     reapplyHeadToHead: row.reapplyHeadToHead,
+    shootOuts: {
+      enabled: row.poolShootOuts,
+      win: row.shootOutWin,
+      loss: row.shootOutLoss,
+      winnerGoal: row.shootOutWinnerGoal,
+    },
     forfeitGoals: row.forfeitGoals,
     seeding: { cup: pairs(row.cupSeeding), plate: pairs(row.plateSeeding) },
   };

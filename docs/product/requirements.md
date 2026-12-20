@@ -52,7 +52,7 @@ Permissions are checked per action in the service layer, not in the UI.
 
 - **B1** I can create a tournament with name, dates, venue(s), and pitches.
 - **B2** I can add age groups, each with a team cap, pool count, and bracket format. Three formats are built (decision 0011): 16 teams in 4 pools of 4 with Cup 8 and Plate 8; one group of 3 to 16 teams with a final between 1st and 2nd; and one group of 3 to 16 teams with placing matches (1st v 2nd, 3rd v 4th, and so on). Structure is stored as data so other formats can be added later as new generators.
-- **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
+- **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, whether a level pool match goes to a shoot-out and its points (decision 0011: 3 and 0), forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
 - **B4** I can set per age group whether standings are shown publicly. Default: shown. **[CONFIRM]**
 
 ### C. Teams
@@ -93,7 +93,7 @@ Permissions are checked per action in the service layer, not in the UI.
 
 - **G1** I can find a match by pitch, age group, team, or "awaiting result".
 - **G2** I can enter two scores and confirm in three taps or fewer after finding the match.
-- **G3** Match states: scheduled, in progress, finished, not played (forfeit or no-show). Knockout matches also record extra time and/or penalties to determine a winner. Forfeit score **[CONFIRM]** is configurable.
+- **G3** Match states: scheduled, in progress, finished, not played (forfeit or no-show). Knockout matches also record extra time and/or penalties to determine a winner; pool matches record a shoot-out when the tournament plays them (decision 0011). Forfeit score **[CONFIRM]** is configurable.
 - **G4** I can correct a result. The system recomputes standings and downstream placeholders and shows the changes before applying. Every change is audit-logged.
 - **G5** Every score save shows saved or failed. A failed entry stays on screen, retries automatically after a short drop, and can be retried manually. Each save carries an idempotency key so retries and double taps never apply twice. A "no connection" indicator is shown. There is no offline queue in the MVP; the fallback is a printed match sheet entered in a batch (see K1).
 - **G6** *(Deferred: there is one desk in the MVP. Conflicting entries from several desks matter only with pitch-side entry.)*

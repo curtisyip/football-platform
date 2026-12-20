@@ -4,6 +4,7 @@ import {
   computeStandings,
   DEFAULT_STANDINGS_RULES,
   HEAD_TO_HEAD_FIRST,
+  poolResultProblems,
   standingsRulesProblems,
   TIEBREAKERS,
   type PoolFixtureResult,
@@ -362,6 +363,118 @@ describe("invariants over 2,000 random pools (H3)", () => {
       }
     }
     expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe("shoot-outs in pool matches (decision 0011 §4)", () => {
+  const shootOut = (home: string, away: string, goals: number, winner: "home" | "away") =>
+    ({
+      homeTeamId: home,
+      awayTeamId: away,
+      result: { homeGoals: goals, awayGoals: goals, shootOutWinner: winner },
+    }) satisfies PoolFixtureResult;
+  const row = (s: ReturnType<typeof table>, id: string) => s.rows.find((r) => r.teamId === id);
+
+  it("scores the winner 3 and the loser 0 by default, as a win and a loss", () => {
+    const s = table([shootOut("A", "B", 0, "away")]);
+    expect(row(s, "B")).toMatchObject({ won: 1, drawn: 0, lost: 0, points: 3 });
+    expect(row(s, "A")).toMatchObject({ won: 0, drawn: 0, lost: 1, points: 0 });
+  });
+
+  it("counts the winner one extra goal by default, as Cup Manager records it", () => {
+    const s = table([shootOut("A", "B", 2, "home")]);
+    expect(row(s, "A")).toMatchObject({ goalsFor: 3, goalsAgainst: 2, goalDifference: 1 });
+    expect(row(s, "B")).toMatchObject({ goalsFor: 2, goalsAgainst: 3, goalDifference: -1 });
+  });
+
+  it("keeps the goals as played when the rules add no goal", () => {
+    const r = rules({ shootOut: { win: 3, loss: 0, winnerGoal: false } });
+    const s = table([shootOut("A", "B", 2, "home")], r);
+    expect(row(s, "A")).toMatchObject({ goalsFor: 2, goalsAgainst: 2, points: 3 });
+  });
+
+  it("scores shoot-outs by their own points, apart from wins in normal time", () => {
+    const r = rules({ shootOut: { win: 2, loss: 1, winnerGoal: false } });
+    const s = table([shootOut("A", "B", 1, "home"), won("A", "C", 1, 0), won("D", "B", 0, 0)], r);
+    expect(row(s, "A")).toMatchObject({ won: 2, points: 2 + 3 });
+    expect(row(s, "B")).toMatchObject({ lost: 1, drawn: 1, points: 1 + 1 });
+  });
+
+  it("counts a shoot-out in head-to-head points", () => {
+    // A and B both beat C and D; A won their shoot-out, so head-to-head puts A first.
+    const r = rules({ shootOut: { win: 3, loss: 0, winnerGoal: false } });
+    const s = table(
+      [
+        shootOut("A", "B", 1, "home"),
+        won("A", "C", 1, 0),
+        won("A", "D", 1, 0),
+        won("B", "C", 1, 0),
+        won("B", "D", 1, 0),
+        won("C", "D", 0, 0),
+      ],
+      r,
+    );
+    expect(order(s).slice(0, 2)).toEqual(["1 A points", "2 B points"]);
+  });
+
+  it("refuses a shoot-out after a match that was not level", () => {
+    expect(() =>
+      table([
+        {
+          homeTeamId: "A",
+          awayTeamId: "B",
+          result: { homeGoals: 1, awayGoals: 0, shootOutWinner: "away" },
+        },
+      ]),
+    ).toThrow(/level/);
+  });
+
+  it("checks the shoot-out points", () => {
+    expect(
+      standingsRulesProblems(rules({ shootOut: { win: 1, loss: 1, winnerGoal: true } })),
+    ).toEqual(["A shoot-out win must be worth more than a shoot-out loss."]);
+    expect(
+      standingsRulesProblems(rules({ shootOut: { win: 11, loss: 0, winnerGoal: true } })),
+    ).toEqual(["Shoot-out points must be whole numbers from 0 to 10."]);
+  });
+});
+
+describe("pool match scores (G3; decision 0011 §4)", () => {
+  const score = (
+    h: number,
+    a: number,
+    pens: [number, number] | null = null,
+    extraTime = false,
+  ) => ({
+    homeGoals: h,
+    awayGoals: a,
+    extraTime,
+    homePenalties: pens?.[0] ?? null,
+    awayPenalties: pens?.[1] ?? null,
+  });
+
+  it("takes a plain score, level or not, without shoot-outs", () => {
+    expect(poolResultProblems(score(1, 1), false)).toEqual([]);
+    expect(poolResultProblems(score(1, 1, [4, 3]), false)).toEqual([
+      "Extra time and penalties are recorded only in knockout matches.",
+    ]);
+  });
+
+  it("needs the shoot-out score for a level match with shoot-outs", () => {
+    expect(poolResultProblems(score(2, 1), true)).toEqual([]);
+    expect(poolResultProblems(score(1, 1, [4, 3]), true)).toEqual([]);
+    expect(poolResultProblems(score(1, 1), true)).toEqual([
+      "A level pool match goes to a shoot-out: enter the shoot-out score.",
+    ]);
+    expect(poolResultProblems(score(1, 1, [3, 3]), true)).toEqual([
+      "A penalty shoot-out cannot end level.",
+    ]);
+    expect(poolResultProblems(score(2, 1, [4, 3]), true)).toEqual([
+      "Only a level match goes to a shoot-out.",
+    ]);
+    expect(poolResultProblems(score(1, 1, [4, 3], true), true)).toEqual([
+      "Pool matches have no extra time: a level match goes to a shoot-out.",
+    ]);
   });
 });
 

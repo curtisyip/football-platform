@@ -61,26 +61,32 @@ model Session {
 // ---------- Tournament structure (B1, B2, B4) ----------
 
 model Tournament {
-  id                String   @id @default(uuid(7)) @db.Uuid
-  organiserId       String   @map("organiser_id") @db.Uuid
-  name              String
-  startDate         DateTime @map("start_date") @db.Date
-  endDate           DateTime @map("end_date") @db.Date
-  timeZone          String   @default("Pacific/Auckland") @map("time_zone") // IANA name
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  organiserId        String   @map("organiser_id") @db.Uuid
+  name               String
+  startDate          DateTime @map("start_date") @db.Date
+  endDate            DateTime @map("end_date") @db.Date
+  timeZone           String   @default("Pacific/Auckland") @map("time_zone") // IANA name
   /// Standings rule set (B3, H1; decision 0006). Defaults are provisional [CONFIRM].
-  pointsWin         Int      @default(3) @map("points_win")
-  pointsDraw        Int      @default(1) @map("points_draw")
-  pointsLoss        Int      @default(0) @map("points_loss")
+  pointsWin          Int      @default(3) @map("points_win")
+  pointsDraw         Int      @default(1) @map("points_draw")
+  pointsLoss         Int      @default(0) @map("points_loss")
   /// Tiebreakers after points, in order (engine TIEBREAKERS).
-  tiebreakers       String[] @default(["goal-difference", "goals-for", "h2h-points", "h2h-goal-difference", "h2h-goals-for"])
-  reapplyHeadToHead Boolean  @default(true) @map("reapply_head_to_head")
+  tiebreakers        String[] @default(["goal-difference", "goals-for", "h2h-points", "h2h-goal-difference", "h2h-goals-for"])
+  reapplyHeadToHead  Boolean  @default(true) @map("reapply_head_to_head")
+  /// A level pool match goes to a shoot-out (decision 0011 §4): points for its winner and
+  /// loser, and whether the winner is counted one extra goal, as Cup Manager records it.
+  poolShootOuts      Boolean  @default(false) @map("pool_shoot_outs")
+  shootOutWin        Int      @default(3) @map("shoot_out_win")
+  shootOutLoss       Int      @default(0) @map("shoot_out_loss")
+  shootOutWinnerGoal Boolean  @default(true) @map("shoot_out_winner_goal")
   /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
-  forfeitGoals      Int      @default(3) @map("forfeit_goals")
+  forfeitGoals       Int      @default(3) @map("forfeit_goals")
   /// Quarter-final pairings as pool positions, two per match (E5; decision 0008 §2) [CONFIRM].
-  cupSeeding        String[] @default(["A1", "B2", "C1", "D2", "B1", "A2", "D1", "C2"]) @map("cup_seeding")
-  plateSeeding      String[] @default(["A3", "B4", "C3", "D4", "B3", "A4", "D3", "C4"]) @map("plate_seeding")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cupSeeding         String[] @default(["A1", "B2", "C1", "D2", "B1", "A2", "D1", "C2"]) @map("cup_seeding")
+  plateSeeding       String[] @default(["A3", "B4", "C3", "D4", "B3", "A4", "D3", "C4"]) @map("plate_seeding")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organiser    User         @relation(fields: [organiserId], references: [id])
   venues       Venue[]

@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
   DEFAULT_SEEDING_MAP,
+  DEFAULT_SHOOT_OUT_RULES,
   DEFAULT_STANDINGS_RULES,
   TIEBREAKERS,
   computeStandings,
@@ -55,6 +56,7 @@ afterAll(async () => {
 /** The engine's standings defaults plus the forfeit score (decisions 0006 and 0007). */
 const DEFAULT_RULES = {
   ...DEFAULT_STANDINGS_RULES,
+  shootOuts: { enabled: false, ...DEFAULT_SHOOT_OUT_RULES },
   forfeitGoals: DEFAULT_FORFEIT_GOALS,
   seeding: DEFAULT_SEEDING_MAP,
 };
@@ -227,6 +229,7 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     points: { win: 3, draw: 2, loss: 1 },
     tiebreakers: ["goal-difference", "h2h-points", "wins"],
     reapplyHeadToHead: false,
+    shootOuts: { enabled: true, win: 2, loss: 1, winnerGoal: false },
     forfeitGoals: 2,
     seeding: {
       cup: [
@@ -271,6 +274,13 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     let res = await put({ ...PARTICIPATION, points: { win: 1, draw: 1, loss: 0 } });
     expect(res.body.issues).toEqual([
       { path: "points.win", message: "A win must be worth more than a draw." },
+    ]);
+    res = await put({ ...PARTICIPATION, shootOuts: { ...PARTICIPATION.shootOuts, win: 1 } });
+    expect(res.body.issues).toEqual([
+      {
+        path: "shootOuts.win",
+        message: "A shoot-out win must be worth more than a shoot-out loss.",
+      },
     ]);
     res = await put({ ...PARTICIPATION, tiebreakers: ["wins", "wins"] });
     expect(res.body.issues).toEqual([

@@ -12,7 +12,8 @@ import { createTestUser, deleteTestUsers } from "./support/app.js";
 
 // One group of 8, then placing matches (B2, E2; decision 0011): the format in the 2027
 // Elite Cup rules. Invented data (provisional): in the group the better-numbered team
-// always wins, so the table is Kauri 1 to 8; the lower team wins every placing match.
+// always wins, so the table is Kauri 1 to 8 (Kauri 7 beats Kauri 8 in a shoot-out after
+// 0-0); the lower team wins every placing match.
 
 let app: NestExpressApplication;
 let report: LoadReport;
@@ -64,6 +65,27 @@ describe("one group, then placing matches (decision 0011)", () => {
       ["CUP-P5", "5th place", "A5", "A6"],
       ["CUP-P7", "7th place", "A7", "A8"],
     ]);
+  });
+
+  it("plays a level group match as a shoot-out, 3 points and one extra goal to the winner (decision 0011 §4)", async () => {
+    const prisma = app.get(PrismaService);
+    const t = await prisma.tournament.findUniqueOrThrow({ where: { id: report.tournamentId } });
+    expect(t.poolShootOuts).toBe(true);
+    expect(report.warnings).toContain(
+      "Some pool matches went to a shoot-out, so level pool matches go to a shoot-out in this tournament (the default points: 3 to the winner, 0 to the loser).",
+    );
+    const result = await prisma.result.findFirstOrThrow({
+      where: {
+        fixture: { ageGroup: { tournamentId: report.tournamentId }, stage: "POOL" },
+        decidedBy: "PENALTIES",
+      },
+    });
+    expect([
+      result.homeGoals,
+      result.awayGoals,
+      result.homePenalties,
+      result.awayPenalties,
+    ]).toEqual([0, 0, 5, 4]);
   });
 
   it("places every team by its placing match (the correctness gate)", () => {

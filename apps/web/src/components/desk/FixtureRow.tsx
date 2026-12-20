@@ -18,6 +18,7 @@ export function FixtureRow(props: {
   tournamentId: string;
   fixture: DeskFixture;
   forfeitGoals: number;
+  poolShootOuts: boolean;
   entry: DeskEntry | undefined;
   open: boolean;
   onOpen: () => void;
@@ -104,6 +105,7 @@ export function FixtureRow(props: {
           tournamentId={props.tournamentId}
           fixture={fixture}
           forfeitGoals={props.forfeitGoals}
+          poolShootOuts={props.poolShootOuts}
           onSubmit={props.onSubmit}
           onCancel={props.onClose}
         />

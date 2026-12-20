@@ -70,7 +70,7 @@ describe("readInput", () => {
         "age_group,stage,home,away,home_goals,away_goals,decided_by,home_penalties,away_penalties,forfeit",
         "U9,Pool,A1 FC,A2 FC,2,,,,,",
         "U9,Group,A1 FC,A3 FC,1,0,,,,",
-        "U9,Pool,A1 FC,A4 FC,1,1,penalties,,,",
+        "U9,Pool,A1 FC,A4 FC,1,1,extra time,,,",
         "U9,Cup,A1 FC,Nobody FC,1,0,golden goal,,,",
         "U10,Plate,A1 FC,B1 FC,,,,,,",
         "U9,Cup,A1 FC,A1 FC,,,,,,maybe",
@@ -80,7 +80,7 @@ describe("readInput", () => {
     expect(problems()).toEqual([
       "matches.csv line 2: give both home_goals and away_goals.",
       'matches.csv line 3: stage "Group" is not pool, cup, plate, final or placing.',
-      "matches.csv line 4: pool matches have no extra time or penalties.",
+      "matches.csv line 4: pool matches have no extra time.",
       'matches.csv line 5: decided_by "golden goal" is not normal, extra time or penalties.',
       'matches.csv line 7: forfeit "maybe" is not home or away.',
       "matches.csv line 6: age group U10 is not in teams.csv.",

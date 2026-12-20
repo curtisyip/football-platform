@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_SHOOT_OUT_RULES } from "@football/engine";
 import {
   tournamentRulesSchema,
   type AgeGroupFormatId,
@@ -102,7 +103,13 @@ export function readInput(dir: string): LoadInput {
   const rulesPath = join(dir, "rules.json");
   if (existsSync(rulesPath)) {
     try {
-      const parsed = tournamentRulesSchema.safeParse(JSON.parse(readFileSync(rulesPath, "utf8")));
+      const raw: unknown = JSON.parse(readFileSync(rulesPath, "utf8"));
+      // Rule files written before shoot-outs existed play draws in pools (decision 0011 §4).
+      const withShootOuts =
+        raw && typeof raw === "object" && !("shootOuts" in raw)
+          ? { ...raw, shootOuts: { enabled: false, ...DEFAULT_SHOOT_OUT_RULES } }
+          : raw;
+      const parsed = tournamentRulesSchema.safeParse(withShootOuts);
       if (parsed.success) rules = parsed.data;
       else problems.push(`rules.json: ${parsed.error.issues.map((i) => i.message).join(" ")}`);
     } catch (error) {
@@ -218,7 +225,7 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
       const shootOut = Boolean(v.home_penalties || v.away_penalties);
       const decidedBy = deciderText
         ? (DECIDERS[deciderText] ?? null)
-        : shootOut && stage !== "POOL"
+        : shootOut
           ? "PENALTIES"
           : null;
       if (deciderText && !decidedBy) {
@@ -226,8 +233,9 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
       }
       const homePenalties = goals(v.home_penalties, at, "home_penalties", errors);
       const awayPenalties = goals(v.away_penalties, at, "away_penalties", errors);
-      if (stage === "POOL" && (decidedBy || homePenalties !== null || awayPenalties !== null)) {
-        errors.push(`${at}: pool matches have no extra time or penalties.`);
+      // A pool match may go to a shoot-out (decision 0011 §4), but never to extra time.
+      if (stage === "POOL" && decidedBy === "EXTRA_TIME") {
+        errors.push(`${at}: pool matches have no extra time.`);
       }
       if (homeGoals !== null && awayGoals !== null) {
         result = { kind: "score", homeGoals, awayGoals, decidedBy, homePenalties, awayPenalties };

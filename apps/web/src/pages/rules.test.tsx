@@ -14,6 +14,7 @@ const DEFAULTS = {
     "goals-for",
   ],
   reapplyHeadToHead: true,
+  shootOuts: { enabled: false, win: 3, loss: 0, winnerGoal: true },
   forfeitGoals: 3,
   seeding: {
     cup: [
@@ -78,6 +79,7 @@ describe("standings rules (B3, H1)", () => {
       points: { win: 3, draw: 2, loss: 1 },
       tiebreakers: ["goal-difference", "h2h-points", "h2h-goal-difference", "goals-for", "wins"],
       reapplyHeadToHead: false,
+      shootOuts: DEFAULTS.shootOuts,
       forfeitGoals: 3,
       seeding: DEFAULTS.seeding,
     };
@@ -103,6 +105,32 @@ describe("standings rules (B3, H1)", () => {
 
     expect(
       await within(rulesRegion()).findByText("Win 3, draw 2, loss 1 points."),
+    ).toBeInTheDocument();
+    expect(sentBody(fetchMock, "PUT", `/api/tournaments/${ID}/rules`)).toEqual(saved);
+  });
+
+  it("turns on shoot-outs for level pool matches (decision 0011 §4)", async () => {
+    const saved = { ...DEFAULTS, shootOuts: { enabled: true, win: 3, loss: 1, winnerGoal: false } };
+    const fetchMock = stubApi({
+      "GET /api/auth/me": json(200, TEST_USER),
+      [`GET /api/tournaments/${ID}`]: json(200, detail()),
+      [`PUT /api/tournaments/${ID}/rules`]: json(200, detail(saved)),
+    });
+    renderAt(`/tournaments/${ID}`);
+    expect(await screen.findByText("Pool matches can end level (a draw).")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit rules" }));
+    expect(screen.queryByLabelText("For a shoot-out win")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText(/goes to a penalty shoot-out/));
+    expect(screen.getByLabelText("For a shoot-out win")).toHaveValue("3");
+    await user.clear(screen.getByLabelText("For a shoot-out loss"));
+    await user.type(screen.getByLabelText("For a shoot-out loss"), "1");
+    await user.click(screen.getByLabelText(/one extra goal/));
+    await user.click(screen.getByRole("button", { name: "Save rules" }));
+    expect(
+      await within(rulesRegion()).findByText(
+        "A level pool match goes to a shoot-out: 3 points to the winner, 1 to the loser.",
+      ),
     ).toBeInTheDocument();
     expect(sentBody(fetchMock, "PUT", `/api/tournaments/${ID}/rules`)).toEqual(saved);
   });

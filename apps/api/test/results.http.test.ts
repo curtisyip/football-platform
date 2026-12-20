@@ -342,6 +342,87 @@ describe("standings and tie decisions (H1, H2)", () => {
   });
 });
 
+describe("shoot-outs in pool matches (decision 0011 §4)", () => {
+  const setShootOuts = async (enabled: boolean) => {
+    const t = await organiser.get(base()).expect(200);
+    await organiser
+      .put(`${base()}/rules`)
+      .set(SAME_ORIGIN)
+      .send({ ...t.body.rules, shootOuts: { ...t.body.rules.shootOuts, enabled } })
+      .expect(200);
+  };
+  const shootOut = (homePenalties: number, awayPenalties: number): ResultChange => ({
+    kind: "score",
+    homeGoals: 0,
+    awayGoals: 0,
+    decidedBy: "PENALTIES",
+    homePenalties,
+    awayPenalties,
+  });
+  const rowsOf = async () => {
+    const url = `${ageGroupUrl("U10")}/standings`;
+    const standings = ageGroupStandingsSchema.parse((await organiser.get(url).expect(200)).body);
+    return new Map(
+      standings.pools.find((p) => p.poolName === "D")?.rows.map((r) => [r.team.id, r]) ?? [],
+    );
+  };
+
+  it("are refused while the tournament plays draws", async () => {
+    const [fixture] = await poolFixtures("U10", "D");
+    if (!fixture) throw new Error("no fixture");
+    const res = await save(fixture, shootOut(4, 3)).expect(400);
+    expect(res.body.message).toBe(
+      "Extra time and penalties are recorded only in knockout matches.",
+    );
+  });
+
+  it("need the shoot-out score for a level match, and score 3 and 0 with one extra goal", async () => {
+    await setShootOuts(true);
+    try {
+      const [first] = await poolFixtures("U10", "D");
+      if (!first) throw new Error("no fixture");
+      // Start from no result, so the table's change is this match alone.
+      const fixture = first.result
+        ? resultSaveResponseSchema.parse((await save(first, { kind: "clear" }).expect(200)).body)
+            .fixture
+        : first;
+      const level = await save(fixture, score(1, 1)).expect(400);
+      expect(level.body.message).toBe(
+        "A level pool match goes to a shoot-out: enter the shoot-out score.",
+      );
+      const before = await rowsOf();
+      const res = resultSaveResponseSchema.parse(
+        (await save(fixture, shootOut(3, 4)).expect(200)).body,
+      );
+      expect(res.fixture.result).toMatchObject({
+        homeGoals: 0,
+        awayGoals: 0,
+        decidedBy: "PENALTIES",
+        homePenalties: 3,
+        awayPenalties: 4,
+      });
+      const after = await rowsOf();
+      const delta = (id: string | null) => {
+        const [b, a] = [before.get(id ?? ""), after.get(id ?? "")];
+        return a && b
+          ? {
+              points: a.points - b.points,
+              won: a.won - b.won,
+              lost: a.lost - b.lost,
+              goalsFor: a.goalsFor - b.goalsFor,
+            }
+          : null;
+      };
+      expect(delta(fixture.away.id)).toEqual({ points: 3, won: 1, lost: 0, goalsFor: 1 });
+      expect(delta(fixture.home.id)).toEqual({ points: 0, won: 0, lost: 1, goalsFor: 0 });
+      const view = await deskView();
+      expect(view.tournament.poolShootOuts).toBe(true);
+    } finally {
+      await setShootOuts(false);
+    }
+  });
+});
+
 describe("desk volunteers (A2; decision 0007 §1)", () => {
   it("are given access by email, and can then score but not set up", async () => {
     await organiser
