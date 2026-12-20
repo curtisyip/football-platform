@@ -35,15 +35,28 @@ export interface StandingsRules {
   reapplyHeadToHead: boolean;
 }
 
-/** Defaults until the organiser confirms (H1, B3 [CONFIRM]; decision 0006 §1). */
+/** Head-to-head before overall: the first provisional default, kept as an option (decision 0006 §1). */
+export const HEAD_TO_HEAD_FIRST: readonly Tiebreaker[] = [
+  "h2h-points",
+  "h2h-goal-difference",
+  "h2h-goals-for",
+  "goal-difference",
+  "goals-for",
+];
+
+/**
+ * Defaults (H1, B3; decisions 0006 §1 and 0011). The tiebreaker order is the one the 2026
+ * Elite Cup used in Cup Manager, overall before head-to-head: it reproduces every published
+ * table of that event, where head-to-head first would move 6 of 29 teams.
+ */
 export const DEFAULT_STANDINGS_RULES: StandingsRules = {
   points: { win: 3, draw: 1, loss: 0 },
   tiebreakers: [
+    "goal-difference",
+    "goals-for",
     "h2h-points",
     "h2h-goal-difference",
     "h2h-goals-for",
-    "goal-difference",
-    "goals-for",
   ],
   reapplyHeadToHead: true,
 };

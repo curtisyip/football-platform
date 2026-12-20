@@ -53,3 +53,7 @@ Only finished matches count. A match without a result is ignored.
 
 - The organiser confirms points, tiebreakers and three-way tie handling. Update the defaults, and replace the provisional golden files with ones built from the Elite Cup reference.
 - The organiser uses a criterion not listed here (for example fair play or age-group-specific rules).
+
+## Amendment, 20 December 2026
+
+The default tiebreaker order is now overall before head-to-head (goal difference, goals scored, then head-to-head points, goal difference and goals), the order the 2026 Elite Cup used. It reproduces all three of that event's published tables (decision 0011). Head-to-head first stays available.

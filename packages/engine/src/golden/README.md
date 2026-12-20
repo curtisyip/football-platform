@@ -3,10 +3,12 @@
 Each file replays one age group's pool results and states the expected tables. The
 runner is `../golden.test.ts`.
 
-**Provisional.** These use invented teams and results until the organiser's Elite Cup
-reference arrives (decision 0006). Replace them with files built from the real draw and
-results: the expected tables then come from the organiser's own sheets, not from this
-engine.
+- **`elite-2026-*.json`: real.** The 2026 Elite Cup's group results, with the expected
+  tables taken from Cup Manager's published tables (decision 0011). They carry
+  `"reference": "cup-manager"`, so the comparison leaves out "what separated it", which
+  Cup Manager does not publish.
+- **`u11-provisional*.json`: invented** (decision 0006), pinned to head-to-head first to
+  test that logic.
 
 Format:
 

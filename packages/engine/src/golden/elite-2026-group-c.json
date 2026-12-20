@@ -1,0 +1,95 @@
+{
+  "description": "Real results: CARTERS Auckland International Youth Football Elite Invitational Cup 2026, Elite Group C: Born on or after January 1, 2015, group play (Cup Manager, published results, 19-21 January 2026). One group, single round robin. Tiebreakers as published by Cup Manager: points, goal difference, goals scored, then head-to-head points, goal difference and goals. 9 matches were walkovers, recorded by Cup Manager as 3-0 and written here as 3-0 scores, which is how a forfeit counts in our standings too (decision 0007).",
+  "provisional": false,
+  "reference": "cup-manager",
+  "rules": {
+    "points": {
+      "win": 3,
+      "draw": 1,
+      "loss": 0
+    },
+    "tiebreakers": [
+      "goal-difference",
+      "goals-for",
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for"
+    ],
+    "reapplyHeadToHead": false
+  },
+  "pools": {
+    "A": {
+      "teams": [
+        "90+ Gold",
+        "90+ Navy",
+        "90+ White",
+        "AIFC",
+        "FFC",
+        "Only Ballers",
+        "RD Academy",
+        "The Pro Project Black",
+        "The Pro Project White",
+        "Wynrs NZ"
+      ],
+      "results": [
+        "The Pro Project White 3-2 The Pro Project Black",
+        "FFC 3-0 90+ White",
+        "RD Academy 3-6 FFC",
+        "Wynrs NZ 0-2 90+ Navy",
+        "90+ Gold 3-0 90+ White",
+        "AIFC 0-3 Only Ballers",
+        "The Pro Project Black 1-4 FFC",
+        "90+ Gold 4-1 90+ Navy",
+        "RD Academy 1-2 Only Ballers",
+        "Wynrs NZ 0-5 AIFC",
+        "The Pro Project White 2-3 FFC",
+        "Only Ballers 3-0 90+ White",
+        "The Pro Project Black 4-3 Only Ballers",
+        "90+ Gold 1-0 AIFC",
+        "RD Academy 0-3 Wynrs NZ",
+        "The Pro Project White 0-1 90+ Navy",
+        "FFC 3-1 Only Ballers",
+        "The Pro Project White 3-0 90+ White",
+        "The Pro Project Black 3-2 Wynrs NZ",
+        "90+ Gold 1-0 RD Academy",
+        "The Pro Project White 1-4 Only Ballers",
+        "90+ Navy 0-2 AIFC",
+        "FFC 5-2 Wynrs NZ",
+        "90+ White 0-3 AIFC",
+        "The Pro Project Black 1-2 90+ Gold",
+        "The Pro Project White 2-3 AIFC",
+        "Only Ballers 5-1 Wynrs NZ",
+        "90+ Navy 2-3 RD Academy",
+        "90+ Gold 4-1 FFC",
+        "Wynrs NZ 3-0 90+ White",
+        "The Pro Project White 5-1 Wynrs NZ",
+        "AIFC 1-0 RD Academy",
+        "Only Ballers 0-1 90+ Gold",
+        "90+ Navy 2-5 The Pro Project Black",
+        "The Pro Project White 2-1 RD Academy",
+        "90+ White 0-3 90+ Navy",
+        "Wynrs NZ 2-6 90+ Gold",
+        "AIFC 2-1 The Pro Project Black",
+        "90+ White 0-3 RD Academy",
+        "90+ Navy 1-5 FFC",
+        "The Pro Project White 1-0 90+ Gold",
+        "RD Academy 1-6 The Pro Project Black",
+        "Only Ballers 2-1 90+ Navy",
+        "AIFC 1-0 FFC",
+        "90+ White 0-3 The Pro Project Black"
+      ],
+      "expected": [
+        "1 90+ Gold | 9 8 0 1 | 22-6 | 24",
+        "2 FFC | 9 7 0 2 | 30-15 | 21",
+        "3 AIFC | 9 7 0 2 | 17-7 | 21",
+        "4 Only Ballers | 9 6 0 3 | 23-12 | 18",
+        "5 The Pro Project Black | 9 5 0 4 | 26-19 | 15",
+        "6 The Pro Project White | 9 5 0 4 | 19-15 | 15",
+        "7 90+ Navy | 9 3 0 6 | 13-21 | 9",
+        "8 RD Academy | 9 2 0 7 | 12-23 | 6",
+        "9 Wynrs NZ | 9 2 0 7 | 14-31 | 6",
+        "10 90+ White | 9 0 0 9 | 0-27 | 0"
+      ]
+    }
+  }
+}

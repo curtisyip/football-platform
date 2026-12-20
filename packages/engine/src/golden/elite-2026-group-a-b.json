@@ -1,0 +1,84 @@
+{
+  "description": "Real results: CARTERS Auckland International Youth Football Elite Invitational Cup 2026, Elite Group A & B, group play (Cup Manager, published results, 19-21 January 2026). One group, single round robin. Tiebreakers as published by Cup Manager: points, goal difference, goals scored, then head-to-head points, goal difference and goals.",
+  "provisional": false,
+  "reference": "cup-manager",
+  "rules": {
+    "points": {
+      "win": 3,
+      "draw": 1,
+      "loss": 0
+    },
+    "tiebreakers": [
+      "goal-difference",
+      "goals-for",
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for"
+    ],
+    "reapplyHeadToHead": false
+  },
+  "pools": {
+    "A": {
+      "teams": [
+        "90+ Elite Group B",
+        "AIFC Elite Group A White",
+        "AIFC Elite Group B Blue",
+        "Cockle Bay Academy FC Elite Group B",
+        "Shanghai Shenhua FC Elite Group A",
+        "Suwon Samsung Bluewings Elite Group B",
+        "The Pro Project Elite Group A Black",
+        "The Pro Project Elite Group A White",
+        "The Pro Project Elite Group B Black"
+      ],
+      "results": [
+        "The Pro Project Elite Group A White 0-1 AIFC Elite Group B Blue",
+        "The Pro Project Elite Group A Black 8-0 The Pro Project Elite Group B Black",
+        "Shanghai Shenhua FC Elite Group A 3-0 90+ Elite Group B",
+        "Suwon Samsung Bluewings Elite Group B 4-1 Cockle Bay Academy FC Elite Group B",
+        "AIFC Elite Group A White 3-0 AIFC Elite Group B Blue",
+        "The Pro Project Elite Group A White 1-3 90+ Elite Group B",
+        "Cockle Bay Academy FC Elite Group B 0-7 The Pro Project Elite Group A Black",
+        "Shanghai Shenhua FC Elite Group A 0-2 Suwon Samsung Bluewings Elite Group B",
+        "AIFC Elite Group A White 3-0 The Pro Project Elite Group B Black",
+        "90+ Elite Group B 0-3 AIFC Elite Group B Blue",
+        "The Pro Project Elite Group A White 1-2 Suwon Samsung Bluewings Elite Group B",
+        "The Pro Project Elite Group A Black 3-2 Shanghai Shenhua FC Elite Group A",
+        "AIFC Elite Group A White 6-0 90+ Elite Group B",
+        "The Pro Project Elite Group B Black 3-6 Cockle Bay Academy FC Elite Group B",
+        "AIFC Elite Group B Blue 1-0 Suwon Samsung Bluewings Elite Group B",
+        "The Pro Project Elite Group A White 0-3 The Pro Project Elite Group A Black",
+        "AIFC Elite Group A White 1-0 Cockle Bay Academy FC Elite Group B",
+        "Suwon Samsung Bluewings Elite Group B 5-0 90+ Elite Group B",
+        "The Pro Project Elite Group B Black 0-6 Shanghai Shenhua FC Elite Group A",
+        "The Pro Project Elite Group A Black 4-0 AIFC Elite Group B Blue",
+        "AIFC Elite Group A White 4-0 Suwon Samsung Bluewings Elite Group B",
+        "Cockle Bay Academy FC Elite Group B 0-3 Shanghai Shenhua FC Elite Group A",
+        "90+ Elite Group B 4-1 The Pro Project Elite Group A Black",
+        "The Pro Project Elite Group B Black 3-0 The Pro Project Elite Group A White",
+        "Shanghai Shenhua FC Elite Group A 2-4 AIFC Elite Group A White",
+        "Suwon Samsung Bluewings Elite Group B 0-6 The Pro Project Elite Group A Black",
+        "Cockle Bay Academy FC Elite Group B 2-4 The Pro Project Elite Group A White",
+        "The Pro Project Elite Group B Black 1-3 AIFC Elite Group B Blue",
+        "AIFC Elite Group A White 2-1 The Pro Project Elite Group A Black",
+        "Shanghai Shenhua FC Elite Group A 3-0 The Pro Project Elite Group A White",
+        "Cockle Bay Academy FC Elite Group B 1-2 AIFC Elite Group B Blue",
+        "90+ Elite Group B 4-1 The Pro Project Elite Group B Black",
+        "AIFC Elite Group A White 2-3 The Pro Project Elite Group A White",
+        "Shanghai Shenhua FC Elite Group A 6-0 AIFC Elite Group B Blue",
+        "Suwon Samsung Bluewings Elite Group B 10-0 The Pro Project Elite Group B Black",
+        "Cockle Bay Academy FC Elite Group B 3-1 90+ Elite Group B"
+      ],
+      "expected": [
+        "1 AIFC Elite Group A White | 8 7 0 1 | 25-6 | 21",
+        "2 The Pro Project Elite Group A Black | 8 6 0 2 | 33-8 | 18",
+        "3 Shanghai Shenhua FC Elite Group A | 8 5 0 3 | 25-9 | 15",
+        "4 Suwon Samsung Bluewings Elite Group B | 8 5 0 3 | 23-13 | 15",
+        "5 AIFC Elite Group B Blue | 8 5 0 3 | 10-15 | 15",
+        "6 90+ Elite Group B | 8 3 0 5 | 12-23 | 9",
+        "7 The Pro Project Elite Group A White | 8 2 0 6 | 9-19 | 6",
+        "8 Cockle Bay Academy FC Elite Group B | 8 2 0 6 | 13-25 | 6",
+        "9 The Pro Project Elite Group B Black | 8 1 0 7 | 8-40 | 3"
+      ]
+    }
+  }
+}

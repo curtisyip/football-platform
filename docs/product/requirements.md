@@ -51,7 +51,7 @@ Permissions are checked per action in the service layer, not in the UI.
 ### B. Tournament setup
 
 - **B1** I can create a tournament with name, dates, venue(s), and pitches.
-- **B2** I can add age groups, each with a team cap, pool count, and bracket format. Default: 16 teams, 4 pools, Cup 8, Plate 8. The MVP generator supports only 16 teams in 4 pools of 4; structure is stored as data so other formats can be added later as new generators.
+- **B2** I can add age groups, each with a team cap, pool count, and bracket format. Two formats are built (decision 0011): 16 teams in 4 pools of 4 with Cup 8 and Plate 8, and one group of 3 to 16 teams with a final between 1st and 2nd. Structure is stored as data so other formats can be added later as new generators.
 - **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
 - **B4** I can set per age group whether standings are shown publicly. Default: shown. **[CONFIRM]**
 
@@ -180,7 +180,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 
 ## 8. Open items for the organiser
 
-Tiebreaker order; points system; pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
+Answered by the 2026 event (decision 0011): tiebreaker order, points system, forfeit score. Still open: whether a level group match goes to a shoot-out and how it scores; whether a final may end without a winner; pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
 
 ## 9. Deferred
 

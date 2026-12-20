@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import bracketFile from "./golden/u11-provisional-bracket.json" with { type: "json" };
+import elite2026AB from "./golden/elite-2026-group-a-b.json" with { type: "json" };
+import elite2026C from "./golden/elite-2026-group-c.json" with { type: "json" };
+import elite2026D from "./golden/elite-2026-group-d.json" with { type: "json" };
 import otherRules from "./golden/u11-provisional-other-rules.json" with { type: "json" };
 import u11 from "./golden/u11-provisional.json" with { type: "json" };
 import {
@@ -22,8 +25,9 @@ import {
 
 /**
  * Golden-file tests (H3, N7): replay a whole age group's pool results and compare the
- * tables line by line with the expected ones in ./golden. PROVISIONAL: invented data until
- * the organiser's reference arrives (decision 0006; golden/README.md).
+ * tables line by line with the expected ones in ./golden. The u11-provisional files are
+ * invented; the elite-2026 files are the real 2026 Elite Cup results and tables
+ * (decision 0011; golden/README.md).
  */
 interface GoldenPool {
   teams: string[];
@@ -34,6 +38,11 @@ interface GoldenPool {
 interface GoldenFile {
   description: string;
   provisional: boolean;
+  /**
+   * "cup-manager": the expected lines are Cup Manager's published table, which names no
+   * tiebreaker, so the comparison leaves ours out.
+   */
+  reference?: "cup-manager";
   rules: "default" | StandingsRules;
   pools: Record<string, GoldenPool>;
 }
@@ -41,6 +50,10 @@ interface GoldenFile {
 const FILES: Record<string, GoldenFile> = {
   "u11-provisional.json": u11 as GoldenFile,
   "u11-provisional-other-rules.json": otherRules as GoldenFile,
+  // Real results from the 2026 Elite Cup (decision 0011): one group per category.
+  "elite-2026-group-a-b.json": elite2026AB as GoldenFile,
+  "elite-2026-group-c.json": elite2026C as GoldenFile,
+  "elite-2026-group-d.json": elite2026D as GoldenFile,
 };
 
 const RESULT_LINE = /^(.+?) (\d+)-(\d+) (.+)$/;
@@ -84,7 +97,7 @@ function replay(poolName: string, pool: GoldenPool): PoolFixtureResult[] {
   }));
 }
 
-describe.each(Object.entries(FILES))("golden standings %s (provisional)", (_name, file) => {
+describe.each(Object.entries(FILES))("golden standings %s", (_name, file) => {
   const rules = file.rules === "default" ? DEFAULT_STANDINGS_RULES : file.rules;
 
   it.each(Object.entries(file.pools))("pool %s", (poolName, pool) => {
@@ -94,18 +107,18 @@ describe.each(Object.entries(FILES))("golden standings %s (provisional)", (_name
       rules,
       decisions: (pool.decisions ?? []).map((order) => ({ order })),
     });
-    const lines = standings.rows.map(
-      (r) =>
-        `${r.position}${r.tied ? "=" : ""} ${r.teamId} | ${r.played} ${r.won} ${r.drawn} ${r.lost} | ${r.goalsFor}-${r.goalsAgainst} | ${r.points} | ${r.separatedBy ?? "tied"}`,
-    );
+    const lines = standings.rows.map((r) => {
+      const line = `${r.position}${r.tied ? "=" : ""} ${r.teamId} | ${r.played} ${r.won} ${r.drawn} ${r.lost} | ${r.goalsFor}-${r.goalsAgainst} | ${r.points}`;
+      return file.reference === "cup-manager" ? line : `${line} | ${r.separatedBy ?? "tied"}`;
+    });
     expect(lines).toEqual(pool.expected);
     expect(standings.complete).toBe(
       pool.results.length === (pool.teams.length * (pool.teams.length - 1)) / 2,
     );
   });
 
-  it("is marked provisional until real data replaces it", () => {
-    expect(file.provisional).toBe(true);
+  it("is provisional exactly when its data is invented", () => {
+    expect(file.provisional).toBe(file.reference === undefined);
   });
 });
 
