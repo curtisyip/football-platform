@@ -3,7 +3,7 @@
  * from the format and the seeding map, and their sides are resolved from pool standings
  * and knockout results every time. Resolved sides are never stored.
  */
-import { POOLS_4X4_CUP8_PLATE8, type AgeGroupFormat } from "./formats.js";
+import { isSingleGroup, POOLS_4X4_CUP8_PLATE8, type AgeGroupFormat } from "./formats.js";
 
 export type BracketName = "CUP" | "PLATE";
 export const BRACKETS: readonly BracketName[] = ["CUP", "PLATE"];
@@ -122,11 +122,30 @@ export interface BracketFixtureTemplate {
   away: SideSource;
 }
 
+/** 3 → "3rd", 11 → "11th". */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
 const winner = (code: string): SideSource => ({ kind: "winner", code });
 const loser = (code: string): SideSource => ({ kind: "loser", code });
 
-/** The code of the one knockout fixture in a group-then-final format (decision 0011). */
+/** The code of the final in the one-group formats (decision 0011). */
 export const GROUP_FINAL_CODE = "CUP-F";
+
+/** The placing match for `position` and the place after it (1, 3, 5, …) in a one-group format. */
+export function groupPlacingCode(position: number): string {
+  return position === 1 ? GROUP_FINAL_CODE : `CUP-P${position}`;
+}
+
+/** How many placing matches a one-group format plays: one final, or one per pair of neighbours. */
+export function groupPlacingMatches(format: AgeGroupFormat, groupSize: number): number {
+  if (format.kind === "group-final") return 1;
+  if (format.kind === "group-placings") return Math.floor(groupSize / 2);
+  return 0;
+}
 
 /**
  * The knockout fixtures of an age group, numbered from `firstSequence`.
@@ -135,26 +154,31 @@ export const GROUP_FINAL_CODE = "CUP-F";
  *   quarter-finals, semi-finals and 5th–8th semis, then the final and the 3rd, 5th and
  *   7th place matches, round by round, Cup before Plate. Sides follow the seeding map.
  * - One group, then a final (decision 0011): one fixture, 1st against 2nd in the group.
- *   The seeding map does not apply.
+ * - One group, then placing matches (decision 0011): 1st v 2nd (the final), 3rd v 4th and
+ *   so on down the table, `groupSize` teams; an odd last team has no match.
+ *
+ * The seeding map does not apply to the one-group formats.
  */
 export function generateBracketFixtures(
   format: AgeGroupFormat,
   seeding: SeedingMap,
   firstSequence: number,
+  groupSize = 0,
 ): BracketFixtureTemplate[] {
-  if (format.kind === "group-final") {
+  if (isSingleGroup(format)) {
     const group = format.poolNames[0] ?? "A";
-    return [
-      {
-        code: GROUP_FINAL_CODE,
-        bracket: "CUP",
+    return Array.from({ length: groupPlacingMatches(format, groupSize) }, (_, i) => {
+      const position = i * 2 + 1;
+      return {
+        code: groupPlacingCode(position),
+        bracket: "CUP" as const,
         round: 1,
-        sequence: firstSequence,
-        label: format.bracketNames.CUP ?? "Final",
-        home: { kind: "pool", poolName: group, position: 1 },
-        away: { kind: "pool", poolName: group, position: 2 },
-      },
-    ];
+        sequence: firstSequence + i,
+        label: position === 1 ? "Final" : `${ordinal(position)} place`,
+        home: { kind: "pool" as const, poolName: group, position },
+        away: { kind: "pool" as const, poolName: group, position: position + 1 },
+      };
+    });
   }
   const problems = seedingMapProblems(seeding, format);
   if (problems.length > 0) throw new Error(problems.join(" "));
@@ -474,7 +498,8 @@ const PLACING_MATCHES = ["F", "3RD", "5TH", "7TH"] as const;
  *
  * - Four pools of 4 (decision 0008 §6): 1 to 16 from the Cup final and 3rd, 5th and 7th
  *   place matches, then the Plate the same way, each once its match has a standing result.
- * - One group, then a final (decision 0011): 1st and 2nd from the final; 3rd onwards are
+ * - One group, then a final or placing matches (decision 0011): each placing match settles
+ *   its two places; places with no match (3rd onwards after a final, an odd last team) are
  *   the group positions, once the group is complete and no unresolved tie covers them.
  */
 export function finalPlacings(
@@ -482,19 +507,23 @@ export function finalPlacings(
   format: AgeGroupFormat = POOLS_4X4_CUP8_PLATE8,
   pools: readonly PoolPositions[] = [],
 ): { position: number; teamId: string | null }[] {
-  if (format.kind === "group-final") {
-    const f = resolved.get(GROUP_FINAL_CODE);
+  if (isSingleGroup(format)) {
     const group = pools.find((p) => p.poolName === format.poolNames[0]);
+    const rows = group?.rows ?? [];
+    const matches = groupPlacingMatches(format, rows.length);
+    const played = Array.from({ length: matches }, (_, i) => {
+      const f = resolved.get(groupPlacingCode(i * 2 + 1));
+      return [
+        { position: i * 2 + 1, teamId: f?.winnerTeamId ?? null },
+        { position: i * 2 + 2, teamId: f?.loserTeamId ?? null },
+      ];
+    }).flat();
     // Rows are in table order; a shared position ("5=") leaves both places open.
-    const rest = (group?.rows ?? []).slice(2).map((r, i) => ({
-      position: i + 3,
+    const rest = rows.slice(matches * 2).map((r, i) => ({
+      position: matches * 2 + i + 1,
       teamId: group?.complete && !r.tied ? r.teamId : null,
     }));
-    return [
-      { position: 1, teamId: f?.winnerTeamId ?? null },
-      { position: 2, teamId: f?.loserTeamId ?? null },
-      ...rest,
-    ];
+    return [...played, ...rest];
   }
   return BRACKETS.flatMap((bracket, b) =>
     PLACING_MATCHES.flatMap((suffix, m) => {

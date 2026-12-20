@@ -187,16 +187,17 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
     const errors: string[] = [];
     for (const column of required) if (!v[column]) errors.push(`${at}: ${column} is empty.`);
     const stageText = (v.stage ?? "").toLowerCase();
-    // "final" is the one knockout of one group then a final (decision 0011), held as the Cup.
+    // "final" and "placing" are the knockouts of the one-group formats (decision 0011), held
+    // as the Cup.
     const stage: MatchStage | null = stageText.startsWith("pool")
       ? "POOL"
-      : stageText.startsWith("cup") || stageText === "final"
+      : stageText.startsWith("cup") || stageText === "final" || stageText.startsWith("placing")
         ? "CUP"
         : stageText.startsWith("plate")
           ? "PLATE"
           : null;
     if (v.stage && !stage)
-      errors.push(`${at}: stage "${v.stage}" is not pool, cup, plate or final.`);
+      errors.push(`${at}: stage "${v.stage}" is not pool, cup, plate, final or placing.`);
 
     let result: MatchRow["result"] = null;
     const forfeit = (v.forfeit ?? "").toLowerCase();
@@ -271,15 +272,25 @@ function readReference(csv: Csv, problems: string[]): ReferenceRow[] {
   });
 }
 
+/** True when every team of the age group is in Pool A: one of the one-group formats. */
+function isOneGroup(teams: readonly TeamRow[]): boolean {
+  return teams.length > 0 && teams.every((t) => t.pool === "A");
+}
+
 /**
- * The age group's format (decision 0011): one group then a final when every team is in
- * Pool A, otherwise four pools of 4 then the Cup and Plate.
+ * The age group's format (decision 0011). Every team in Pool A is one group: then placing
+ * matches when it has more than one knockout row or a "placing" row, otherwise a final.
+ * Anything else is four pools of 4, then the Cup and Plate.
  */
-export function formatFor(teams: readonly TeamRow[], ageGroup: string): AgeGroupFormatId {
-  const rows = teams.filter((t) => nameKey(t.ageGroup) === nameKey(ageGroup));
-  return rows.length > 0 && rows.every((t) => t.pool === "A")
-    ? "GROUP_ROUND_ROBIN_FINAL"
-    : "POOLS_4X4_CUP8_PLATE8";
+export function formatFor(
+  teams: readonly TeamRow[],
+  matches: readonly Pick<MatchRow, "ageGroup" | "stage" | "label">[],
+  ageGroup: string,
+): AgeGroupFormatId {
+  const key = nameKey(ageGroup);
+  if (!isOneGroup(teams.filter((t) => nameKey(t.ageGroup) === key))) return "POOLS_4X4_CUP8_PLATE8";
+  const knockouts = matches.filter((m) => nameKey(m.ageGroup) === key && m.stage !== "POOL");
+  return knockouts.length > 1 ? "GROUP_ROUND_ROBIN_PLACINGS" : "GROUP_ROUND_ROBIN_FINAL";
 }
 
 /** Each age group fits its format: 16 teams in 4 pools of 4, or 3 to 16 in one group. */
@@ -299,7 +310,7 @@ function checkTeams(teams: TeamRow[], problems: string[]): void {
       }
       seen.set(nameKey(t.team), t.line);
     }
-    if (formatFor(rows, name ?? "") === "GROUP_ROUND_ROBIN_FINAL") {
+    if (isOneGroup(rows)) {
       if (rows.length < 3 || rows.length > 16) {
         problems.push(`${name} has ${rows.length} teams in one group; it needs 3 to 16.`);
       }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { describePoolSize, FORMATS, getFormat } from "./formats.js";
+import {
+  describeKnockouts,
+  describePoolSize,
+  FORMATS,
+  getFormat,
+  isSingleGroup,
+} from "./formats.js";
 
 describe("age group formats (B2; decision 0011)", () => {
   it("has four pools of 4, then a Cup and a Plate", () => {
@@ -18,6 +24,30 @@ describe("age group formats (B2; decision 0011)", () => {
     expect(format.poolSize).toEqual({ min: 3, max: 16 });
     expect(format.bracketNames).toEqual({ CUP: "Final" });
     expect(describePoolSize(format)).toBe("3 to 16");
+  });
+
+  it("has one group of 3 to 16, then placing matches", () => {
+    const format = getFormat("GROUP_ROUND_ROBIN_PLACINGS");
+    expect(format.kind).toBe("group-placings");
+    expect(format.poolNames).toEqual(["A"]);
+    expect(format.poolSize).toEqual({ min: 3, max: 16 });
+    expect(format.bracketNames).toEqual({ CUP: "Placing matches" });
+  });
+
+  it("knows which formats are a single group", () => {
+    expect(
+      Object.values(FORMATS)
+        .filter(isSingleGroup)
+        .map((f) => f.id),
+    ).toEqual(["GROUP_ROUND_ROBIN_FINAL", "GROUP_ROUND_ROBIN_PLACINGS"]);
+  });
+
+  it("names the knockouts in running text", () => {
+    expect(Object.values(FORMATS).map(describeKnockouts)).toEqual([
+      "the Cup and Plate",
+      "the final",
+      "the placing matches",
+    ]);
   });
 
   it("keeps every format internally consistent", () => {

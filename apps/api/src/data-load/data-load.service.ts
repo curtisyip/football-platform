@@ -93,7 +93,7 @@ export class DataLoadService {
         name,
         teamCap: 16,
         standingsPublic: true,
-        format: formatFor(input.teams, name),
+        format: formatFor(input.teams, input.matches, name),
       });
       reports.push(await this.loadAgeGroup(user, tournament, name, input, warnings));
     }

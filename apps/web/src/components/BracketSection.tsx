@@ -31,28 +31,42 @@ export function BracketSection(props: { tournamentId: string; ageGroupId: string
       </section>
     );
   }
+  // The one-group formats (decision 0011) have a final or placing matches: no rounds.
+  const rounds = data.brackets.some((b) => b.fixtures.some((f) => /QF\d$/.test(f.label)));
   return (
     <section aria-labelledby="brackets-heading" className="flex flex-col gap-4">
       <h2 id="brackets-heading" className="text-lg font-semibold">
-        Cup and Plate
+        {rounds ? "Cup and Plate" : data.brackets.map((b) => b.name).join(" and ")}
       </h2>
       {data.brackets.map((b) => (
-        <section key={b.bracket} aria-label={b.name} className="flex flex-col gap-2">
-          <h3 className="font-medium">{b.name}</h3>
-          <div className="grid gap-4 md:grid-cols-3">
-            {ROUNDS.map((round) => (
-              <div key={round.name} className="flex flex-col gap-2">
-                <h4 className="text-sm text-muted-foreground">{round.name}</h4>
-                <ul className="flex flex-col gap-2">
-                  {b.fixtures
-                    .filter((f) => round.match(f.label))
-                    .map((f) => (
-                      <BracketMatch key={f.id} fixture={f} />
-                    ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+        <section
+          key={b.bracket}
+          aria-label={rounds ? b.name : undefined}
+          className="flex flex-col gap-2"
+        >
+          {rounds && <h3 className="font-medium">{b.name}</h3>}
+          {!rounds ? (
+            <ul className="grid gap-2 md:grid-cols-3">
+              {b.fixtures.map((f) => (
+                <BracketMatch key={f.id} fixture={f} />
+              ))}
+            </ul>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              {ROUNDS.map((round) => (
+                <div key={round.name} className="flex flex-col gap-2">
+                  <h4 className="text-sm text-muted-foreground">{round.name}</h4>
+                  <ul className="flex flex-col gap-2">
+                    {b.fixtures
+                      .filter((f) => round.match(f.label))
+                      .map((f) => (
+                        <BracketMatch key={f.id} fixture={f} />
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       ))}
       <Placings placings={data.placings} />

@@ -118,12 +118,15 @@ model Pitch {
   @@map("pitches")
 }
 
-// Only one generator exists in the MVP: 16 teams, 4 pools of 4, Cup 8 and Plate 8 (B2).
-// Other formats become new values here plus a new generator.
+// The formats with a generator (B2; decision 0011). Another format is a new value here
+// plus a new generator.
 enum AgeGroupFormat {
+  /// 16 teams, 4 pools of 4, Cup 8 and Plate 8.
   POOLS_4X4_CUP8_PLATE8
   /// One group of 3 to 16, single round robin, then a final (decision 0011).
   GROUP_ROUND_ROBIN_FINAL
+  /// One group of 3 to 16, single round robin, then placing matches 1v2, 3v4, … (decision 0011).
+  GROUP_ROUND_ROBIN_PLACINGS
 
   @@map("age_group_format")
 }

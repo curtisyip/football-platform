@@ -9,19 +9,22 @@ import type { PairingPreview } from "@football/schemas";
 import { pairs } from "../common/seeding.js";
 
 /**
- * The Cup and Plate fixtures created with the pool fixtures when a draw is locked (E2;
- * decision 0008 §1, §2). The tournament's seeding map is copied into the sides, so a
+ * The knockout fixtures created with the pool fixtures when a draw is locked (E2;
+ * decisions 0008 §1, §2 and 0011): the Cup and Plate, or a one-group format's final or
+ * placing matches, which depend on the group's size. The tournament's seeding map is copied into the sides, so a
  * later change to the map applies to draws locked after it.
  */
 export function bracketTemplates(
   formatId: string,
   tournament: { cupSeeding: string[]; plateSeeding: string[] },
   firstSequence: number,
+  groupSize = 0,
 ): BracketFixtureTemplate[] {
   return generateBracketFixtures(
     getFormat(formatId),
     { cup: pairs(tournament.cupSeeding), plate: pairs(tournament.plateSeeding) },
     firstSequence,
+    groupSize,
   );
 }
 
