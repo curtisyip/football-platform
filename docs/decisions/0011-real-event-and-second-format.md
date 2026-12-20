@@ -19,7 +19,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 3. **Forfeit (B3):** a walkover is 3-0, as our default. Group C has 9 walkovers, all by one team.
 4. **No draws in group play.** A level group match goes to a shoot-out. The winner gets 3 points and the loser 0, and Cup Manager records the shoot-out winner one extra goal: 0-0 and a shoot-out shows as 1-0. 8 of the 126 group matches were decided this way. **This is a rule difference.** Our pool matches allow draws (1 point each) and have no penalties. Replaying Cup Manager's recorded scores gives identical tables, so the golden tests are unaffected. Supporting shoot-outs in group play is a separate change, needing the organiser's confirmation of the scoring.
 5. **The final is 1st against 2nd** in the group.
-6. **A final can end level with no winner.** Elite Group A & B's final was 0-0, with no shoot-out and no winner recorded. Our knockouts require a winner. **This is a rule difference**, to confirm with the organiser (a shared title?).
+6. **A final always has a winner** (answered 20 December 2026). Elite Group A & B's final shows 0-0 on Cup Manager with no winner, most likely because the shoot-out was never entered. Our knockouts already require a winner, so nothing changes. The data load reports that row as not applied, which is correct: the result is incomplete.
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 
    This replaces CLAUDE.md's "exactly 16 teams in 4 pools of 4" with these two formats.
 3. **Two tournaments:** the 2026 event is loaded as its own tournament in the new format, and the 4×4 format stays for tournaments that use it.
-4. **The rule differences** (shoot-outs in group play, a final with no winner) are recorded here and not built until the organiser confirms how they should work.
+4. **Shoot-outs in group play** are recorded here and not built until the organiser confirms the scoring. The 2026 data shows 3 points to the shoot-out winner and 0 to the loser in all 8 such games; the user thinks the loser may get 2. If built, it is a setting (points for a shoot-out win and loss), defaulting to what the organiser confirms.
 
 ## Results
 
@@ -40,7 +40,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
   - each age group gets its group matches and its final (36 + 1, 45 + 1, 45 + 1);
   - every row matches a generated fixture;
   - every published table and final placing matches.
-  - The one row not applied is the Elite Group A & B final: 0-0, with no winner (point 6 above).
+  - The one row not applied is the Elite Group A & B final: 0-0 with no winner recorded, an incomplete result (point 6 above).
 - **Pool positions:** a draw position may now run from 1 to 16 (it was 1 to 4).
 - **Format choice:**
   - The organiser app asks for the format when an age group is added, and the format is fixed after.
@@ -49,5 +49,6 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 
 ## Revisit when
 
-- The organiser confirms the shoot-out scoring in group play, and whether a final may end without a winner.
+- The organiser confirms the shoot-out scoring in group play.
+- The 2027 format is confirmed. The 2027 rules page describes divisions of 8: a single round robin, then "placing matches (no semi-finals)", 8 games per team. That suggests 1st v 2nd, 3rd v 4th and so on, which neither built format does yet.
 - The data load has replayed the whole 2026 event in the new format (Phase 7 correctness gate).

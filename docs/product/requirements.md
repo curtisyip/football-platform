@@ -180,7 +180,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 
 ## 8. Open items for the organiser
 
-Answered by the 2026 event (decision 0011): tiebreaker order, points system, forfeit score. Still open: whether a level group match goes to a shoot-out and how it scores; whether a final may end without a winner; pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
+Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, points system, forfeit score; a final always has a winner. Still open: how a level group match's shoot-out scores (2026 data: 3 and 0; possibly 3 and 2); the 2027 format (round robin, then placing matches); pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
 
 ## 9. Deferred
 
