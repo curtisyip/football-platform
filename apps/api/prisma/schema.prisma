@@ -72,7 +72,7 @@ model Tournament {
   pointsDraw        Int      @default(1) @map("points_draw")
   pointsLoss        Int      @default(0) @map("points_loss")
   /// Tiebreakers after points, in order (engine TIEBREAKERS).
-  tiebreakers       String[] @default(["h2h-points", "h2h-goal-difference", "h2h-goals-for", "goal-difference", "goals-for"])
+  tiebreakers       String[] @default(["goal-difference", "goals-for", "h2h-points", "h2h-goal-difference", "h2h-goals-for"])
   reapplyHeadToHead Boolean  @default(true) @map("reapply_head_to_head")
   /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
   forfeitGoals      Int      @default(3) @map("forfeit_goals")

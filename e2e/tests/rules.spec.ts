@@ -25,11 +25,12 @@ test("change the standings rules and keep them after a reload (B3, H1)", async (
 
   await page.getByLabel("For a draw").fill("2");
   await page.getByLabel("For a loss").fill("1");
-  await page.getByRole("button", { name: "Move Goal difference up" }).click();
+  // Default order: goal difference, goals scored, head-to-head points, ... (decision 0011).
+  await page.getByRole("button", { name: "Move Head-to-head points up" }).click();
   await page.getByRole("button", { name: "Save rules" }).click();
   await expect(rules.getByText("Win 3, draw 2, loss 1 points.")).toBeVisible();
 
   await page.reload();
   await expect(rules.getByText("Win 3, draw 2, loss 1 points.")).toBeVisible();
-  await expect(rules.getByRole("listitem").nth(2)).toHaveText("Goal difference");
+  await expect(rules.getByRole("listitem").nth(1)).toHaveText("Head-to-head points");
 });

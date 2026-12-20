@@ -1,7 +1,21 @@
 {
-  "description": "Invented U11: one plain pool, a two-way tie broken by head-to-head against goal difference, a three-way tie broken by reapplied head-to-head, and a tie nothing breaks.",
+  "description": "Invented U11: one plain pool, a two-way tie broken by head-to-head against goal difference, a three-way tie broken by reapplied head-to-head, and a tie nothing breaks. Rules: head-to-head first, the provisional default when this file was written.",
   "provisional": true,
-  "rules": "default",
+  "rules": {
+    "points": {
+      "win": 3,
+      "draw": 1,
+      "loss": 0
+    },
+    "tiebreakers": [
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for",
+      "goal-difference",
+      "goals-for"
+    ],
+    "reapplyHeadToHead": true
+  },
   "pools": {
     "A": {
       "teams": ["Harbourside", "Lakeside", "Kauri Park", "Northcote"],

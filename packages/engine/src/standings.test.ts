@@ -3,6 +3,7 @@ import {
   compareStandings,
   computeStandings,
   DEFAULT_STANDINGS_RULES,
+  HEAD_TO_HEAD_FIRST,
   standingsRulesProblems,
   TIEBREAKERS,
   type PoolFixtureResult,
@@ -21,8 +22,10 @@ const pending = (home: string, away: string): PoolFixtureResult => ({
   awayTeamId: away,
   result: null,
 });
+// These tests exercise head-to-head first, the order they were written for.
 const rules = (over: Partial<StandingsRules> = {}): StandingsRules => ({
   ...DEFAULT_STANDINGS_RULES,
+  tiebreakers: [...HEAD_TO_HEAD_FIRST],
   ...over,
 });
 const table = (fixtures: PoolFixtureResult[], r: StandingsRules = rules(), decisions = []) =>

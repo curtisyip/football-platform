@@ -1,0 +1,95 @@
+{
+  "description": "Real results: CARTERS Auckland International Youth Football Elite Invitational Cup 2026, Elite Group D: Born on or after January 1, 2016, group play (Cup Manager, published results, 19-21 January 2026). One group, single round robin. Tiebreakers as published by Cup Manager: points, goal difference, goals scored, then head-to-head points, goal difference and goals.",
+  "provisional": false,
+  "reference": "cup-manager",
+  "rules": {
+    "points": {
+      "win": 3,
+      "draw": 1,
+      "loss": 0
+    },
+    "tiebreakers": [
+      "goal-difference",
+      "goals-for",
+      "h2h-points",
+      "h2h-goal-difference",
+      "h2h-goals-for"
+    ],
+    "reapplyHeadToHead": false
+  },
+  "pools": {
+    "A": {
+      "teams": [
+        "90+ Black",
+        "90+ Gold",
+        "90+ Navy",
+        "AIFC",
+        "FFC",
+        "Only Ballers",
+        "Patagonia FC",
+        "The Pro Project",
+        "Wynrs NZ",
+        "kS football academy football academy"
+      ],
+      "results": [
+        "90+ Gold 5-1 90+ Navy",
+        "FFC 1-0 kS football academy football academy",
+        "Wynrs NZ 0-4 90+ Black",
+        "Patagonia FC 1-5 The Pro Project",
+        "Only Ballers 3-2 AIFC",
+        "90+ Gold 1-0 kS football academy football academy",
+        "90+ Navy 1-3 90+ Black",
+        "FFC 3-0 The Pro Project",
+        "Wynrs NZ 0-4 Only Ballers",
+        "AIFC 2-0 Patagonia FC",
+        "90+ Gold 4-1 90+ Black",
+        "kS football academy football academy 1-2 The Pro Project",
+        "90+ Navy 0-8 Only Ballers",
+        "FFC 3-0 AIFC",
+        "Wynrs NZ 1-2 Patagonia FC",
+        "90+ Gold 7-0 The Pro Project",
+        "90+ Black 0-1 Only Ballers",
+        "kS football academy football academy 0-2 AIFC",
+        "90+ Navy 1-0 Patagonia FC",
+        "FFC 11-1 Wynrs NZ",
+        "90+ Gold 1-2 Only Ballers",
+        "The Pro Project 2-1 AIFC",
+        "90+ Black 3-2 Patagonia FC",
+        "kS football academy football academy 1-0 Wynrs NZ",
+        "90+ Navy 0-4 FFC",
+        "90+ Gold 5-0 AIFC",
+        "Only Ballers 1-0 Patagonia FC",
+        "Wynrs NZ 1-5 The Pro Project",
+        "90+ Black 1-2 FFC",
+        "kS football academy football academy 1-0 90+ Navy",
+        "90+ Gold 8-0 Patagonia FC",
+        "AIFC 4-2 Wynrs NZ",
+        "Only Ballers 0-3 FFC",
+        "The Pro Project 2-0 90+ Navy",
+        "90+ Black 1-2 kS football academy football academy",
+        "90+ Gold 3-0 Wynrs NZ",
+        "Patagonia FC 0-4 FFC",
+        "AIFC 4-1 90+ Navy",
+        "Only Ballers 2-1 kS football academy football academy",
+        "The Pro Project 4-0 90+ Black",
+        "90+ Gold 1-0 FFC",
+        "Wynrs NZ 2-1 90+ Navy",
+        "Patagonia FC 1-0 kS football academy football academy",
+        "AIFC 1-0 90+ Black",
+        "Only Ballers 2-3 The Pro Project"
+      ],
+      "expected": [
+        "1 90+ Gold | 9 8 0 1 | 35-4 | 24",
+        "2 FFC | 9 8 0 1 | 31-3 | 24",
+        "3 Only Ballers | 9 7 0 2 | 23-10 | 21",
+        "4 The Pro Project | 9 7 0 2 | 23-16 | 21",
+        "5 AIFC | 9 5 0 4 | 16-16 | 15",
+        "6 90+ Black | 9 3 0 6 | 13-17 | 9",
+        "7 kS football academy football academy | 9 3 0 6 | 6-10 | 9",
+        "8 Patagonia FC | 9 2 0 7 | 6-25 | 6",
+        "9 90+ Navy | 9 1 0 8 | 5-29 | 3",
+        "10 Wynrs NZ | 9 1 0 8 | 7-35 | 3"
+      ]
+    }
+  }
+}
