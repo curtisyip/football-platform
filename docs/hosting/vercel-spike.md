@@ -29,6 +29,7 @@ Vercel's NestJS preset compiled `src/main.ts` a second time with its own setting
 - `api/index.js` is one function that runs the API's compiled `dist/serverless.js`.
 - Rewrites send `/api`, `/t`, `/static` and `/spike` to the function, and every other path to the app's `index.html`.
 - `WEB_APP_DIR` is ignored there; it is only for a host that runs the API alone. A leftover `WEB_APP_DIR` variable in the Vercel project is harmless.
+- Vercel skips a deploy when nothing changed in `apps/api` or its workspace dependencies. The organiser app is bundled into this deploy, so `apps/api` lists `@football/web` as a dev dependency; without it, a change to the organiser app alone was never deployed (found 21 December 2026).
 - `DATABASE_URL` (pooled) is set for Production only, so preview builds of open PRs cannot write to the real database.
 
 ## What Claude does
