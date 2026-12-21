@@ -26,17 +26,22 @@ export function shell(
     wide?: boolean;
   },
 ): string {
-  const crumbs = [{ label: t.name, href: paths.tournament(t.id) }, ...(page.crumbs ?? [])];
   const isHome = ctx.path === paths.tournament(t.id);
-  const body = html`<main${page.wide ? html` class="wide"` : ""}>
+  // The band names the tournament and leads home; the crumbs are the levels in between.
+  const parents = (page.crumbs ?? []).slice(0, -1);
+  const wide = page.wide ? " wide" : "";
+  const band = isHome
+    ? html`<header class="top${wide}"><div class="in"><h1>${t.name}</h1><p>${formatDates(t.startDate, t.endDate)}</p></div></header>`
+    : html`<header class="top${wide}"><div class="in"><a href="${paths.tournament(t.id)}">${t.name}</a></div></header>`;
+  const body = html`${band}<main${page.wide ? html` class="wide"` : ""}>
 ${
-  isHome
+  parents.length === 0
     ? ""
-    : html`<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(
+    : html`<nav class="crumbs" aria-label="Breadcrumb">${parents.map(
         (c, i) => html`${i > 0 ? " › " : ""}<a href="${c.href}">${c.label}</a>`,
       )}</nav>`
 }
-<h1>${page.title}</h1>
+${isHome ? "" : html`<h1>${page.title}</h1>`}
 ${page.body}
 <footer>Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></footer>
 </main>`;
@@ -92,7 +97,7 @@ export function matchItem(tournamentId: string, f: DeskFixture, label = f.label)
   };
   const note = resultNote(f);
   return html`<li class="match"><div class="label">${label}</div>${side("HOME")}${side("AWAY")}${
-    note ? html`<div class="label">${note}</div>` : ""
+    note ? html`<div class="note">${note}</div>` : ""
   }${f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""}</li>`;
 }
 
@@ -111,12 +116,12 @@ export function standingsTable(
   s: PoolStandings,
   highlight?: string,
 ): SafeHtml {
-  return html`<table aria-label="Pool ${s.poolName} standings">
+  return html`<div class="table"><table aria-label="Pool ${s.poolName} standings">
 <thead><tr><th>Pos</th><th>Team</th><th class="n">P</th><th class="n hide-sm">W</th><th class="n hide-sm">D</th><th class="n hide-sm">L</th><th class="n">GD</th><th class="n">Pts</th></tr></thead>
 <tbody>${s.rows.map(
     (r) =>
-      html`<tr${r.team.id === highlight ? html` style="background:#eef6ef"` : ""}><td>${r.position}${r.tied ? "=" : ""}</td><td><a href="${paths.team(tournamentId, r.team.id)}">${r.team.name}</a>${r.withdrawn ? html` <span class="badge">Withdrawn</span>` : ""}</td><td class="n">${r.played}</td><td class="n hide-sm">${r.won}</td><td class="n hide-sm">${r.drawn}</td><td class="n hide-sm">${r.lost}</td><td class="n">${r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}</td><td class="n">${r.points}</td></tr>`,
-  )}</tbody></table>
+      html`<tr${r.team.id === highlight ? html` class="me"` : ""}><td>${r.position}${r.tied ? "=" : ""}</td><td><a href="${paths.team(tournamentId, r.team.id)}">${r.team.name}</a>${r.withdrawn ? html` <span class="badge">Withdrawn</span>` : ""}</td><td class="n">${r.played}</td><td class="n hide-sm">${r.won}</td><td class="n hide-sm">${r.drawn}</td><td class="n hide-sm">${r.lost}</td><td class="n">${r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}</td><td class="n pts">${r.points}</td></tr>`,
+  )}</tbody></table></div>
 ${s.complete ? "" : html`<p class="muted">Positions are provisional until every pool match has a result.</p>`}`;
 }
 

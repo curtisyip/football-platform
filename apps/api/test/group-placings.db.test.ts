@@ -101,8 +101,8 @@ describe("one group, then placing matches (decision 0011)", () => {
     const get = (path: string) => request(app.getHttpServer()).get(path).expect(200);
     const page = (await get(`/t/${report.tournamentId}/a/${group.id}`)).text;
     expect(page).toContain(">Placing matches</a>");
-    expect(page).toMatch(/1st: <a [^>]+>Kauri 2<\/a>/);
-    expect(page).toMatch(/8th: <a [^>]+>Kauri 7<\/a>/);
+    expect(page).toMatch(/1st<\/span><span><a [^>]+>Kauri 2<\/a>/);
+    expect(page).toMatch(/8th<\/span><span><a [^>]+>Kauri 7<\/a>/);
     const placings = (await get(`/t/${report.tournamentId}/a/${group.id}/cup`)).text;
     expect(placings).toContain("3rd place");
     expect(placings).toContain("7th place");

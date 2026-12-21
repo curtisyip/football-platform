@@ -96,9 +96,9 @@ describe("the 2026 Elite Cup replayed (C7; decision 0011)", () => {
     expect(page).toContain(">Final</a>");
     expect(page).not.toContain(">Plate</a>");
     expect(page).toContain("results, standings and the Final.");
-    expect(page).toMatch(/1st: <a [^>]+>FFC<\/a>/);
-    expect(page).toMatch(/2nd: <a [^>]+>90\+ Gold<\/a>/);
-    expect(page).toMatch(/10th: <a [^>]+>Wynrs NZ<\/a>/);
+    expect(page).toMatch(/1st<\/span><span><a [^>]+>FFC<\/a>/);
+    expect(page).toMatch(/2nd<\/span><span><a [^>]+>90\+ Gold<\/a>/);
+    expect(page).toMatch(/10th<\/span><span><a [^>]+>Wynrs NZ<\/a>/);
     const final = (await get(`/t/${report.tournamentId}/a/${d.id}/cup`)).text;
     expect(final).toContain("90+ Gold");
     expect(final).toContain("FFC");
