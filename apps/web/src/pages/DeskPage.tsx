@@ -2,7 +2,7 @@ import type { DeskFixture } from "@football/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { changeSummary } from "@/components/desk/format";
+import { changeSummary, teamsKnown } from "@/components/desk/format";
 import { FixtureRow } from "@/components/desk/FixtureRow";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
@@ -58,6 +58,11 @@ export function DeskPage() {
     if (needle && !`${f.home.name} ${f.away.name}`.toLowerCase().includes(needle)) return false;
     return true;
   });
+
+  const listed = shown.filter((f) => !unsaved.some((e) => e.fixtureId === f.id));
+  // Knockout matches whose teams depend on results not in yet: folded away until needed.
+  const isWaiting = (f: DeskFixture) =>
+    !teamsKnown(f) && !f.result && !saves.entries[f.id] && open !== f.id;
 
   const row = (f: DeskFixture) => (
     <FixtureRow
@@ -177,9 +182,51 @@ export function DeskPage() {
           <p className="text-sm text-muted-foreground" aria-live="polite">
             Showing {shown.length} of {view.fixtures.length} matches
           </p>
-          <ul aria-label="Matches" className="flex flex-col divide-y rounded-lg border">
-            {shown.filter((f) => !unsaved.some((e) => e.fixtureId === f.id)).map(row)}
-          </ul>
+          {view.ageGroups.map((a) => {
+            const ready = listed.filter((f) => f.ageGroupId === a.id && !isWaiting(f));
+            const waiting = listed.filter((f) => f.ageGroupId === a.id && isWaiting(f));
+            if (ready.length + waiting.length === 0) return null;
+            return (
+              <section key={a.id} aria-labelledby={`desk-${a.id}`} className="flex flex-col gap-2">
+                <h2 id={`desk-${a.id}`} className="text-lg font-semibold">
+                  {a.name}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({ready.length + waiting.length})
+                  </span>
+                </h2>
+                {ready.length > 0 && (
+                  <ul
+                    aria-label={`${a.name} matches`}
+                    className="flex flex-col divide-y rounded-lg border"
+                  >
+                    {ready.map(row)}
+                  </ul>
+                )}
+                {waiting.length > 0 && (
+                  <details className="group rounded-lg border">
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm text-muted-foreground md:min-h-9">
+                      <span
+                        aria-hidden="true"
+                        className="transition-transform group-open:rotate-90"
+                      >
+                        ▸
+                      </span>
+                      <span>
+                        {waiting.length} {waiting.length === 1 ? "match" : "matches"} waiting for
+                        earlier results
+                      </span>
+                    </summary>
+                    <ul
+                      aria-label={`${a.name} matches waiting for earlier results`}
+                      className="flex flex-col divide-y border-t"
+                    >
+                      {waiting.map(row)}
+                    </ul>
+                  </details>
+                )}
+              </section>
+            );
+          })}
         </>
       )}
     </main>

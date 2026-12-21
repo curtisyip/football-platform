@@ -67,14 +67,14 @@ export function TournamentPage() {
           />
         </section>
       ) : (
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">{t.name}</h1>
             <p className="text-muted-foreground">
               {formatDateRange(t.startDate, t.endDate)} · {t.timeZone.replaceAll("_", " ")}
             </p>
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
             <Link to={`/tournaments/${t.id}/desk`} className={buttonVariants()}>
               Score desk
             </Link>

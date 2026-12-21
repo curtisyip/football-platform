@@ -90,6 +90,41 @@ describe("finding a match (G1)", () => {
   });
 });
 
+describe("a tidy desk", () => {
+  it("groups matches by age group and folds away knockouts still waiting for their teams", async () => {
+    const U10 = uuid(900);
+    const sf = fixture(3, "Winner Cup QF1", "Winner Cup QF2", {
+      stage: "CUP",
+      label: "Cup SF1",
+      home: { id: null, name: "Winner Cup QF1" },
+      away: { id: null, name: "Winner Cup QF2" },
+    });
+    stubApi({
+      "GET /api/auth/me": json(200, { ...TEST_USER, role: "DESK" }),
+      [`GET /api/tournaments/${T}/desk`]: json(200, {
+        ...view([
+          fixture(1, "Harbourside", "Lakeside"),
+          fixture(2, "Kauri Park", "Northcote", { ageGroupId: U10, ageGroupName: "U10" }),
+          sf,
+        ]),
+        ageGroups: [
+          { id: U9, name: "U9" },
+          { id: U10, name: "U10" },
+        ],
+      }),
+    });
+    renderAt(PAGE);
+    const u9 = await screen.findByRole("region", { name: "U9 (2)" });
+    expect(within(u9).getByRole("listitem", { name: /Harbourside v Lakeside/ })).toBeVisible();
+    const waiting = within(u9).getByText("1 match waiting for earlier results");
+    expect(within(u9).getByRole("listitem", { name: /Cup SF1/ })).not.toBeVisible();
+    await userEvent.setup().click(waiting);
+    expect(within(u9).getByRole("listitem", { name: /Cup SF1/ })).toBeVisible();
+    const u10 = screen.getByRole("region", { name: "U10 (1)" });
+    expect(within(u10).getByRole("listitem", { name: /Kauri Park v Northcote/ })).toBeVisible();
+  });
+});
+
 describe("shoot-outs in pool matches (decision 0011 §4)", () => {
   it("asks who won the shoot-out after a level pool score, and saves it", async () => {
     const saved = fixture(1, "Harbourside", "Lakeside", {

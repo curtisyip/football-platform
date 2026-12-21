@@ -62,6 +62,8 @@ function VenueCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [renamingPitch, setRenamingPitch] = useState<string | null>(null);
+  // Pitches show as a compact row of names; renaming and deleting are one tap away.
+  const [editingPitches, setEditingPitches] = useState(venue.pitches.length === 0);
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4">
@@ -110,70 +112,108 @@ function VenueCard({
         </div>
       )}
 
-      <ul className="flex flex-col divide-y">
-        {venue.pitches.map((pitch) => (
-          <li key={pitch.id} className="py-1">
-            {renamingPitch === pitch.id ? (
-              <InlineNameForm
-                id={`pitch-${pitch.id}`}
-                label="Pitch name"
-                defaultValue={pitch.name}
-                maxLength={60}
-                submitLabel="Save"
-                pending={change.isPending}
-                onCancel={() => setRenamingPitch(null)}
-                onSubmit={(name) =>
-                  change.mutate(
-                    { kind: "updatePitch", venueId: venue.id, pitchId: pitch.id, body: { name } },
-                    { onSuccess: () => setRenamingPitch(null) },
-                  )
-                }
-              />
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <span>{pitch.name}</span>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    aria-label={`Rename ${pitch.name}`}
-                    onClick={() => setRenamingPitch(pitch.id)}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Delete ${pitch.name}`}
-                    onClick={() => {
-                      if (window.confirm(`Delete ${pitch.name}?`)) {
-                        change.mutate({
-                          kind: "deletePitch",
+      {!editingPitches ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <ul aria-label={`Pitches at ${venue.name}`} className="flex flex-wrap gap-1.5">
+            {venue.pitches.map((pitch) => (
+              <li key={pitch.id} className="rounded-full border bg-muted/50 px-3 py-0.5 text-sm">
+                {pitch.name}
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="ghost"
+            aria-label={`Edit pitches at ${venue.name}`}
+            onClick={() => setEditingPitches(true)}
+          >
+            Edit pitches
+          </Button>
+        </div>
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y">
+            {venue.pitches.map((pitch) => (
+              <li key={pitch.id} className="py-1">
+                {renamingPitch === pitch.id ? (
+                  <InlineNameForm
+                    id={`pitch-${pitch.id}`}
+                    label="Pitch name"
+                    defaultValue={pitch.name}
+                    maxLength={60}
+                    submitLabel="Save"
+                    pending={change.isPending}
+                    onCancel={() => setRenamingPitch(null)}
+                    onSubmit={(name) =>
+                      change.mutate(
+                        {
+                          kind: "updatePitch",
                           venueId: venue.id,
                           pitchId: pitch.id,
-                        });
-                      }
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      <InlineNameForm
-        id={`add-pitch-${venue.id}`}
-        label={`New pitch at ${venue.name}`}
-        maxLength={60}
-        submitLabel="Add pitch"
-        pending={change.isPending}
-        onSubmit={(name, reset) =>
-          change.mutate(
-            { kind: "addPitch", venueId: venue.id, body: { name } },
-            { onSuccess: reset },
-          )
-        }
-      />
+                          body: { name },
+                        },
+                        { onSuccess: () => setRenamingPitch(null) },
+                      )
+                    }
+                  />
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{pitch.name}</span>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        aria-label={`Rename ${pitch.name}`}
+                        onClick={() => setRenamingPitch(pitch.id)}
+                      >
+                        Rename
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Delete ${pitch.name}`}
+                        onClick={() => {
+                          if (window.confirm(`Delete ${pitch.name}?`)) {
+                            change.mutate({
+                              kind: "deletePitch",
+                              venueId: venue.id,
+                              pitchId: pitch.id,
+                            });
+                          }
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <InlineNameForm
+            id={`add-pitch-${venue.id}`}
+            label={`New pitch at ${venue.name}`}
+            maxLength={60}
+            submitLabel="Add pitch"
+            pending={change.isPending}
+            onSubmit={(name, reset) =>
+              change.mutate(
+                { kind: "addPitch", venueId: venue.id, body: { name } },
+                { onSuccess: reset },
+              )
+            }
+          />
+          {venue.pitches.length > 0 && (
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => {
+                setRenamingPitch(null);
+                setEditingPitches(false);
+              }}
+            >
+              Done
+            </Button>
+          )}
+        </>
+      )}
     </div>
   );
 }
