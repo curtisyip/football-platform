@@ -137,6 +137,20 @@ describe("after lock (D4; decision 0005)", () => {
     stub(LOCKED);
     renderAt(PAGE);
     await screen.findByRole("heading", { name: "Fixtures (3)" });
+    const menu = screen.getByRole("navigation", { name: "Sections" });
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("href")),
+    ).toEqual([
+      "#draw-heading",
+      "#pools-heading",
+      "#standings-heading",
+      "#brackets-heading",
+      "#fixtures-heading",
+      "#teams-heading",
+    ]);
+    expect(within(menu).getByRole("link", { name: "Cup and Plate" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Pool for A1")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Not in a pool/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add team" })).not.toBeInTheDocument();

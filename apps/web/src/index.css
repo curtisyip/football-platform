@@ -124,6 +124,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Jumping to a section from the section menu leaves room for the sticky menu. */
+  h2[id] {
+    scroll-margin-top: 4.5rem;
+  }
   html {
     @apply font-sans;
   }

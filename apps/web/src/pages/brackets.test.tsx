@@ -168,6 +168,11 @@ describe("placing matches after one group (decision 0011)", () => {
       within(section).getByRole("listitem", { name: "3rd place: Kauri Park v Lakeside" }),
     ).toBeInTheDocument();
     expect(within(section).queryByText("Quarter-finals")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", {
+        name: "Placing matches",
+      }),
+    ).toHaveAttribute("href", "#brackets-heading");
   });
 });
 

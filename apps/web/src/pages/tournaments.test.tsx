@@ -147,6 +147,17 @@ describe("tournaments (B1)", () => {
     await user.click(within(card).getByRole("button", { name: "Add pitch" }));
     expect(await screen.findByRole("button", { name: "Rename Pitch 1" })).toBeInTheDocument();
 
+    // Once done, the pitches fold into a compact row of names.
+    await user.click(within(card).getByRole("button", { name: "Done" }));
+    expect(
+      within(screen.getByRole("list", { name: "Pitches at Bill McKinlay Park" })).getByText(
+        "Pitch 1",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rename Pitch 1" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit pitches at Bill McKinlay Park" }));
+    expect(screen.getByRole("button", { name: "Rename Pitch 1" })).toBeInTheDocument();
+
     expect(sentBody(fetchMock, "POST", `/api/tournaments/${ID}/venues`)).toEqual({
       name: "Bill McKinlay Park",
       address: null,

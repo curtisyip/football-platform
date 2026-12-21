@@ -22,6 +22,7 @@ test("pools fill the Cup, a knockout goes to penalties, and a correction clears 
 
   // At the desk: a semi-final cannot be entered yet; a level quarter-final needs penalties.
   await page.goto(`/tournaments/${tournamentId}/desk`);
+  await page.getByText(/matches waiting for earlier results/).click();
   const sf1 = page.getByRole("listitem", { name: "U10 Cup SF1: Winner Cup QF1 v Winner Cup QF2" });
   await expect(sf1.getByText(/teams are not known yet/)).toBeVisible();
   await expect(sf1.getByRole("button", { name: "Enter score" })).toHaveCount(0);
