@@ -18,7 +18,7 @@ test("a parent finds a team's page from the tournament home, with JavaScript off
   await phone.goto(`/t/${tournamentId}`);
   await expect(phone.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(phone.getByText(/Last updated/)).toBeVisible();
-  await phone.getByText("16 teams").click(); // <details> opens without JavaScript
+  await phone.getByText("Find a team").first().click(); // <details> opens without JavaScript
   await phone.getByRole("link", { name: "B1", exact: true }).click();
 
   await expect(phone.getByRole("heading", { level: 1, name: "B1" })).toBeVisible();

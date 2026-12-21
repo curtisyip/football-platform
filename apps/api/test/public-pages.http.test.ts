@@ -77,6 +77,9 @@ describe("public pages (J1, J7)", () => {
     expect(res.text).toMatch(/Last updated <time datetime="[^"]+">[^<]+NZ[DS]T<\/time>/);
     expect(res.text).toContain(`<a class="refresh" href="${T()}">Refresh</a>`);
     expect(res.text).not.toContain("<script");
+    // The inline styles go in as written: escaped quotes would break the font (and more).
+    expect(res.text).toContain('"Segoe UI"');
+    expect(res.text).not.toContain("&quot;Segoe UI");
   });
 
   it("never show contact details (N11)", async () => {

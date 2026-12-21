@@ -18,6 +18,8 @@ function poolSummary(t: PublicTournament, a: PublicAgeGroup, pool: PublicPool): 
     : html`<ul class="plain links">${pool.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul>`;
 }
 
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const ROUNDS = [
   { name: "Quarter-finals", match: (f: DeskFixture) => /QF\d$/.test(f.label) },
   { name: "Semi-finals", match: (f: DeskFixture) => /SF\d$|semi \d$/.test(f.label) },
@@ -34,16 +36,16 @@ export function renderAgeGroupPage(
   const body = !a.locked
     ? html`<p>The draw has not been made yet.</p>
 <h2>Teams</h2><ul class="plain links">${a.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul>`
-    : html`<ul class="plain links">${a.brackets.map((b) => html`<li><a href="${paths.bracket(t.id, a.id, b.bracket)}">${b.name}</a></li>`)}</ul>
+    : html`<nav class="pills" aria-label="Knockouts">${a.brackets.map((b) => html`<a class="pill" href="${paths.bracket(t.id, a.id, b.bracket)}">${b.name}</a>`)}</nav>
 ${a.pools.map(
   (p) =>
     html`<section aria-labelledby="pool-${p.id}"><h2 id="pool-${p.id}"><a href="${paths.pool(t.id, a.id, p.id)}">Pool ${p.name}</a></h2>${poolSummary(t, a, p)}</section>`,
 )}
 ${
   placed.length > 0
-    ? html`<h2>Final placings</h2><ol class="plain">${a.placings.map(
+    ? html`<h2>Final placings</h2><ol class="placings">${a.placings.map(
         (p) =>
-          html`<li>${ordinal(p.position)}: ${p.team ? html`<a href="${paths.team(t.id, p.team.id)}">${p.team.name}</a>` : html`<span class="ph">not decided yet</span>`}</li>`,
+          html`<li><span class="pos">${ordinal(p.position)}</span><span>${p.team ? html`<a href="${paths.team(t.id, p.team.id)}">${p.team.name}</a>` : html`<span class="ph">not decided yet</span>`}</span></li>`,
       )}</ol>`
     : ""
 }`;
@@ -89,7 +91,7 @@ export function renderBracketPage(
     ? matchList(t.id, b.fixtures)
     : html`<div class="cols">${ROUNDS.map(
         (r) =>
-          html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => f.label.replace(`${b.name} `, ""))}</section>`,
+          html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => capitalise(f.label.replace(`${b.name} `, "")))}</section>`,
       )}</div>`;
   return shell(ctx, t, {
     title: `${a.name} ${b.name}`,
