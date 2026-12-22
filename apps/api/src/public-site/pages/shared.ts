@@ -33,19 +33,13 @@ export function shell(
 ): string {
   const isHome = page.hero !== undefined;
   const parents = (page.crumbs ?? []).slice(0, -1);
-  const notices =
-    t.notices.length === 0
-      ? ""
-      : html`<section class="notices" aria-label="Notices">${t.notices.map(
-          (n) =>
-            html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
-        )}</section>`;
+  const notices = noticesBlock(t);
   const header = html`<header class="site"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
     (a) =>
       html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
   )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;
   const main = isHome
-    ? html`<main>${page.hero}${t.notices.length === 0 ? "" : html`<div class="wrap">${notices}</div>`}
+    ? html`<main>${page.hero}
 ${page.body}</main>`
     : html`<main class="page${page.wide ? " wide" : ""}">
 ${
@@ -81,6 +75,16 @@ ${main}
 ${footer}`,
     isHome ? HOME_STYLES : undefined,
   );
+}
+
+/** Tournament-wide notices (I3): on the home page below the figures, elsewhere above the title. */
+export function noticesBlock(t: PublicTournament): SafeHtml | "" {
+  return t.notices.length === 0
+    ? ""
+    : html`<section class="notices" aria-label="Notices">${t.notices.map(
+        (n) =>
+          html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
+      )}</section>`;
 }
 
 const DECIDER: Record<string, string> = { EXTRA_TIME: "after extra time" };
