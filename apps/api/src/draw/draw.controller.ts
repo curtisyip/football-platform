@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import {
+  drawInputSchema,
   swapInputSchema,
   type AgeGroupChangeResult,
   type CurrentUser,
+  type DrawInput,
   type LockPreview,
   type SwapInput,
   type SwapPreview,
@@ -14,11 +16,24 @@ import { DrawService } from "./draw.service.js";
 
 const id = new IdParamPipe();
 const swap = new ZodValidationPipe(swapInputSchema);
+const draw = new ZodValidationPipe(drawInputSchema);
 
-/** Draw lock, unlock and swaps after lock for one age group (D4, D5, E1). */
+/** The seeded draw, lock, unlock and swaps after lock for one age group (D2, D4, D5, E1). */
 @Controller("tournaments/:tournamentId/age-groups/:ageGroupId/draw")
 export class DrawController {
   constructor(private readonly draw: DrawService) {}
+
+  /** Places every confirmed team from a draw number (D2); the web app previews it first. */
+  @Post("make")
+  @HttpCode(200)
+  make(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Param("ageGroupId", id) ageGroupId: string,
+    @Body(draw) input: DrawInput,
+  ): Promise<AgeGroupChangeResult> {
+    return this.draw.makeDraw(user, tournamentId, ageGroupId, input);
+  }
 
   @Get("lock-preview")
   lockPreview(

@@ -7,6 +7,7 @@ import {
   lockPreviewSchema,
   swapPreviewSchema,
   type CompetitionStructureInput,
+  type DrawInput,
   type MatchDayInput,
   type SwapInput,
   type AgeGroupChangeResult,
@@ -36,6 +37,7 @@ export type AgeGroupChange =
   | { kind: "place"; teamId: string; poolId: string | null }
   | { kind: "lock" }
   | { kind: "unlock" }
+  | { kind: "makeDraw"; body: DrawInput }
   | { kind: "swap"; body: SwapInput }
   | { kind: "setStructure"; body: CompetitionStructureInput }
   | { kind: "clearStructure" }
@@ -56,6 +58,8 @@ function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResul
       return sendJson("POST", `${base}/draw/lock`, {}, s);
     case "unlock":
       return sendJson("POST", `${base}/draw/unlock`, {}, s);
+    case "makeDraw":
+      return sendJson("POST", `${base}/draw/make`, change.body, s);
     case "swap":
       return sendJson("POST", `${base}/draw/swap`, change.body, s);
     case "setStructure":

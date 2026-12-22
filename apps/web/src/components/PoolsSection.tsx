@@ -1,6 +1,7 @@
 import { describePoolSize, findSameClubInPools, getFormat } from "@football/engine";
 import type { AgeGroupDetail, Team } from "@football/schemas";
 import type { useAgeGroupChange } from "@/lib/age-groups";
+import { SeededDraw } from "@/components/SeededDraw";
 import { drawPools, groupLabel } from "@/lib/structure";
 
 type Change = ReturnType<typeof useAgeGroupChange>;
@@ -9,7 +10,7 @@ const selectClass =
   "h-11 md:h-8 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm";
 
 /**
- * Manual pool placement (D3, D6). Each team has a pool picker; a full pool cannot take
+ * The seeded draw (D2) and manual pool placement (D3, D6). Each team has a pool picker; a full pool cannot take
  * another team. Same-club pools are always shown as warnings, never blocked (rule 6).
  * Once the draw is locked (D4) the pools are read-only, changed only by a swap, and a
  * team withdrawn after lock stays in its place, marked (decision 0005 §5).
@@ -61,6 +62,7 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
       <h2 id="pools-heading" className="text-lg font-semibold">
         Pools
       </h2>
+      {!locked && pools.length > 0 && <SeededDraw ageGroup={ageGroup} change={change} />}
       {sameClub.length > 0 && (
         <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
           <p className="font-medium">Same club in a pool (allowed, but check it is intended):</p>

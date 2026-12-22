@@ -1,6 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import {
   drawLockProblems,
+  proposeDraw,
   findSameClubInPools,
   getFormat,
   sameClubMessage,
@@ -9,6 +15,7 @@ import {
 import type {
   AgeGroupChangeResult,
   CurrentUser,
+  DrawInput,
   LockPreview,
   PairingPreview,
   SwapInput,
@@ -26,6 +33,9 @@ import {
 import { Prisma } from "../generated/prisma/client.js";
 
 type Tx = Prisma.TransactionClient;
+
+/** The draw shown no longer matches the age group, or a placement raced with it. */
+const CHANGED = "The teams, seeds or pools changed since this draw was shown. Show the draw again.";
 
 /** What the draw looks like now: pools in order, with their confirmed teams by position. */
 interface DrawState {
@@ -195,6 +205,96 @@ export class DrawService {
   ): Promise<SwapPreview> {
     await this.ageGroups.getDetail(user, tournamentId, ageGroupId); // ownership (A3)
     return this.prisma.$transaction(async (tx) => (await planSwap(tx, ageGroupId, input)).preview);
+  }
+
+  /**
+   * Makes the seeded draw (D2; decision 0013): every confirmed team is placed from the
+   * draw number, replacing the current placements. Only before lock. The draw is made
+   * again here and must match what the organiser was shown (rule 7).
+   */
+  makeDraw(
+    user: CurrentUser,
+    tournamentId: string,
+    ageGroupId: string,
+    input: DrawInput,
+  ): Promise<AgeGroupChangeResult> {
+    return this.ageGroups.change(user, tournamentId, ageGroupId, CHANGED, async (tx) => {
+      const state = await loadDraw(tx, ageGroupId);
+      if (state.lockedAt) {
+        throw new ConflictException(
+          `The ${state.name} draw is locked. Unlock it to make a new draw.`,
+        );
+      }
+      const teams = await tx.teamEntry.findMany({
+        where: { ageGroupId, status: "CONFIRMED" },
+        include: { club: true, placement: true },
+      });
+      const groups = state.structure.stages[0]?.groups ?? [];
+      const capacity = (name: string) =>
+        (state.custom ? groups.find((g) => g.code === name)?.size : undefined) ??
+        getFormat(state.format).poolSize.max;
+      const proposal = proposeDraw(
+        teams.map((t) => ({ id: t.id, name: t.name, seed: t.seed })),
+        state.pools.map((p) => ({ name: p.name, capacity: capacity(p.name) })),
+        input.drawNumber,
+      );
+      if (proposal.problems.length > 0) throw new BadRequestException(proposal.problems.join(" "));
+
+      const poolId = new Map(state.pools.map((p) => [p.name, p.id]));
+      const shown = new Map(input.placements.map((p) => [p.teamId, p.poolId]));
+      const same =
+        shown.size === input.placements.length &&
+        shown.size === proposal.placements.length &&
+        proposal.placements.every((p) => shown.get(p.teamId) === poolId.get(p.poolName));
+      if (!same) throw new ConflictException(CHANGED);
+
+      const poolName = new Map(state.pools.map((p) => [p.id, p.name]));
+      const where = (t: (typeof teams)[number]) =>
+        t.placement
+          ? { pool: poolName.get(t.placement.poolId) ?? null, position: t.placement.position }
+          : null;
+      const byId = new Map(teams.map((t) => [t.id, t]));
+      await tx.poolPlacement.deleteMany({ where: { ageGroupId } });
+      await tx.poolPlacement.createMany({
+        data: proposal.placements.map((p) => ({
+          teamEntryId: p.teamId,
+          ageGroupId,
+          poolId: poolId.get(p.poolName) ?? "",
+          position: p.position,
+        })),
+      });
+      const warnings = findSameClubInPools(
+        proposal.placements.map((p) => {
+          const t = byId.get(p.teamId);
+          return {
+            teamName: t?.name ?? "",
+            clubId: t?.clubId ?? "",
+            clubName: t?.club.name ?? "",
+            poolName: p.poolName,
+          };
+        }),
+      ).map((group) => ({ code: "same-club-in-pool" as const, message: sameClubMessage(group) }));
+      return {
+        entries: [
+          {
+            action: "draw.make",
+            entityType: "age-group",
+            entityId: ageGroupId,
+            before: Object.fromEntries(teams.map((t) => [t.name, where(t)])),
+            after: {
+              drawNumber: input.drawNumber,
+              ...Object.fromEntries(
+                proposal.placements.map((p) => [
+                  byId.get(p.teamId)?.name ?? p.teamId,
+                  { pool: p.poolName, position: p.position, pot: p.pot },
+                ]),
+              ),
+            },
+          },
+        ],
+        warnings,
+      };
+    });
   }
 
   /**
