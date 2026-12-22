@@ -42,6 +42,7 @@ const knockout = (n: number, label: string, home: object, away: object, over: ob
   status: "awaiting",
   startedAt: null,
   matchDay: null,
+  placement: null,
   resultVersion: 0,
   result: null,
   flags: [],

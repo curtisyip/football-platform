@@ -86,6 +86,11 @@ export const warningSchema = z.object({
     "same-club-in-pool",
     "withdrawn-after-lock",
     "outside-tournament-dates",
+    // Schedule conflicts (F2; decision 0014).
+    "team-clash",
+    "pitch-clash",
+    "rest-gap",
+    "before-feeder",
   ]),
   message: z.string(),
 });

@@ -11,3 +11,4 @@ export * from "./standings.js";
 export * from "./desk-access.js";
 export * from "./structure.js";
 export * from "./match-days.js";
+export * from "./schedule.js";

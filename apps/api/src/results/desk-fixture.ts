@@ -1,11 +1,21 @@
 import type { DeskFixture, FixtureTeam, Result } from "@football/schemas";
+import { toZoned } from "../common/zoned-time.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
 type Db = Prisma.TransactionClient;
 
 export const DESK_FIXTURE_INCLUDE = {
   result: true,
-  ageGroup: { select: { id: true, name: true, tournamentId: true, sortOrder: true } },
+  ageGroup: {
+    select: {
+      id: true,
+      name: true,
+      tournamentId: true,
+      sortOrder: true,
+      tournament: { select: { timeZone: true } },
+    },
+  },
+  pitch: { select: { id: true, name: true, venue: { select: { name: true } } } },
   pool: { select: { name: true } },
   homeTeam: { select: { id: true, name: true, status: true } },
   awayTeam: { select: { id: true, name: true, status: true } },
@@ -73,6 +83,16 @@ export function toDeskFixture(
         : "awaiting",
     startedAt: f.startedAt?.toISOString() ?? null,
     matchDay: f.matchDay?.toISOString().slice(0, 10) ?? null,
+    placement:
+      f.pitch && f.startsAt
+        ? {
+            pitchId: f.pitch.id,
+            pitchName: f.pitch.name,
+            venueName: f.pitch.venue.name,
+            startsAt: f.startsAt.toISOString(),
+            ...toZoned(f.startsAt, f.ageGroup.tournament.timeZone),
+          }
+        : null,
     resultVersion: f.resultVersion,
     result: f.result ? toResult(f.result) : null,
     flags: withdrawn ? ["withdrawn-team"] : [],

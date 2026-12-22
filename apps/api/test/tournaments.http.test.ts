@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
   DEFAULT_SEEDING_MAP,
+  DEFAULT_SCHEDULE_RULES,
   DEFAULT_SHOOT_OUT_RULES,
   DEFAULT_STANDINGS_RULES,
   TIEBREAKERS,
@@ -58,6 +59,7 @@ const DEFAULT_RULES = {
   ...DEFAULT_STANDINGS_RULES,
   shootOuts: { enabled: false, ...DEFAULT_SHOOT_OUT_RULES },
   forfeitGoals: DEFAULT_FORFEIT_GOALS,
+  schedule: DEFAULT_SCHEDULE_RULES,
   seeding: DEFAULT_SEEDING_MAP,
 };
 
@@ -231,6 +233,7 @@ describe("standings rules (B3, H1; decision 0006)", () => {
     reapplyHeadToHead: false,
     shootOuts: { enabled: true, win: 2, loss: 1, winnerGoal: false },
     forfeitGoals: 2,
+    schedule: { matchMinutes: 25, minRestMinutes: 15 },
     seeding: {
       cup: [
         ["A1", "D2"],

@@ -81,6 +81,18 @@ export const stageSchema = z.enum(["POOL", "CUP", "PLATE"]);
 export type Stage = z.infer<typeof stageSchema>;
 
 /** A fixture as the desk sees it (G1). */
+/** Where and when a match is played (F1; decision 0014), in the tournament's time zone. */
+export const placementSchema = z.object({
+  pitchId: idSchema,
+  pitchName: z.string(),
+  venueName: z.string(),
+  startsAt: z.iso.datetime(),
+  /** Local date (YYYY-MM-DD) and time (HH:mm). */
+  date: z.iso.date(),
+  time: z.string(),
+});
+export type Placement = z.infer<typeof placementSchema>;
+
 export const deskFixtureSchema = z.object({
   id: idSchema,
   ageGroupId: idSchema,
@@ -98,6 +110,8 @@ export const deskFixtureSchema = z.object({
   startedAt: z.iso.datetime().nullable(),
   /** The day it is played (YYYY-MM-DD), once the organiser gives one (decision 0012 §7). */
   matchDay: z.iso.date().nullable(),
+  /** The pitch and kick-off, once the match is placed (F1; decision 0014). */
+  placement: placementSchema.nullable(),
   resultVersion: z.number().int(),
   result: resultSchema.nullable(),
   /**

@@ -1,0 +1,171 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TEST_USER, json, renderAt, sentBody, stubApi } from "@/test-utils";
+
+const T = "0193f4a2-7c1e-7000-8000-0000000000aa";
+const A = "0193f4a2-7c1e-7000-8000-0000000000dd";
+const uuid = (n: number) => `0193f4a2-7c1e-7000-8000-${String(n).padStart(12, "0")}`;
+const P1 = uuid(201);
+const P2 = uuid(202);
+
+const fixture = (
+  n: number,
+  home: [number, string],
+  away: [number, string],
+  placement: { pitchId: string; time: string } | null = null,
+) => ({
+  id: uuid(n),
+  ageGroupId: A,
+  ageGroupName: "U10",
+  stage: "POOL",
+  poolName: "A",
+  label: `Pool A, round ${n}`,
+  sequence: n,
+  home: { id: uuid(home[0]), name: home[1] },
+  away: { id: uuid(away[0]), name: away[1] },
+  winner: null,
+  status: "awaiting",
+  startedAt: null,
+  matchDay: placement ? "2027-01-16" : null,
+  placement: placement
+    ? {
+        pitchId: placement.pitchId,
+        pitchName: placement.pitchId === P1 ? "Pitch 1" : "Pitch 2",
+        venueName: "Waitākere Park",
+        startsAt: `2027-01-15T${placement.time === "09:00" ? "20:00" : "21:00"}:00.000Z`,
+        date: "2027-01-16",
+        time: placement.time,
+      }
+    : null,
+  resultVersion: 0,
+  result: null,
+  flags: [],
+  feederIds: [],
+});
+
+const view = (fixtures: unknown[], unplaced: number) => ({
+  tournament: {
+    id: T,
+    name: "Elite Cup",
+    timeZone: "Pacific/Auckland",
+    startDate: "2027-01-16",
+    endDate: "2027-01-17",
+    matchMinutes: 30,
+    minRestMinutes: 30,
+  },
+  pitches: [
+    { id: P1, name: "Pitch 1", venueName: "Waitākere Park" },
+    { id: P2, name: "Pitch 2", venueName: "Waitākere Park" },
+  ],
+  ageGroups: [{ id: A, name: "U10", total: fixtures.length, unplaced }],
+  fixtures,
+  conflicts: [],
+});
+
+const PLACED = fixture(1, [1, "Harbourside"], [2, "Lakeside"], { pitchId: P1, time: "09:00" });
+const WAITING = fixture(2, [3, "Kauri Park"], [4, "Northcote"]);
+const CLASH = fixture(3, [1, "Harbourside"], [3, "Kauri Park"]);
+
+afterEach(() => vi.unstubAllGlobals());
+
+function stub(extra: Record<string, () => Response> = {}) {
+  return stubApi({
+    "GET /api/auth/me": json(200, TEST_USER),
+    [`GET /api/tournaments/${T}/schedule`]: json(200, view([PLACED, WAITING, CLASH], 2)),
+    ...extra,
+  });
+}
+
+describe("the schedule (F1 to F4; decision 0014)", () => {
+  it("lists what is left to place per age group and the placed matches by day", async () => {
+    stub();
+    renderAt(`/tournaments/${T}/schedule`);
+    expect(await screen.findByText("U10: 2 of 3 to place")).toBeInTheDocument();
+    const placed = screen.getByRole("region", { name: /Placed/ });
+    expect(within(placed).getByRole("heading", { name: "Sat 16 Jan" })).toBeInTheDocument();
+    expect(
+      within(placed).getByRole("listitem", { name: "U10 Pool A, round 1: Harbourside v Lakeside" }),
+    ).toHaveTextContent("09:00 · Pitch 1");
+  });
+
+  it("places a match with the slot picker, after the pitch's last match by default", async () => {
+    const fetchMock = stub({
+      [`PUT /api/tournaments/${T}/fixtures/${WAITING.id}/placement`]: json(200, {
+        schedule: view([PLACED, { ...WAITING, placement: PLACED.placement }, CLASH], 1),
+        warnings: [],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", {
+      name: "U10 Pool A, round 2: Kauri Park v Northcote",
+    });
+    await user.click(within(row).getByRole("button", { name: "Place" }));
+    expect(within(row).getByLabelText("Pitch")).toHaveValue(P1);
+    expect(within(row).getByLabelText("Date")).toHaveValue("2027-01-16");
+    expect(within(row).getByLabelText("Kick-off")).toHaveValue("09:30");
+    await user.selectOptions(within(row).getByLabelText("Pitch"), P2);
+    expect(within(row).getByLabelText("Kick-off")).toHaveValue("09:00");
+    await user.click(within(row).getByRole("button", { name: "Place" }));
+    expect(
+      sentBody(fetchMock, "PUT", `/api/tournaments/${T}/fixtures/${WAITING.id}/placement`),
+    ).toEqual({ placement: { pitchId: P2, date: "2027-01-16", time: "09:00" } });
+  });
+
+  it("shows conflicts while picking, and lets the organiser place anyway (F3)", async () => {
+    const fetchMock = stub({
+      [`PUT /api/tournaments/${T}/fixtures/${CLASH.id}/placement`]: json(200, {
+        schedule: {
+          ...view([PLACED, WAITING, CLASH], 2),
+          conflicts: [
+            {
+              kind: "team-clash",
+              fixtureIds: [PLACED.id, CLASH.id],
+              message: "Harbourside play two matches at once.",
+            },
+          ],
+        },
+        warnings: [{ code: "team-clash", message: "Harbourside play two matches at once." }],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", {
+      name: "U10 Pool A, round 3: Harbourside v Kauri Park",
+    });
+    await user.click(within(row).getByRole("button", { name: "Place" }));
+    await user.selectOptions(within(row).getByLabelText("Pitch"), P2);
+    const time = within(row).getByLabelText("Kick-off");
+    await user.clear(time);
+    await user.type(time, "09:10");
+    expect(within(row).getByRole("status")).toHaveTextContent(
+      "Harbourside play two matches at once: U10 Pool A, round 1 at Sat 16 Jan 09:00 and U10 Pool A, round 3 at Sat 16 Jan 09:10.",
+    );
+    await user.click(within(row).getByRole("button", { name: "Place anyway" }));
+    expect(
+      sentBody(fetchMock, "PUT", `/api/tournaments/${T}/fixtures/${CLASH.id}/placement`),
+    ).toEqual({ placement: { pitchId: P2, date: "2027-01-16", time: "09:10" } });
+    expect(await screen.findByText("Harbourside play two matches at once.")).toBeInTheDocument();
+  });
+
+  it("takes a placed match off the schedule", async () => {
+    const fetchMock = stub({
+      [`PUT /api/tournaments/${T}/fixtures/${PLACED.id}/placement`]: json(200, {
+        schedule: view([{ ...PLACED, placement: null }, WAITING, CLASH], 3),
+        warnings: [],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", {
+      name: "U10 Pool A, round 1: Harbourside v Lakeside",
+    });
+    await user.click(within(row).getByRole("button", { name: "Move" }));
+    await user.click(within(row).getByRole("button", { name: "Take off the schedule" }));
+    expect(
+      sentBody(fetchMock, "PUT", `/api/tournaments/${T}/fixtures/${PLACED.id}/placement`),
+    ).toEqual({ placement: null });
+    expect(await screen.findByText("U10: 3 of 3 to place")).toBeInTheDocument();
+  });
+});

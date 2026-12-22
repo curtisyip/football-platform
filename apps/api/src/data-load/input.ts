@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DEFAULT_SCHEDULE_RULES,
   DEFAULT_SHOOT_OUT_RULES,
   generateStageFixtures,
   structureProblems,
@@ -141,7 +142,12 @@ export function readInput(dir: string): LoadInput {
         raw && typeof raw === "object" && !("shootOuts" in raw)
           ? { ...raw, shootOuts: { enabled: false, ...DEFAULT_SHOOT_OUT_RULES } }
           : raw;
-      const parsed = tournamentRulesSchema.safeParse(withShootOuts);
+      // Rule files written before scheduling take its defaults (decision 0014).
+      const withSchedule =
+        withShootOuts && typeof withShootOuts === "object" && !("schedule" in withShootOuts)
+          ? { ...withShootOuts, schedule: DEFAULT_SCHEDULE_RULES }
+          : withShootOuts;
+      const parsed = tournamentRulesSchema.safeParse(withSchedule);
       if (parsed.success) rules = parsed.data;
       else problems.push(`rules.json: ${parsed.error.issues.map((i) => i.message).join(" ")}`);
     } catch (error) {
