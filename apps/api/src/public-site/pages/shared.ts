@@ -49,8 +49,7 @@ ${
         (n) =>
           html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
       )}</section>`
-}
-${isHome ? "" : html`<h1>${page.title}</h1>`}
+}${isHome ? "" : html`<h1>${page.title}</h1>`}
 ${page.body}
 <footer>Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></footer>
 </main>`;

@@ -103,3 +103,79 @@ export type Notice = z.infer<typeof noticeSchema>;
 
 /** The tournament's notices, newest first. */
 export const noticeListSchema = z.array(noticeSchema);
+
+/**
+ * A bulk change (I6; decision 0015): the matches kicking off on one day from `from` to
+ * `to` (both included), shifted by N minutes (on one pitch, or all with pitchId null), or
+ * moved from one pitch to another at the same times.
+ */
+export const bulkOperationSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("shift"),
+    minutes: z
+      .number()
+      .int("Shift by whole minutes.")
+      .min(-720, "Shift by at most 12 hours.")
+      .max(720, "Shift by at most 12 hours.")
+      .refine((n) => n !== 0, "Shift by at least a minute."),
+    pitchId: idSchema.nullable(),
+  }),
+  z.object({
+    kind: z.literal("move-pitch"),
+    fromPitchId: idSchema,
+    toPitchId: idSchema,
+  }),
+]);
+export type BulkOperationInput = z.infer<typeof bulkOperationSchema>;
+
+export const bulkInputSchema = z
+  .object({
+    date: z.iso.date(),
+    from: clockTimeSchema,
+    to: clockTimeSchema,
+    operation: bulkOperationSchema,
+  })
+  .refine((b) => b.from <= b.to, { message: "The range ends before it starts.", path: ["to"] })
+  .refine(
+    (b) => b.operation.kind !== "move-pitch" || b.operation.fromPitchId !== b.operation.toPitchId,
+    { message: "Choose a different pitch to move to.", path: ["operation"] },
+  );
+export type BulkInput = z.infer<typeof bulkInputSchema>;
+
+/** Apply a previewed bulk change (I7, I8): the previewed matches, and one notice. */
+export const bulkApplySchema = z.object({
+  change: bulkInputSchema,
+  /** The preview's token: the change is refused if the matches or their slots differ. */
+  token: z.string().min(1).max(100),
+  notice: noticeTextSchema.optional(),
+});
+export type BulkApply = z.infer<typeof bulkApplySchema>;
+
+const slotSchema = z.object({ date: z.iso.date(), time: z.string(), pitchName: z.string() });
+
+/** What a bulk change does (I7): matches, old and new slots, skipped ones, new conflicts. */
+export const bulkPreviewSchema = z.object({
+  moves: z.array(
+    z.object({
+      fixtureId: idSchema,
+      label: z.string(),
+      teams: z.string(),
+      before: slotSchema,
+      after: slotSchema,
+    }),
+  ),
+  skipped: z.array(
+    z.object({
+      fixtureId: idSchema,
+      label: z.string(),
+      reason: z.enum(["in-progress", "finished"]),
+    }),
+  ),
+  /** Conflicts the change creates: present after it, not before. */
+  conflicts: z.array(scheduleConflictSchema),
+  /** A drafted combined notice for the organiser to edit (I8). */
+  notice: z.string(),
+  /** Send back to apply exactly this change (the matches and their slots as previewed). */
+  token: z.string(),
+});
+export type BulkPreview = z.infer<typeof bulkPreviewSchema>;

@@ -1,7 +1,10 @@
 import {
+  bulkPreviewSchema,
   noticeListSchema,
   placementResultSchema,
   scheduleViewSchema,
+  type BulkApply,
+  type BulkInput,
   type MatchPlacementInput,
   type NoticeInput,
   type ScheduleFixture,
@@ -196,4 +199,36 @@ export function nextFreeTime(view: ScheduleView, pitchId: string, date: string, 
   if (ends.length === 0) return "09:00";
   const latest = new Date(Math.max(...ends)).toISOString().slice(11, 16);
   return latest < "23:59" ? latest : "09:00";
+}
+
+/** What a bulk shift or pitch move would do (I7; decision 0015). Changes nothing. */
+export function useBulkPreview(tournamentId: string) {
+  return useMutation({
+    mutationFn: (change: BulkInput) =>
+      sendJson(
+        "POST",
+        `/api/tournaments/${tournamentId}/schedule/bulk/preview`,
+        change,
+        bulkPreviewSchema,
+      ),
+  });
+}
+
+/** Apply a previewed bulk change: one logged change, one notice (I8). */
+export function useBulkApply(tournamentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkApply) =>
+      sendJson(
+        "POST",
+        `/api/tournaments/${tournamentId}/schedule/bulk`,
+        body,
+        placementResultSchema,
+      ),
+    onSuccess: (result) => {
+      queryClient.setQueryData(scheduleQuery(tournamentId).queryKey, result.schedule);
+      void queryClient.invalidateQueries({ queryKey: ["tournaments", tournamentId, "desk"] });
+      void queryClient.invalidateQueries({ queryKey: noticesQuery(tournamentId).queryKey });
+    },
+  });
 }

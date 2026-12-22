@@ -278,4 +278,59 @@ describe("the schedule (F1 to F4; decision 0014)", () => {
       await within(section).findByText("1 cleared notice kept in the record."),
     ).toBeInTheDocument();
   });
+
+  it("previews a bulk shift, then applies it with one notice (I6 to I8)", async () => {
+    const fetchMock = stub({
+      [`POST /api/tournaments/${T}/schedule/bulk/preview`]: json(200, {
+        moves: [
+          {
+            fixtureId: PLACED.id,
+            label: "U10 Pool A, round 1",
+            teams: "Harbourside v Lakeside",
+            before: { date: "2027-01-16", time: "09:00", pitchName: "1" },
+            after: { date: "2027-01-16", time: "09:30", pitchName: "1" },
+          },
+        ],
+        skipped: [{ fixtureId: uuid(77), label: "U10 Pool B, round 1", reason: "in-progress" }],
+        conflicts: [],
+        notice: "The match on Pitch 1 on Sat 16 Jan kicks off 30 minutes later.",
+        token: "tok",
+      }),
+      [`POST /api/tournaments/${T}/schedule/bulk`]: json(200, {
+        schedule: view([PLACED, WAITING, CLASH], 2),
+        warnings: [],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const section = await screen.findByRole("region", { name: "Shift or move matches" });
+    await user.click(within(section).getByRole("button", { name: "Open" }));
+    await user.selectOptions(within(section).getByLabelText("On"), P1);
+    await user.click(within(section).getByRole("button", { name: "Preview" }));
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${T}/schedule/bulk/preview`)).toEqual({
+      date: "2027-01-16",
+      from: "00:00",
+      to: "23:59",
+      operation: { kind: "shift", minutes: 30, pitchId: P1 },
+    });
+    const panel = await within(section).findByRole("region", { name: "Preview" });
+    expect(panel).toHaveTextContent("1 match change:");
+    expect(panel).toHaveTextContent("Harbourside v Lakeside: 09:00 Pitch 1 → 09:30 Pitch 1");
+    expect(panel).toHaveTextContent("U10 Pool B, round 1 (under way)");
+    await user.click(within(panel).getByLabelText("Publish a notice on the public site"));
+    await user.click(within(panel).getByRole("button", { name: "Apply" }));
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${T}/schedule/bulk`)).toEqual({
+      change: {
+        date: "2027-01-16",
+        from: "00:00",
+        to: "23:59",
+        operation: { kind: "shift", minutes: 30, pitchId: P1 },
+      },
+      token: "tok",
+      notice: "The match on Pitch 1 on Sat 16 Jan kicks off 30 minutes later.",
+    });
+    expect(
+      await within(section).findByText("1 match changed. To undo, apply the opposite change."),
+    ).toBeInTheDocument();
+  });
 });
