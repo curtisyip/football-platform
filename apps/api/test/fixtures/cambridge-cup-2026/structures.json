@@ -1,0 +1,171 @@
+{
+  "8th Grade Mixed": {
+    "stages": [
+      {
+        "code": "GROUPS",
+        "name": "Group play",
+        "groups": [
+          {
+            "code": "A",
+            "name": "Group A",
+            "size": 4,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              }
+            ]
+          },
+          {
+            "code": "B",
+            "name": "Group B",
+            "size": 4,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              }
+            ]
+          }
+        ],
+        "matches": []
+      },
+      {
+        "code": "PA",
+        "name": "Playoff A",
+        "groups": [
+          {
+            "code": "CUP",
+            "name": "Cup Group",
+            "size": 4,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "position",
+                "group": "A",
+                "position": 1
+              },
+              {
+                "kind": "position",
+                "group": "B",
+                "position": 1
+              },
+              {
+                "kind": "position",
+                "group": "A",
+                "position": 2
+              },
+              {
+                "kind": "position",
+                "group": "B",
+                "position": 2
+              }
+            ]
+          }
+        ],
+        "matches": [
+          {
+            "code": "CUP-F",
+            "label": "Cup Final",
+            "home": {
+              "kind": "position",
+              "group": "CUP",
+              "position": 1
+            },
+            "away": {
+              "kind": "position",
+              "group": "CUP",
+              "position": 2
+            },
+            "drawAllowed": false
+          }
+        ]
+      },
+      {
+        "code": "PB",
+        "name": "Playoff B",
+        "groups": [
+          {
+            "code": "PLATE",
+            "name": "Plate Group",
+            "size": 4,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "position",
+                "group": "A",
+                "position": 3
+              },
+              {
+                "kind": "position",
+                "group": "B",
+                "position": 3
+              },
+              {
+                "kind": "position",
+                "group": "A",
+                "position": 4
+              },
+              {
+                "kind": "position",
+                "group": "B",
+                "position": 4
+              }
+            ]
+          }
+        ],
+        "matches": [
+          {
+            "code": "PLATE-F",
+            "label": "Plate Final",
+            "home": {
+              "kind": "position",
+              "group": "PLATE",
+              "position": 1
+            },
+            "away": {
+              "kind": "position",
+              "group": "PLATE",
+              "position": 2
+            },
+            "drawAllowed": false
+          }
+        ]
+      }
+    ],
+    "placings": [
+      {
+        "position": 1,
+        "source": {
+          "kind": "winner",
+          "match": "CUP-F"
+        }
+      },
+      {
+        "position": 2,
+        "source": {
+          "kind": "loser",
+          "match": "CUP-F"
+        }
+      }
+    ]
+  }
+}

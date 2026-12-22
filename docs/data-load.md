@@ -53,6 +53,37 @@ The organiser's own results, to compare with ours.
 
 **Ties:** where teams are still level after every tiebreaker and the reference gives their order, the tie is decided in that order (H2), and the report says so.
 
+## structures.json (optional): an age group's own stages
+
+For an event that plays neither format, give each such age group its structure (decision 0012), keyed by the age group's name, in the shape the organiser app's stage builder saves (`competitionStructureSchema`). The first stage's groups are filled by the draw (every slot `{"kind": "draw"}`). Later slots name a group position (`{"kind": "position", "group": "A", "position": 1}`) or a match result (`{"kind": "winner", "match": "CUP-F"}`), never a team. The structure is checked first, like every row.
+
+For an age group with a structure:
+
+- **teams.csv** `pool` names a first-stage group by code or name (`A`, `Group A`). Each group needs exactly its size in teams.
+- **matches.csv** `stage` names the row's group (`Group A`, `Cup Group`), single match (`Cup Final`), or whole stage (`Placing games`), by code, name or label. Rows are matched by that and the team pair, in passes, as the earlier results decide who plays. So a rematch in a later group is told apart from the first meeting.
+- **reference.csv** `table` names any group by code or name, or `Final` for the structure's placings.
+
+```json
+{
+  "8th Grade Mixed": {
+    "stages": [
+      { "code": "GROUPS", "name": "Group play", "groups": [
+          { "code": "A", "name": "Group A", "size": 6, "rounds": 1, "slots": [{ "kind": "draw" }, "…"] }
+        ], "matches": [] },
+      { "code": "FINAL", "name": "Cup Final", "groups": [], "matches": [
+          { "code": "CUP-F", "label": "Cup Final", "drawAllowed": false,
+            "home": { "kind": "position", "group": "A", "position": 1 },
+            "away": { "kind": "position", "group": "A", "position": 2 } }
+        ] }
+    ],
+    "placings": [
+      { "position": 1, "source": { "kind": "winner", "match": "CUP-F" } },
+      { "position": 2, "source": { "kind": "loser", "match": "CUP-F" } }
+    ]
+  }
+}
+```
+
 ## rules.json (optional)
 
 The tournament's points, tiebreakers, shoot-outs in pool matches, forfeit score and seeding map, in the shape the organiser app saves (`tournamentRulesSchema`). Without it, the documented defaults apply (decisions 0006, 0008 and 0011), and shoot-outs in pool matches are turned on if any pool row has a shoot-out score. A rules.json without `shootOuts` plays draws in pools.
@@ -83,3 +114,13 @@ DATABASE_URL="$(grep '^DATABASE_URL_UNPOOLED=' .env.local | cut -d= -f2- | tr -d
 ## Example: the 2026 Elite Cup
 
 `apps/api/test/fixtures/elite-2026/` holds the real 2026 event in this format: three age groups, each one group then a final. It was built from the event's published results (team and club names and scores only). Walkovers are written as forfeits. Level group matches went to a shoot-out, and Cup Manager records the winner with one extra goal; Cup Manager does not publish the shoot-out score, so those rows keep the recorded score and say so in their label. `test/elite-2026.db.test.ts` replays it: every published table and final placing matches. The one row not applied is the Elite Group A & B final, shown as 0-0 with no winner: the shoot-out was most likely never entered, and a final must have a winner (decision 0011).
+
+## Examples: the 2026 Cambridge Cup and Auckland Champions Cup
+
+`apps/api/test/fixtures/cambridge-cup-2026/` and `auckland-champions-cup-2026/` each hold the 8th Grade Mixed grade, with its structure, from the event's published results (team and club names and scores only). Club names come from each event's published club list.
+
+- **Cambridge:** Group A and Group B, then a Cup Group and a Plate Group (both include rematches), each followed by a final.
+- **Auckland:** one group of 6, the Cup Final, and two placing games.
+
+The Auckland Cup Final is marked as decided on penalties, but only the score Cup Manager shows (5-4) is published, so the row keeps that score and its label says so. Neither event publishes final placings beyond the Cup Final, so the references check every table and 1st and 2nd. `test/structures-2026.db.test.ts` replays both: every row matches a fixture, and every reference position matches.
+

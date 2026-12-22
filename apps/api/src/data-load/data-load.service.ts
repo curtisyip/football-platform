@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
+import { generateStageFixtures } from "@football/engine";
 import type {
   AgeGroupStandings,
   CurrentUser,
@@ -10,6 +11,7 @@ import type {
 import { PrismaService } from "../database/prisma.service.js";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import { DrawService } from "../draw/draw.service.js";
+import { StructureService } from "../draw/structure.service.js";
 import { ResultsService } from "../results/results.service.js";
 import { StandingsService } from "../results/standings.service.js";
 import { TeamsService } from "../teams/teams.service.js";
@@ -64,6 +66,7 @@ export class DataLoadService {
     private readonly ageGroups: AgeGroupsService,
     private readonly teams: TeamsService,
     private readonly draw: DrawService,
+    private readonly structures: StructureService,
     private readonly results: ResultsService,
     private readonly standings: StandingsService,
   ) {}
@@ -103,9 +106,10 @@ export class DataLoadService {
     }
     const reports: AgeGroupReport[] = [];
     for (const name of ageGroupNames) {
+      const teams = input.teams.filter((t) => nameKey(t.ageGroup) === nameKey(name)).length;
       tournament = await this.ageGroups.add(user, tournament.id, {
         name,
-        teamCap: 16,
+        teamCap: Math.max(16, teams),
         standingsPublic: true,
         format: formatFor(input.teams, name),
       });
@@ -136,6 +140,9 @@ export class DataLoadService {
     const ageGroupId = tournament.ageGroups.find((a) => nameKey(a.name) === nameKey(name))?.id;
     if (!ageGroupId) throw new Error(`Age group ${name} was not created.`);
     const tid = tournament.id;
+    // The age group's own stages (decision 0012 §6), set before teams go into its groups.
+    const structure = input.structures.get(nameKey(name));
+    if (structure) await this.structures.set(user, tid, ageGroupId, structure);
     const inAgeGroup = <T extends { ageGroup: string }>(rows: T[]) =>
       rows.filter((r) => nameKey(r.ageGroup) === nameKey(name));
 
@@ -166,7 +173,7 @@ export class DataLoadService {
         teamIds.get(nameKey(row.team)) ?? "",
         poolId,
       );
-      for (const w of result.warnings) warnings.push(`${name} Pool ${row.pool}: ${w.message}`);
+      for (const w of result.warnings) warnings.push(`${name} ${row.pool}: ${w.message}`);
     }
     // Lock the draw: the generator creates the pool, Cup and Plate fixtures (E1, E2).
     await this.draw.lock(user, tid, ageGroupId);
@@ -191,49 +198,63 @@ export class DataLoadService {
       (await this.results.deskView(user, tid)).fixtures.filter((f) => f.ageGroupId === ageGroupId);
     report.fixtures = (await fixtures()).length;
 
-    // Pool matches first: matched by pool and team pair (C7).
-    for (const row of rows.filter((r) => r.stage === "POOL")) {
-      const f = (await fixtures()).find(
-        (x) =>
-          x.stage === "POOL" && !matched.has(x.id) && samePair(x, idOf(row.home), idOf(row.away)),
-      );
-      if (!f) {
-        report.unmatchedRows.push(
-          `${describeRow(row)}: no pool match between them (are they in the same pool? is it a repeat?).`,
-        );
-        continue;
-      }
-      matched.add(f.id);
-      await this.apply(user, tid, f, row, idOf, report);
-    }
+    const codes = new Map(
+      (
+        await this.prisma.fixture.findMany({
+          where: { ageGroupId },
+          select: { id: true, code: true },
+        })
+      ).map((f) => [f.id, f.code]),
+    );
+    // Which stage each fixture code is in, for rows that name a stage.
+    const stageOf = new Map(
+      structure ? generateStageFixtures(structure).map((f) => [f.code, f.stage]) : [],
+    );
+    // Whether a generated fixture is the one a row describes, once its teams are known: pool
+    // rows by pool and team pair; Cup and Plate rows by bracket; with a structure, by the
+    // row's own group or match (C7; decision 0012).
+    const fits = (x: DeskFixture, row: MatchRow) =>
+      !matched.has(x.id) &&
+      samePair(x, idOf(row.home), idOf(row.away)) &&
+      (row.target === null
+        ? x.stage === row.stage
+        : row.target.kind === "group"
+          ? x.stage === "POOL" && x.poolName === row.target.code
+          : row.target.kind === "match"
+            ? codes.get(x.id) === row.target.code
+            : stageOf.get(codes.get(x.id) ?? "") === row.target.code);
 
-    // Ties that need an organiser decision (H2): decided from the reference when it gives the order.
-    await this.decideTies(user, tid, ageGroupId, reference, idOf, report);
-
-    // Knockouts: a match's teams are known only once its feeders have results, so apply in
-    // passes until no more rows match.
-    let pending = rows.filter((r) => r.stage !== "POOL");
+    // A match's teams are known only once the matches feeding it have results, and a tie
+    // after every tiebreaker is decided (H2), so rows are applied in passes: pool rows first,
+    // then whatever the results so far have decided, until no more rows match.
+    let pending = [
+      ...rows.filter((r) => r.stage === "POOL"),
+      ...rows.filter((r) => r.stage !== "POOL"),
+    ];
     for (let progress = true; progress && pending.length > 0;) {
       progress = false;
       const current = await fixtures();
       for (const row of [...pending]) {
-        const f = current.find(
-          (x) =>
-            x.stage === row.stage &&
-            !matched.has(x.id) &&
-            samePair(x, idOf(row.home), idOf(row.away)),
-        );
+        const f = current.find((x) => fits(x, row));
         if (!f) continue;
         matched.add(f.id);
         pending = pending.filter((r) => r !== row);
         await this.apply(user, tid, f, row, idOf, report);
         progress = true;
       }
+      // Ties the reference decides (H2) can let more rows match.
+      if (!progress)
+        progress =
+          (await this.decideTies(user, tid, ageGroupId, reference, idOf, report, false)) > 0;
     }
+    await this.decideTies(user, tid, ageGroupId, reference, idOf, report, true);
     for (const row of pending) {
-      report.unmatchedRows.push(
-        `${describeRow(row)}: no ${row.stage === "CUP" ? "Cup" : "Plate"} match between them after the earlier results.`,
-      );
+      const why = row.target
+        ? `no ${row.target.name} match between them after the earlier results.`
+        : row.stage === "POOL"
+          ? "no pool match between them (are they in the same pool? is it a repeat?)."
+          : `no ${row.stage === "CUP" ? "Cup" : "Plate"} match between them after the earlier results.`;
+      report.unmatchedRows.push(`${describeRow(row)}: ${why}`);
     }
     for (const f of await fixtures()) {
       if (!matched.has(f.id)) {
@@ -271,6 +292,11 @@ export class DataLoadService {
     }
   }
 
+  /**
+   * Decides ties after every tiebreaker in complete groups from the reference order (H2),
+   * lists each in the report, and returns how many it decided. Ties left for the organiser
+   * are listed only on the last call (`final`), once every row has been applied.
+   */
   private async decideTies(
     user: CurrentUser,
     tid: string,
@@ -278,29 +304,33 @@ export class DataLoadService {
     reference: ReferenceRow[],
     idOf: (team: string) => string,
     report: AgeGroupReport,
-  ): Promise<void> {
+    final: boolean,
+  ): Promise<number> {
+    let decided = 0;
     const standings = await this.standings.forAgeGroup(user, tid, ageGroupId);
     for (const pool of standings.pools) {
       for (const tie of pool.unresolvedTies) {
         const names = tie.map((t) => t.name).join(", ");
         const positions = new Map(
-          reference
-            .filter((r) => r.table === `Pool ${pool.poolName}`)
-            .map((r) => [idOf(r.team), r.position]),
+          reference.filter((r) => r.pool === pool.poolName).map((r) => [idOf(r.team), r.position]),
         );
         if (!pool.complete || !tie.every((t) => positions.has(t.id))) {
-          report.ties.push(
-            `Pool ${pool.poolName}: ${names} are level; the organiser decides in the app.`,
-          );
+          if (final) {
+            report.ties.push(
+              `${pool.groupName}: ${names} are level; the organiser decides in the app.`,
+            );
+          }
           continue;
         }
         const order = [...tie]
           .sort((a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0))
           .map((t) => t.id);
         await this.standings.decideTie(user, tid, ageGroupId, pool.poolId, order);
-        report.ties.push(`Pool ${pool.poolName}: ${names} were level; decided from the reference.`);
+        report.ties.push(`${pool.groupName}: ${names} were level; decided from the reference.`);
+        decided++;
       }
     }
+    return decided;
   }
 
   /** The correctness gate: the organiser's pool positions and final placings against ours. */
@@ -316,7 +346,7 @@ export class DataLoadService {
     const bracket = await this.standings.bracketFor(user, tid, ageGroupId);
     for (const r of reference) {
       report.referenceChecked++;
-      const pool = standings.pools.find((p) => `Pool ${p.poolName}` === r.table);
+      const pool = standings.pools.find((p) => p.poolName === r.pool);
       const ours =
         r.table === "Final"
           ? (bracket.placings.find((p) => p.position === r.position)?.team?.name ?? null)
