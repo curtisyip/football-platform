@@ -47,6 +47,7 @@ export const competitionStructureSchema = z.object({
             home: slotSourceSchema,
             away: slotSourceSchema,
             drawAllowed: z.boolean(),
+            section: labelSchema.optional(),
           }),
         ),
       }),

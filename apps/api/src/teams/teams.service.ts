@@ -14,6 +14,7 @@ import type {
   TeamDetails,
   Warning,
 } from "@football/schemas";
+import { readStructure } from "../draw/structure.js";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import type { AuditRecord } from "../audit/audit.service.js";
 import { PrismaService } from "../database/prisma.service.js";
@@ -238,13 +239,19 @@ export class TeamsService {
             where: { poolId },
             select: { position: true },
           });
+          // The organiser's own groups hold their set size; a format's pools its maximum.
+          const custom = ageGroup.customStructure
+            ? readStructure(ageGroup.structure).stages[0]?.groups.find(
+                (g) => g.code === target.name,
+              )
+            : undefined;
           position = nextFreePosition(
             taken.map((t) => t.position),
-            getFormat(ageGroup.format).poolSize.max,
+            custom?.size ?? getFormat(ageGroup.format).poolSize.max,
           );
           if (position === null) {
             throw new ConflictException(
-              `Pool ${target.name} is full. Move a team out of it first.`,
+              `${custom?.name ?? `Pool ${target.name}`} is full. Move a team out of it first.`,
             );
           }
           await tx.poolPlacement.upsert({

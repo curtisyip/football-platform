@@ -7,6 +7,7 @@ export const paths = {
   fixtures: (t: string) => `/t/${t}/fixtures`,
   ageGroup: (t: string, a: string) => `/t/${t}/a/${a}`,
   pool: (t: string, a: string, p: string) => `/t/${t}/a/${a}/pool/${p}`,
-  bracket: (t: string, a: string, b: "CUP" | "PLATE") => `/t/${t}/a/${a}/${b.toLowerCase()}`,
+  /** A stage or a section of one, by its slug ("cup", "playoff-a"). */
+  bracket: (t: string, a: string, b: string) => `/t/${t}/a/${a}/${b}`,
   team: (t: string, team: string) => `/t/${t}/team/${team}`,
 };

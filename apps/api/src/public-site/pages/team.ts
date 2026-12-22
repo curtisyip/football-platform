@@ -51,7 +51,7 @@ export function renderTeamPage(
 
   const position =
     a.standingsPublic && row && pool
-      ? html`<h2>Pool ${pool.name}</h2><p>${row.tied ? "Level " : ""}${ordinal(row.position)} with ${row.points} ${row.points === 1 ? "point" : "points"}${poolDone ? "" : " so far"}.</p>${standingsTable(t.id, pool.standings, team.id)}`
+      ? html`<h2>${pool.name}</h2><p>${row.tied ? "Level " : ""}${ordinal(row.position)} with ${row.points} ${row.points === 1 ? "point" : "points"}${poolDone ? "" : " so far"}.</p>${standingsTable(t.id, pool.standings, team.id)}`
       : "";
 
   const path =
@@ -60,14 +60,14 @@ export function renderTeamPage(
       : pool && !poolDone && routes.length > 0
         ? html`<h2>Where they could go</h2><ul class="plain">${routes.map(
             (r) =>
-              html`<li>Finish ${ordinal(r.position)} in Pool ${pool.name}: <a href="${paths.bracket(t.id, a.id, r.bracket)}">${r.label}</a> v ${r.opponentKnown ? r.opponent : html`<span class="ph">${r.opponent}</span>`}</li>`,
+              html`<li>Finish ${ordinal(r.position)} in ${pool.name}: <a href="${paths.bracket(t.id, a.id, r.bracket)}">${r.label}</a> v ${r.opponentKnown ? r.opponent : html`<span class="ph">${r.opponent}</span>`}</li>`,
           )}</ul>`
         : "";
 
   const description = next
     ? `Next: ${next.label} ${opponentOf(next, team.id)}.`
     : `${team.name} at ${t.name}.`;
-  const body = html`<p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">Pool ${pool.name}</a>` : ""}</p>
+  const body = html`<p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">${pool.name}</a>` : ""}</p>
 ${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has withdrawn from the tournament.</p>` : ""}
 ${nextCard}
 ${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t.id, f))}</ul>` : ""}

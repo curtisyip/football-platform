@@ -67,7 +67,11 @@ export function legacyStructure(
   );
 }
 
-/** The structure an age group's state is resolved with, or null before the draw is locked. */
+/**
+ * The structure an age group's state is resolved with: the stored one (set at lock, or by
+ * the organiser before it), or for a draw locked before structures were stored, the one
+ * its fixtures were made with. Null for a format's age group before lock.
+ */
 export function structureOf(row: {
   format: string;
   structure: Prisma.JsonValue | null;
@@ -75,8 +79,8 @@ export function structureOf(row: {
   poolSizes: ReadonlyMap<string, number>;
   matches: readonly { code: string; homeSource: string | null; awaySource: string | null }[];
 }): CompetitionStructure | null {
-  if (row.drawLockedAt === null) return null;
   if (row.structure !== null) return readStructure(row.structure);
+  if (row.drawLockedAt === null) return null;
   return legacyStructure(row.format, row.poolSizes, row.matches);
 }
 

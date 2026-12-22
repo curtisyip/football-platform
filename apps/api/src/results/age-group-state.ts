@@ -1,5 +1,4 @@
 import {
-  BRACKET_LABELS,
   compareResolutions,
   describeSlot,
   generateStageFixtures,
@@ -18,12 +17,18 @@ import {
   type Standings,
   type StandingsRules,
 } from "@football/engine";
-import type { AgeGroupBracket, DeskFixture, FixtureTeam, Result } from "@football/schemas";
+import type {
+  AgeGroupBracket,
+  DeskFixture,
+  FixtureTeam,
+  PoolStandings,
+  Result,
+} from "@football/schemas";
 import { ConflictException } from "@nestjs/common";
 import { structureOf } from "../draw/structure.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { DESK_FIXTURE_INCLUDE, toDeskFixture, toResult } from "./desk-fixture.js";
-import { loadPool, poolResultOf, type LoadedPool } from "./pool-standings.js";
+import { loadPool, poolResultOf, standingsOf, type LoadedPool } from "./pool-standings.js";
 
 type Db = Prisma.TransactionClient;
 type BracketRow = Prisma.FixtureGetPayload<{ include: typeof DESK_FIXTURE_INCLUDE }>;
@@ -50,9 +55,15 @@ export async function loadAgeGroupState(db: Db, ageGroupId: string) {
     include: DESK_FIXTURE_INCLUDE,
     orderBy: { sequence: "asc" },
   });
+  // Fixtures of groups fed by an earlier stage: their teams are resolved, like a match's.
+  const fed = await db.fixture.findMany({
+    where: { ageGroupId, stage: "POOL", homeTeamId: null },
+    include: DESK_FIXTURE_INCLUDE,
+    orderBy: { sequence: "asc" },
+  });
   const teams = await db.teamEntry.findMany({
     where: { ageGroupId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, status: true },
   });
   const structure = structureOf({
     format: ageGroup.format,
@@ -71,7 +82,9 @@ export async function loadAgeGroupState(db: Db, ageGroupId: string) {
     ),
     pools,
     bracket,
+    fed,
     teamNames: new Map(teams.map((t) => [t.id, t.name])),
+    withdrawn: new Set(teams.filter((t) => t.status === "WITHDRAWN").map((t) => t.id)),
   };
 }
 export type AgeGroupState = Awaited<ReturnType<typeof loadAgeGroupState>>;
@@ -79,8 +92,11 @@ export type AgeGroupState = Awaited<ReturnType<typeof loadAgeGroupState>>;
 /** A "what if" applied on top of the stored state, for previews and checks. */
 export interface Scenario {
   rules: StandingsRules;
-  /** A pool fixture's result replaced (null: cleared). */
-  poolResult?: { fixtureId: string; result: PoolResult | null };
+  /**
+   * A group fixture's result replaced (null: cleared). `teams` are the teams it is
+   * entered for, needed when the group is fed by an earlier stage.
+   */
+  poolResult?: { fixtureId: string; result: PoolResult | null; teams?: readonly [string, string] };
   /** A tie decision replaced or added in one pool. */
   decision?: { poolId: string; setKey: string; order: readonly string[] };
   /** A knockout fixture's result replaced, entered for the teams now in it. */
@@ -135,8 +151,9 @@ function inputOf(
         : f.result
           ? poolResultOf(f.result)
           : null;
-      const home = f.result?.homeTeamId ?? f.homeTeamId;
-      const away = f.result?.awayTeamId ?? f.awayTeamId;
+      const teams = overridden ? scenario.poolResult?.teams : undefined;
+      const home = teams?.[0] ?? f.result?.homeTeamId ?? f.homeTeamId;
+      const away = teams?.[1] ?? f.result?.awayTeamId ?? f.awayTeamId;
       if (score && home && away) {
         results.set(f.code, { homeTeamId: home, awayTeamId: away, score, winner: null });
       }
@@ -164,7 +181,8 @@ function inputOf(
           ...pool.tieDecisions
             .filter((d) => d.setKey !== extra?.setKey)
             .map((d) => ({ order: d.teamIds })),
-          ...(extra ? [{ order: extra.order }] : []),
+          // An empty order only leaves the stored decision out (to check without it).
+          ...(extra && extra.order.length > 0 ? [{ order: extra.order }] : []),
         ],
       ];
     }),
@@ -215,6 +233,52 @@ export function resolved(evaluated: Evaluated): ResolvedBracket {
 /** Every stored fixture of the age group with its result, pool fixtures first. */
 function storedRows(state: AgeGroupState) {
   return [...state.pools.flatMap((p) => p.fixtures), ...state.bracket];
+}
+
+/** Fixtures whose teams are resolved rather than stored: matches and fed groups' games. */
+export function resolvedRows(state: AgeGroupState) {
+  return [...state.fed, ...state.bracket].sort((a, b) => a.sequence - b.sequence);
+}
+
+/** A pool's table for the organiser app and the public site, names from the state. */
+export function groupStandingsView(
+  state: AgeGroupState,
+  pool: { id: string; name: string },
+  standings: Standings,
+): PoolStandings {
+  const ref = (id: string) => ({ id, name: state.teamNames.get(id) ?? "?" });
+  return {
+    poolId: pool.id,
+    poolName: pool.name,
+    groupName: groupName(state, pool.name),
+    complete: standings.complete,
+    rows: standings.rows.map(({ teamId, ...row }) => ({
+      team: ref(teamId),
+      withdrawn: state.withdrawn.has(teamId),
+      ...row,
+    })),
+    unresolvedTies: standings.unresolvedTies.map((tie) => tie.map(ref)),
+  };
+}
+
+/**
+ * Every pool's table that can be shown: groups whose teams are known. Before the draw is
+ * locked, a format's pools are tabled from their placements.
+ */
+export function poolTables(state: AgeGroupState, scenario: Scenario): PoolStandings[] {
+  const evaluated = evaluate(state, scenario);
+  return state.pools.flatMap((pool) => {
+    const standings =
+      evaluated.standings.get(pool.id) ??
+      (state.structure ? null : standingsOf(pool, scenario.rules));
+    return standings ? [groupStandingsView(state, pool, standings)] : [];
+  });
+}
+
+/** A group's name as shown ("Pool A", "Cup group"), from the structure. */
+export function groupName(state: AgeGroupState, code: string): string {
+  const group = state.structure?.stages.flatMap((s) => s.groups).find((g) => g.code === code);
+  return group?.name ?? `Pool ${code}`;
 }
 
 /** What a scenario does to later matches under way, compared with the stored state. */
@@ -271,6 +335,11 @@ export function sideOf(
   const group = state.structure.stages
     .flatMap((s) => s.groups)
     .find((g) => g.code === source.group);
+  // A fed group's place is shown by what fills it: "Winner Group A".
+  const filledBy = group?.slots[source.place - 1];
+  if (filledBy && filledBy.kind !== "draw") {
+    return { id: null, name: describeSlot(filledBy, state.structure) };
+  }
   return { id: null, name: `Place ${source.place} in ${group?.name ?? source.group}` };
 }
 
@@ -298,7 +367,7 @@ export function bracketDeskFixtures(
 ): Map<string, DeskFixture> {
   const now = resolved(evaluate(state, { rules }));
   return new Map(
-    state.bracket.map((row) => [row.id, bracketDeskFixture(state, row, now.get(row.code ?? ""))]),
+    resolvedRows(state).map((row) => [row.id, bracketDeskFixture(state, row, now.get(row.code))]),
   );
 }
 
@@ -308,7 +377,7 @@ export function describeBracketChanges(
   before: ResolvedBracket,
   after: ResolvedBracket,
 ): { label: string; before: string; after: string }[] {
-  const byCode = new Map(state.bracket.map((f) => [f.code, f]));
+  const byCode = new Map(resolvedRows(state).map((f) => [f.code, f]));
   return compareResolutions({ fixtures: before }, { fixtures: after }).flatMap((c) => {
     const row = byCode.get(c.code);
     if (!row) return [];
@@ -336,22 +405,62 @@ export function describeClears(state: AgeGroupState, clearIds: readonly string[]
   });
 }
 
-/** The whole bracket view of an age group (E2, E3; decision 0008 §6). */
+/** "Playoff A" → "playoff-a": a block's address on the public site. */
+export const slugOf = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "stage";
+
+/**
+ * The block each fixture after the first stage is shown in, by code: one per section of
+ * a stage ("Cup", "Plate"), named by the section, with a slug unique in the age group.
+ */
+export function blocksOf(state: AgeGroupState): Map<string, { slug: string; name: string }> {
+  const first = state.structure?.stages[0]?.code;
+  const keys = new Map<string, { slug: string; name: string }>();
+  const used = new Set<string>();
+  const out = new Map<string, { slug: string; name: string }>();
+  for (const f of state.generated.values()) {
+    if (f.stage === first) continue;
+    const key = `${f.stage}/${f.section}`;
+    let block = keys.get(key);
+    if (!block) {
+      let slug = slugOf(f.section);
+      if (used.has(slug)) slug = `${slugOf(f.stage)}-${slug}`;
+      used.add(slug);
+      block = { slug, name: f.section };
+      keys.set(key, block);
+    }
+    out.set(f.code, block);
+  }
+  return out;
+}
+
+/**
+ * Every stage after the first, shown in blocks: one per section of a stage's matches
+ * ("Cup", "Plate"), with the stage's group games under the stage's name; and the final
+ * placings (E2, E3; decisions 0008 §6 and 0012).
+ */
 export function bracketView(state: AgeGroupState, rules: StandingsRules): AgeGroupBracket {
   const evaluated = evaluate(state, { rules });
   const fixtures = bracketDeskFixtures(state, rules);
+  const blockOf = blocksOf(state);
+  const blocks = new Map<string, { bracket: string; name: string; fixtures: DeskFixture[] }>();
+  for (const row of resolvedRows(state)) {
+    const at = blockOf.get(row.code);
+    const shown = fixtures.get(row.id);
+    if (!at || !shown) continue;
+    const block = blocks.get(at.slug) ?? { bracket: at.slug, name: at.name, fixtures: [] };
+    block.fixtures.push(shown);
+    blocks.set(at.slug, block);
+  }
   return {
     ageGroupId: state.ageGroupId,
-    brackets: (["CUP", "PLATE"] as const)
-      .map((bracket) => ({
-        bracket,
-        name: state.format.bracketNames[bracket] ?? BRACKET_LABELS[bracket],
-        fixtures: state.bracket
-          .filter((f) => f.stage === bracket)
-          .flatMap((f) => fixtures.get(f.id) ?? []),
-      }))
-      .filter((b) => b.fixtures.length > 0),
-    placings: state.bracket.length
+    brackets: [...blocks.values()],
+    placings: blocks.size
       ? (evaluated.resolution?.placings ?? []).map((p) => ({
           position: p.position,
           team: p.teamId ? { id: p.teamId, name: state.teamNames.get(p.teamId) ?? "?" } : null,

@@ -63,3 +63,11 @@ Each phase ends with a merged PR and everything runnable.
 - The largest change since the start. The Elite Cup shadow run must keep passing at every phase.
 - "Pool", "Cup" and "Plate" stop being fixed ideas in the code; they become names of groups and stages.
 - The product brief's "leagues" horizon starts here, but only as fixtures and tables over weeks.
+
+## Notes from building step 3
+
+- **Storage.** An age group stores its structure as JSON, set when the draw is locked. For a format's age group, the structure is made from the template at lock and dropped at unlock. Age groups locked before structures were stored are read back as their template, rebuilt from their bracket fixtures' sources. Every fixture has a code that the structure names.
+- **The organiser's own structure** is set with `PUT …/age-groups/:id/structure` before lock, and `DELETE` goes back to the format. Both are audited. It is checked in plain words: every source must point to an earlier stage, and only the draw fills the first stage's groups. The first stage's groups become the pools the draw fills, held to their sizes. The structure is kept when the draw is unlocked.
+- **Groups fed by earlier stages** (a Cup group made of the pool winners) get their pools when the draw is locked, and lose them at unlock. Their games are shown with sides such as "1st in Group A" until those groups end. Their results record the teams that played, as knockout results do, and their tables and tie decisions work like any pool's.
+- **Display.** A match may name a `section` ("Cup", "Plate") within its stage. Everything after the first stage is shown in blocks: one per section, or per stage when no section is named. Each block's public address is a slug of its name (`/cup`, `/plate`, `/playoff-a`). A one-group age group's final is now at `/final`, and the old `/cup` address still serves it. A migration gave the stored Cup and Plate structures their sections.
+- Groups are shown by their own name ("Group A", "Cup group") rather than "Pool" plus a code. The organiser app's draw and fixture screens still say "Pool". The stage builder (step 4) changes them.

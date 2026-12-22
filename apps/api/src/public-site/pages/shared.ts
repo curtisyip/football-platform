@@ -116,7 +116,7 @@ export function standingsTable(
   s: PoolStandings,
   highlight?: string,
 ): SafeHtml {
-  return html`<div class="table"><table aria-label="Pool ${s.poolName} standings">
+  return html`<div class="table"><table aria-label="${s.groupName} standings">
 <thead><tr><th>Pos</th><th>Team</th><th class="n">P</th><th class="n hide-sm">W</th><th class="n hide-sm">D</th><th class="n hide-sm">L</th><th class="n">GD</th><th class="n">Pts</th></tr></thead>
 <tbody>${s.rows.map(
     (r) =>

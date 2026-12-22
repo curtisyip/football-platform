@@ -383,6 +383,7 @@ describe("corrections (G4)", () => {
     const fetchMock = stub([fixture(1, "Harbourside", "Lakeside", FINISHED)], {
       [`POST /api/tournaments/${T}/fixtures/${uuid(1)}/result-preview`]: json(200, {
         poolName: "A",
+        groupName: "Pool A",
         currentVersion: 2,
         before: FINISHED.result,
         after: { ...FINISHED.result, homeGoals: 0, awayGoals: 1 },

@@ -1,10 +1,15 @@
-import { parseSource } from "@football/engine";
 import type { AgeGroupBracket, DeskFixture, PoolStandings } from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 import { standingsRules } from "../results/access.js";
-import { bracketView, loadAgeGroupState } from "../results/age-group-state.js";
+import {
+  blocksOf,
+  bracketDeskFixtures,
+  bracketView,
+  poolTables,
+  loadAgeGroupState,
+  resolvedRows,
+} from "../results/age-group-state.js";
 import { DESK_FIXTURE_INCLUDE, toDeskFixture } from "../results/desk-fixture.js";
-import { standingsOf, toPoolStandings } from "../results/pool-standings.js";
 
 type Db = Prisma.TransactionClient;
 
@@ -32,7 +37,8 @@ export interface PoolRoute {
   poolId: string;
   position: number;
   label: string;
-  bracket: "CUP" | "PLATE";
+  /** The slug of the stage section the match is in. */
+  bracket: string;
   /** The other side: a team once known, otherwise the rule in words. */
   opponent: string;
   opponentKnown: boolean;
@@ -128,23 +134,27 @@ export async function loadPublicTournament(
       orderBy: { sequence: "asc" },
     });
     const view = bracketView(state, rules);
+    const tables = poolTables(state, { rules });
+    const fedFixtures = bracketDeskFixtures(state, rules);
     const byCode = new Map(view.brackets.flatMap((b) => b.fixtures).map((f) => [f.id, f]));
     const routes: PoolRoute[] = [];
-    for (const row of state.bracket) {
+    const blockOf = blocksOf(state);
+    for (const row of resolvedRows(state)) {
+      const generated = state.generated.get(row.code);
+      const shown = byCode.get(row.id);
+      const at = blockOf.get(row.code);
+      if (!generated || !shown || !at) continue;
       for (const side of ["home", "away"] as const) {
-        const text = side === "home" ? row.homeSource : row.awaySource;
-        if (!text) continue;
-        const source = parseSource(text);
-        if (source.kind !== "pool") continue;
-        const pool = state.pools.find((p) => p.name === source.poolName);
-        const shown = byCode.get(row.id);
-        if (!pool || !shown) continue;
+        const source = generated[side];
+        if (source.kind !== "position") continue;
+        const pool = state.pools.find((p) => p.name === source.group);
+        if (!pool || pool.placements.length === 0) continue;
         const other = side === "home" ? shown.away : shown.home;
         routes.push({
           poolId: pool.id,
           position: source.position,
           label: row.label,
-          bracket: row.stage === "PLATE" ? "PLATE" : "CUP",
+          bracket: at.slug,
           opponent: other.name,
           opponentKnown: other.id !== null,
         });
@@ -153,15 +163,25 @@ export async function loadPublicTournament(
     routes.sort((x, y) => x.position - y.position);
     ageGroups.push({
       ...base,
-      pools: state.pools.map((pool) => ({
-        id: pool.id,
-        name: pool.name,
-        teams: teams
+      // Groups whose teams are known: the draw's, and later stages' once they are filled.
+      pools: tables.flatMap((standings) => {
+        const pool = state.pools.find((p) => p.id === standings.poolId);
+        if (!pool) return [];
+        const drawn = teams
           .filter((tm) => tm.poolId === pool.id)
-          .sort((x, y) => (x.position ?? 0) - (y.position ?? 0)),
-        standings: toPoolStandings(pool, standingsOf(pool, rules)),
-        matches: poolMatches.filter((f) => f.poolId === pool.id).map((f) => toDeskFixture(f)),
-      })),
+          .sort((x, y) => (x.position ?? 0) - (y.position ?? 0));
+        return [
+          {
+            id: pool.id,
+            name: standings.groupName,
+            teams: drawn,
+            standings,
+            matches: poolMatches
+              .filter((f) => f.poolId === pool.id)
+              .map((f) => fedFixtures.get(f.id) ?? toDeskFixture(f)),
+          },
+        ];
+      }),
       brackets: view.brackets,
       placings: view.placings,
       routes,

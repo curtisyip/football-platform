@@ -24,7 +24,10 @@ export type StandingsRow = z.infer<typeof standingsRowSchema>;
 
 export const poolStandingsSchema = z.object({
   poolId: idSchema,
+  /** The group's code, e.g. "A", "CUP". */
   poolName: z.string(),
+  /** The group's name as shown, e.g. "Pool A", "Cup group" (decision 0012). */
+  groupName: z.string(),
   /** Every fixture has a result: positions are final (bar unresolved ties). */
   complete: z.boolean(),
   rows: z.array(standingsRowSchema),

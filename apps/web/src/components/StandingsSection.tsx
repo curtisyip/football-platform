@@ -52,13 +52,13 @@ function PoolTable(props: { tournamentId: string; ageGroupId: string; pool: Pool
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <h3 className="font-medium">
-        Pool {pool.poolName}{" "}
+        {pool.groupName}{" "}
         <span className="font-normal text-muted-foreground">
           {pool.complete ? "· complete" : `· ${results} of ${matches} results`}
         </span>
       </h3>
       <table className="w-full text-sm">
-        <caption className="sr-only">Pool {pool.poolName} standings</caption>
+        <caption className="sr-only">{pool.groupName} standings</caption>
         <thead>
           <tr className="text-muted-foreground">
             <th scope="col" className="px-1.5 py-1 text-left">
@@ -133,7 +133,7 @@ function PoolTable(props: { tournamentId: string; ageGroupId: string; pool: Pool
             tournamentId={props.tournamentId}
             ageGroupId={props.ageGroupId}
             poolId={pool.poolId}
-            poolName={pool.poolName}
+            groupName={pool.groupName}
             tie={tie}
           />
         ))}
@@ -145,7 +145,7 @@ function TieDecision(props: {
   tournamentId: string;
   ageGroupId: string;
   poolId: string;
-  poolName: string;
+  groupName: string;
   tie: { id: string; name: string }[];
 }) {
   const [order, setOrder] = useState(props.tie);
@@ -159,13 +159,10 @@ function TieDecision(props: {
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-lg bg-amber-50 p-3 text-amber-950">
       <p className="font-medium">
-        {order.length} teams in Pool {props.poolName} are level after every tiebreaker. Decide their
+        {order.length} teams in {props.groupName} are level after every tiebreaker. Decide their
         order.
       </p>
-      <ol
-        className="flex flex-col gap-2"
-        aria-label={`Order for the tie in Pool ${props.poolName}`}
-      >
+      <ol className="flex flex-col gap-2" aria-label={`Order for the tie in ${props.groupName}`}>
         {order.map((team, index) => (
           <li key={team.id} className="flex items-center gap-2">
             <span className="w-6">{index + 1}.</span>

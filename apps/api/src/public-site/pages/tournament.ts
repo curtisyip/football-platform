@@ -40,7 +40,7 @@ ${
     : locked.map(
         (a) => html`<section aria-labelledby="fx-${a.id}">
 <h2 id="fx-${a.id}">${a.name}</h2>
-${a.pools.map((p) => html`<h3>Pool ${p.name}</h3>${matchList(t.id, p.matches)}`)}
+${a.pools.map((p) => html`<h3>${p.name}</h3>${matchList(t.id, p.matches)}`)}
 ${a.brackets.map((b) => html`<h3>${b.name}</h3>${matchList(t.id, b.fixtures)}`)}
 </section>`,
       )

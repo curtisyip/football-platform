@@ -49,6 +49,8 @@ export interface MatchSpec {
   away: SlotSource;
   /** May end level (a league fixture); otherwise it needs a winner, as a knockout does. */
   drawAllowed: boolean;
+  /** Where it is shown within its stage, e.g. "Cup" or "Plate"; the stage's name if unset. */
+  section?: string | undefined;
 }
 
 export interface StageSpec {
@@ -252,6 +254,8 @@ export interface StageFixture {
   away: FixtureSide;
   /** Group fixtures may end level (or go to a shoot-out); single matches need a winner. */
   drawAllowed: boolean;
+  /** Where it is shown: a match's section, otherwise the stage's name. */
+  section: string;
 }
 
 /**
@@ -296,6 +300,7 @@ export function generateStageFixtures(
               home: { kind: "place", group: f.group.code, place: f.home },
               away: { kind: "place", group: f.group.code, place: f.away },
               drawAllowed: true,
+              section: stage.name,
             });
           });
       }
@@ -310,6 +315,7 @@ export function generateStageFixtures(
         home: m.home,
         away: m.away,
         drawAllowed: m.drawAllowed,
+        section: m.section ?? stage.name,
       });
     }
   }
@@ -601,6 +607,7 @@ export function poolsCupPlateTemplate(
     home,
     away,
     drawAllowed: false,
+    section: code.startsWith("PLATE-") ? "Plate" : "Cup",
   });
   const brackets = [
     ["CUP", "Cup", seeding.cup],

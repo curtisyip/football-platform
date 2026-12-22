@@ -145,6 +145,8 @@ model AgeGroup {
   /// Stages, groups, matches and placings (decision 0012), stored when the draw is locked.
   /// Null before lock; draws locked before stages existed derive it from their fixtures.
   structure       Json?
+  /// The organiser set the structure (kept on unlock); otherwise it came from the format.
+  customStructure Boolean        @default(false) @map("custom_structure")
   sortOrder       Int            @default(0) @map("sort_order")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)

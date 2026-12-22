@@ -3,8 +3,15 @@ import type { AgeGroupBracket, AgeGroupStandings, CurrentUser } from "@football/
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { accessibleTournament, assertOrganiserAccess, standingsRules } from "./access.js";
-import { assertBracketUntouched, bracketView, loadAgeGroupState } from "./age-group-state.js";
-import { loadPool, standingsOf, teamNames, tieSetKey, toPoolStandings } from "./pool-standings.js";
+import {
+  assertBracketUntouched,
+  bracketView,
+  evaluate,
+  groupName,
+  loadAgeGroupState,
+  poolTables,
+} from "./age-group-state.js";
+import { loadPool, tieSetKey } from "./pool-standings.js";
 
 /** Pool standings (H1) and the organiser's tie decisions (H2; decision 0007 §6). */
 @Injectable()
@@ -31,13 +38,8 @@ export class StandingsService {
         if (!exists) throw new NotFoundException("Age group not found.");
       }
       const rules = standingsRules(t);
-      // One after another: a transaction has one connection (pg 9 refuses parallel queries).
-      const loaded = [];
-      for (const p of pools) loaded.push(await loadPool(tx, p.id));
-      return {
-        ageGroupId,
-        pools: loaded.map((pool) => toPoolStandings(pool, standingsOf(pool, rules))),
-      };
+      const state = await loadAgeGroupState(tx, ageGroupId);
+      return { ageGroupId, pools: poolTables(state, { rules }) };
     });
   }
 
@@ -72,10 +74,16 @@ export class StandingsService {
       if (!found) throw new NotFoundException("Pool not found.");
       const pool = await loadPool(tx, poolId);
       const setKey = tieSetKey(order);
-      const standings = standingsOf(pool, standingsRules(t), { ignoreDecisionKey: setKey });
-      if (!standings.complete) {
+      const state = await loadAgeGroupState(tx, ageGroupId);
+      const ignoring = { poolId, setKey, order: [] as string[] };
+      const standings = evaluate(state, {
+        rules: standingsRules(t),
+        decision: ignoring,
+      }).standings.get(poolId);
+      const name = groupName(state, pool.name);
+      if (!standings?.complete) {
         throw new ConflictException(
-          `Pool ${pool.name} is not finished yet. Ties are decided once every match has a result.`,
+          `${name} is not finished yet. Ties are decided once every match has a result.`,
         );
       }
       if (!standings.unresolvedTies.some((tie) => tieSetKey(tie) === setKey)) {
@@ -86,7 +94,7 @@ export class StandingsService {
       const rules = standingsRules(t);
       const ageGroup = await tx.ageGroup.findUniqueOrThrow({ where: { id: ageGroupId } });
       assertBracketUntouched(
-        await loadAgeGroupState(tx, ageGroupId),
+        state,
         { rules },
         { rules, decision: { poolId, setKey, order } },
         ageGroup.name,
@@ -97,8 +105,7 @@ export class StandingsService {
         create: { poolId, setKey, teamIds: order, decidedById: user.id },
         update: { teamIds: order, decidedById: user.id },
       });
-      const names = teamNames(pool);
-      const named = (ids: string[]) => ids.map((id) => names.get(id)?.name ?? id);
+      const named = (ids: string[]) => ids.map((id) => state.teamNames.get(id) ?? id);
       await this.audit.record(tx, {
         actor: { userId: user.id },
         tournamentId,
