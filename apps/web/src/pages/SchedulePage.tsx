@@ -9,7 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Warnings } from "@/components/Warnings";
 import { ApiError } from "@/lib/api";
 import { formatMatchDay } from "@/lib/match-days";
-import { nextFreeTime, previewConflicts, scheduleQuery, usePlaceMatch } from "@/lib/schedule";
+import {
+  nextFreeTime,
+  previewConflicts,
+  scheduleQuery,
+  useMatchState,
+  usePlaceMatch,
+} from "@/lib/schedule";
 
 const selectClass =
   "h-11 md:h-8 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm";
@@ -51,8 +57,12 @@ export function SchedulePage() {
   const view = schedule.data;
   const inConflict = new Set(view.conflicts.flatMap((c) => c.fixtureIds));
   const unplaced = view.fixtures.filter(
-    (f) => f.placement === null && (!ageGroupId || f.ageGroupId === ageGroupId),
+    (f) =>
+      f.placement === null &&
+      f.status !== "cancelled" &&
+      (!ageGroupId || f.ageGroupId === ageGroupId),
   );
+  const cancelled = view.fixtures.filter((f) => f.status === "cancelled");
   const placed = view.fixtures
     .filter((f) => f.placement !== null)
     .sort(
@@ -184,6 +194,16 @@ export function SchedulePage() {
           </div>
         ))}
       </section>
+
+      {cancelled.length > 0 && (
+        <section aria-labelledby="cancelled-heading" className="flex flex-col gap-3">
+          <h2 id="cancelled-heading" className="text-lg font-semibold">
+            Cancelled{" "}
+            <span className="font-normal text-muted-foreground">({cancelled.length})</span>
+          </h2>
+          <ul className="flex flex-col divide-y rounded-lg border">{cancelled.map(row)}</ul>
+        </section>
+      )}
     </main>
   );
 }
@@ -225,16 +245,30 @@ function MatchRow(props: {
           {props.conflict && (
             <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-950">Warning</span>
           )}
+          {(f.status === "postponed" || f.status === "cancelled") && (
+            <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-950">
+              {f.status === "postponed" ? "Postponed" : "Cancelled"}
+            </span>
+          )}
+          {f.flags.includes("cancelled-unresolved") && (
+            <span className="block text-xs text-amber-950">
+              Record a forfeit or walkover at the desk to decide it.
+            </span>
+          )}
         </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={props.view.pitches.length === 0}
-          onClick={props.onOpen}
-        >
-          {props.open ? "Close" : p ? "Move" : "Place"}
-        </Button>
+        {f.status === "cancelled" ? (
+          <StateButton view={props.view} fixtureId={f.id} action="reinstate" label="Reinstate" />
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={props.view.pitches.length === 0}
+            onClick={props.onOpen}
+          >
+            {props.open ? "Close" : p ? "Move" : "Place"}
+          </Button>
+        )}
       </div>
       {props.open && (
         <SlotPicker view={props.view} fixture={f} place={props.place} onDone={props.onDone} />
@@ -346,7 +380,67 @@ function SlotPicker(props: {
             Take off the schedule
           </Button>
         )}
+        {fixture.result === null && fixture.status !== "postponed" && (
+          <StateButton
+            view={view}
+            fixtureId={fixture.id}
+            action="postpone"
+            label="Postpone"
+            onDone={props.onDone}
+          />
+        )}
+        {fixture.status === "postponed" && (
+          <StateButton
+            view={view}
+            fixtureId={fixture.id}
+            action="reinstate"
+            label="No longer postponed"
+            onDone={props.onDone}
+          />
+        )}
+        {fixture.result === null && (
+          <StateButton
+            view={view}
+            fixtureId={fixture.id}
+            action="cancel"
+            label="Cancel match"
+            confirm="Cancel this match? It comes off the schedule. A knockout then waits until you record a forfeit or walkover at the desk."
+            onDone={props.onDone}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+/** Postpone, cancel or reinstate a match (I1; decision 0015). */
+function StateButton(props: {
+  view: ScheduleView;
+  fixtureId: string;
+  action: "postpone" | "cancel" | "reinstate";
+  label: string;
+  confirm?: string;
+  onDone?: () => void;
+}) {
+  const change = useMatchState(props.view.tournament.id);
+  return (
+    <span className="flex flex-col gap-1">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={change.isPending}
+        onClick={() => {
+          if (props.confirm && !window.confirm(props.confirm)) return;
+          change.mutate(
+            { fixtureId: props.fixtureId, action: props.action },
+            { onSuccess: () => props.onDone?.() },
+          );
+        }}
+      >
+        {props.label}
+      </Button>
+      <FormError error={change.error} />
+    </span>
   );
 }

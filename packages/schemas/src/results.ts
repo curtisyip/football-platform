@@ -65,7 +65,15 @@ export const resultSchema = z.object({
 export type Result = z.infer<typeof resultSchema>;
 
 /** Where a match stands (G3; decision 0007 §2). */
-export const matchStatusSchema = z.enum(["awaiting", "in-progress", "finished", "not-played"]);
+/** Postponed and cancelled are statuses too (I1; decision 0015); a result outranks them. */
+export const matchStatusSchema = z.enum([
+  "awaiting",
+  "in-progress",
+  "finished",
+  "not-played",
+  "postponed",
+  "cancelled",
+]);
 export type MatchStatus = z.infer<typeof matchStatusSchema>;
 
 const teamRefSchema = z.object({ id: idSchema, name: z.string() });
@@ -93,6 +101,19 @@ export const placementSchema = z.object({
 });
 export type Placement = z.infer<typeof placementSchema>;
 
+const changeSlotSchema = z.object({ date: z.iso.date(), time: z.string(), pitchName: z.string() });
+
+/** The latest change to a match (I4; decision 0015): old and new time and pitch, and when. */
+export const matchChangeSchema = z.object({
+  kind: z.enum(["RESCHEDULE", "POSTPONE", "CANCEL", "REINSTATE"]),
+  before: changeSlotSchema.nullable(),
+  after: changeSlotSchema.nullable(),
+  at: z.iso.datetime(),
+  /** When it changed, in the tournament's time zone. */
+  atLocal: z.object({ date: z.iso.date(), time: z.string() }),
+});
+export type MatchChangeView = z.infer<typeof matchChangeSchema>;
+
 export const deskFixtureSchema = z.object({
   id: idSchema,
   ageGroupId: idSchema,
@@ -112,13 +133,17 @@ export const deskFixtureSchema = z.object({
   matchDay: z.iso.date().nullable(),
   /** The pitch and kick-off, once the match is placed (F1; decision 0014). */
   placement: placementSchema.nullable(),
+  /** The latest reschedule, postponement, cancellation or reinstatement, if any. */
+  lastChange: matchChangeSchema.nullable(),
   resultVersion: z.number().int(),
   result: resultSchema.nullable(),
   /**
    * "withdrawn-team": either team withdrew after the draw was locked. "result-for-other-teams":
    * a knockout result was entered for teams no longer in the fixture (decision 0008 §5).
+   * "cancelled-unresolved": a cancelled knockout with no forfeit or walkover yet, so the
+   * bracket waits on the organiser (I5; decision 0015).
    */
-  flags: z.array(z.enum(["withdrawn-team", "result-for-other-teams"])),
+  flags: z.array(z.enum(["withdrawn-team", "result-for-other-teams", "cancelled-unresolved"])),
 });
 export type DeskFixture = z.infer<typeof deskFixtureSchema>;
 

@@ -43,6 +43,7 @@ const knockout = (n: number, label: string, home: object, away: object, over: ob
   startedAt: null,
   matchDay: null,
   placement: null,
+  lastChange: null,
   resultVersion: 0,
   result: null,
   flags: [],

@@ -498,7 +498,12 @@ async function fixtureUsage(
   const started = await tx.fixture.count({
     where: {
       id: { in: fixtureIds },
-      OR: [{ startedAt: { not: null } }, { matchDay: { not: null } }, { startsAt: { not: null } }],
+      OR: [
+        { startedAt: { not: null } },
+        { matchDay: { not: null } },
+        { startsAt: { not: null } },
+        { state: { not: "SCHEDULED" } },
+      ],
     },
   });
   return { scheduled: started, results };

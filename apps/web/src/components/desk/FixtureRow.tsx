@@ -75,6 +75,12 @@ export function FixtureRow(props: {
         {scoreLine(fixture, fixture.result)}
       </p>
       {winner && fixture.stage !== "POOL" && <p className="text-sm">{winner.name} go through.</p>}
+      {fixture.flags.includes("cancelled-unresolved") && (
+        <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-950">
+          Cancelled. Record a forfeit or walkover to decide who goes through; until then the next
+          round waits.
+        </p>
+      )}
       {!known && !fixture.result && (
         <p className="text-sm text-muted-foreground">
           The teams are not known yet. Scores can be entered once they are.
@@ -129,7 +135,7 @@ export function FixtureRow(props: {
             >
               {fixture.result ? "Correct" : "Enter score"}
             </Button>
-            {!fixture.result && known && (
+            {!fixture.result && known && fixture.status !== "cancelled" && (
               <Button
                 variant="outline"
                 disabled={kickOff.isPending}

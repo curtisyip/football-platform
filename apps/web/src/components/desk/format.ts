@@ -49,4 +49,6 @@ export const STATUS_LABEL: Record<DeskFixture["status"], string> = {
   "in-progress": "In progress",
   finished: "Finished",
   "not-played": "Not played",
+  postponed: "Postponed",
+  cancelled: "Cancelled",
 };

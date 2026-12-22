@@ -34,6 +34,30 @@ export function usePlaceMatch(tournamentId: string) {
   });
 }
 
+/** Postpone (no new time yet), cancel or reinstate a match (I1; decision 0015). */
+export function useMatchState(tournamentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      fixtureId,
+      action,
+    }: {
+      fixtureId: string;
+      action: "postpone" | "cancel" | "reinstate";
+    }) =>
+      sendJson(
+        "POST",
+        `/api/tournaments/${tournamentId}/fixtures/${fixtureId}/${action}`,
+        {},
+        placementResultSchema,
+      ),
+    onSuccess: (result) => {
+      queryClient.setQueryData(scheduleQuery(tournamentId).queryKey, result.schedule);
+      void queryClient.invalidateQueries({ queryKey: ["tournaments", tournamentId, "desk"] });
+    },
+  });
+}
+
 /**
  * Wall-clock milliseconds for a local date and time. Every time in one tournament is in
  * its own zone, so comparing wall-clock times is enough for a preview; the API, which
