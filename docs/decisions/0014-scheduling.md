@@ -28,6 +28,6 @@ Match length and the minimum rest gap are rules the organiser has not confirmed 
 
 - Migration `20261222150000_scheduling`.
 - `GET /api/tournaments/:t/schedule`, `PUT /api/tournaments/:t/fixtures/:f/placement` with `{ placement: { pitchId, date, time } | null }`.
-- Desk fixtures carry their placement. Showing times and pitches on the desk and the public site follows in the next step.
+- Desk fixtures carry their placement. The desk, the public matches page and pool pages show each placed match's kick-off and pitch ("09:00 · Pitch 1") and list matches in kick-off order within a day. The public team page's next match shows day, time, pitch and venue. The matches page says "Kick-off times are New Zealand time." once any match is placed, and keeps "Times and pitches have not been published yet." until then. Pitch names that are bare numbers read "Pitch 3" everywhere.
 - The data load still ignores time and pitch columns (decision 0010 §8); loading a real schedule can follow once an event's schedule is available to copy.
 - Open with the organiser: match length and rest gap, and whether they differ by age group.

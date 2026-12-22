@@ -35,7 +35,7 @@ test("place matches with the slot picker; a double-booked pitch warns but can be
   await firstRow.getByRole("button", { name: "Place", exact: true }).last().click();
 
   const placed = page.getByRole("region", { name: /Placed/ });
-  await expect(placed.getByRole("listitem", { name: firstName })).toContainText("09:00 · 1");
+  await expect(placed.getByRole("listitem", { name: firstName })).toContainText("09:00 · Pitch 1");
   await expect(page.getByText("U10: 47 of 48 to place")).toBeVisible();
 
   // The next match defaults to when Pitch 1 is free; 09:15 double-books it.

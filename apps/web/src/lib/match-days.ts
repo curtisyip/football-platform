@@ -9,12 +9,21 @@ export function formatMatchDay(day: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-/** Matches in the order they are played: by match day (undated last), then sequence. */
-export function inPlayOrder<T extends Pick<DeskFixture, "matchDay" | "sequence">>(
-  fixtures: readonly T[],
-): T[] {
+/**
+ * Matches in the order they are played: by match day (undated last), then kick-off
+ * (unplaced after placed, decision 0014), then sequence.
+ */
+export function inPlayOrder<
+  T extends Pick<DeskFixture, "matchDay" | "sequence"> & Partial<Pick<DeskFixture, "placement">>,
+>(fixtures: readonly T[]): T[] {
   const day = (f: T) => f.matchDay ?? "9999-12-31";
-  return [...fixtures].sort((x, y) => day(x).localeCompare(day(y)) || x.sequence - y.sequence);
+  const kickOff = (f: T) => f.placement?.startsAt ?? "~";
+  return [...fixtures].sort(
+    (x, y) =>
+      day(x).localeCompare(day(y)) ||
+      kickOff(x).localeCompare(kickOff(y)) ||
+      x.sequence - y.sequence,
+  );
 }
 
 /** The match days among these fixtures, earliest first. */

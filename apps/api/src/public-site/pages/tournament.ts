@@ -44,8 +44,8 @@ const matchesOf = (a: PublicAgeGroup): DeskFixture[] => [
 
 /**
  * Every match (J1). By match day once any match has one (decision 0012 §7), each day by
- * age group; otherwise by age group and stage. Times and pitches arrive with scheduling,
- * when days also group by pitch (decision 0009 §3).
+ * age group, in kick-off order with each match's time and pitch once placed (decision
+ * 0014); otherwise by age group and stage.
  */
 export function renderFixturesPage(ctx: PageContext, t: PublicTournament): string {
   const locked = t.ageGroups.filter((a) => a.locked);
@@ -64,7 +64,12 @@ export function renderFixturesPage(ctx: PageContext, t: PublicTournament): strin
 ${groups.map(({ a, matches }) => html`<h3>${a.name}</h3>${matchList(t.id, matches, undefined, false)}`)}
 </section>`;
   });
-  const body = html`<p class="muted">Times and pitches have not been published yet.</p>
+  const placed = locked.some((a) => matchesOf(a).some((f) => f.placement !== null));
+  const body = html`${
+    placed
+      ? html`<p class="muted">Kick-off times are ${t.timeZone === "Pacific/Auckland" ? "New Zealand" : t.timeZone.replaceAll("_", " ")} time.</p>`
+      : html`<p class="muted">Times and pitches have not been published yet.</p>`
+  }
 ${
   locked.length === 0
     ? html`<p>No matches yet: the draws have not been made.</p>`
