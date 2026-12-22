@@ -67,9 +67,9 @@ td.pts{font-weight:800;font-size:1.05rem}
 tr.me td{background:var(--brand-soft)}
 tr.me td:first-child{box-shadow:inset .25rem 0 var(--brand);color:var(--brand)}
 .site-foot{background:var(--darker);color:#b9d2c2;font-size:.92rem;padding:3rem 0 1.5rem}
-.foot-cols{display:grid;gap:2rem}
-@media(min-width:40rem){.foot-cols{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:64rem){.foot-cols{grid-template-columns:2fr 1fr 1fr 1.4fr}}
+.foot-cols{display:flex;flex-wrap:wrap;gap:2rem 3rem}
+.foot-cols>*{flex:1 1 10rem}
+.foot-cols>:first-child{flex:2 1 16rem}
 .site-foot h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:#fff;margin:0 0 .75rem}
 .site-foot p{margin:0 0 .4rem}
 .site-foot ul{list-style:none;margin:0;padding:0}
@@ -160,10 +160,13 @@ export const HOME_STYLES = new SafeHtml(`
 .sec-head h2{font-size:clamp(1.6rem,3.5vw,2.25rem);line-height:1.15;margin:.3rem 0 0;font-weight:850;letter-spacing:-.015em}
 .band h3{font-size:1.1rem;margin:0 0 .75rem}
 .g2,.g3,.g4{display:grid;gap:1.25rem;align-items:start}
-@media(min-width:48rem){.g2{grid-template-columns:1fr 1fr;gap:2rem}.g3{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:64rem){.g3{grid-template-columns:repeat(3,1fr)}}
-@media(min-width:34rem){.g4{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:64rem){.g4{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:48rem){.g2{grid-template-columns:1fr 1fr;gap:2rem}.g3.n2{grid-template-columns:repeat(2,1fr)}.g3.n3{grid-template-columns:repeat(3,1fr)}}
+.g3{align-items:stretch}
+@media(min-width:34rem){.g4.n2,.g4.n4{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:48rem){.g4.n3{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:64rem){.g4.n4{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:44rem){.spread.n2 ul.matches,.spread.n4 ul.matches{grid-template-columns:1fr 1fr}.spread.n3 ul.matches{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:64rem){.spread.n4 ul.matches{grid-template-columns:repeat(4,1fr)}}
 .about p{font-size:1.05rem;color:#2c3a31;max-width:38rem}
 .dates h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .dates ul{list-style:none;margin:0;padding:0}
@@ -193,7 +196,7 @@ details summary::-webkit-details-marker{display:none}
 details summary::after{content:"";width:.4rem;height:.4rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.1rem) rotate(45deg);margin-left:.2rem}
 details[open] summary::after{transform:translateY(.1rem) rotate(225deg)}
 details ul.links{margin-top:.75rem;box-shadow:none}
-main>.wrap>.notices{margin-top:1.5rem}
+main>.wrap>.notices{margin:1.5rem 0 0}
 `);
 
 export function renderPage(meta: PageMeta, body: SafeHtml, extraStyles?: SafeHtml): string {

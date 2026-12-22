@@ -10,6 +10,7 @@ import {
   knockoutNames,
   matchItem,
   matchList,
+  noticesBlock,
   shell,
   type PageContext,
 } from "./shared.js";
@@ -112,7 +113,7 @@ ${sectionHead("teams", "Teams", "Age groups")}
 ${
   t.ageGroups.length === 0
     ? html`<p>Age groups have not been set up yet.</p>`
-    : html`<div class="g4 groups">${t.ageGroups.map(
+    : html`<div class="g4 groups n${Math.min(t.ageGroups.length, 4)}">${t.ageGroups.map(
         (a) => html`<section class="card group" aria-labelledby="ag-${a.id}">
 <h3 id="ag-${a.id}"><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></h3>
 <p class="muted">${plural(a.teams.length, "team", "teams")} · ${a.locked ? `pools, results and the ${knockoutNames(a)}` : "draw not made yet"}</p>
@@ -126,10 +127,11 @@ ${a.teams.length === 0 ? "" : html`<details><summary>Find a team</summary><ul cl
     latest.length > 0 || upcoming.length > 0
       ? html`<section class="band" aria-labelledby="matches-heading"><div class="wrap">
 ${sectionHead("matches-heading", "Matches", "Results and what's next")}
-<div class="g2">
-<div><h3>Latest results</h3>${latest.length > 0 ? listOf(latest) : html`<p class="muted">No results yet.</p>`}</div>
-<div><h3>Coming up</h3>${upcoming.length > 0 ? listOf(upcoming) : html`<p class="muted">No matches scheduled yet.</p>`}</div>
-</div>
+${
+  latest.length > 0 && upcoming.length > 0
+    ? html`<div class="g2"><div><h3>Latest results</h3>${listOf(latest)}</div><div><h3>Coming up</h3>${listOf(upcoming)}</div></div>`
+    : html`<h3>${latest.length > 0 ? "Latest results" : "Coming up"}</h3><div class="spread n${Math.max(latest.length, upcoming.length)}">${listOf(latest.length > 0 ? latest : upcoming)}</div>`
+}
 <p class="more"><a class="btn outline" href="${paths.fixtures(t.id)}">All matches and results</a></p>
 </div></section>`
       : "";
@@ -138,7 +140,7 @@ ${sectionHead("matches-heading", "Matches", "Results and what's next")}
     t.venues.length > 0
       ? html`<section class="band alt" aria-labelledby="venues-heading"><div class="wrap">
 ${sectionHead("venues-heading", "Where", t.venues.length === 1 ? "Venue" : "Venues")}
-<div class="g3">${t.venues.map(
+<div class="g3 n${Math.min(t.venues.length, 3)}">${t.venues.map(
           (
             v,
           ) => html`<div class="card venue"><h3>${v.name}</h3>${v.address ? html`<p>${v.address}</p>` : ""}<p class="muted">${plural(v.pitches, "pitch", "pitches")}</p>
@@ -160,6 +162,7 @@ ${info.contactEmail ? html`<a class="btn primary" href="mailto:${info.contactEma
     description: `${formatDates(t.startDate, t.endDate)}. Fixtures, results, standings and brackets.`,
     hero,
     body: html`${stats}
+${t.notices.length === 0 ? "" : html`<div class="wrap">${noticesBlock(t)}</div>`}
 ${about}
 ${groups}
 ${matches}
