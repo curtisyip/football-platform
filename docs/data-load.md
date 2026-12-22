@@ -9,7 +9,6 @@ Save each sheet as CSV (UTF-8) from a spreadsheet. Column names are not case-sen
 One row per team. The rows of an age group decide its format (decision 0011):
 
 - **One group, then a final:** every team in Pool `A`, 3 to 16 teams. Everyone plays everyone once, then 1st plays 2nd in the final.
-- **One group, then placing matches:** the same teams.csv, with more than one knockout row (or any `Placing` row) in matches.csv. After the group, 1st plays 2nd (the final), 3rd plays 4th, and so on; with an odd number of teams the last team keeps its group place.
 - **Four pools of 4, then the Cup and Plate:** exactly 16 teams, 4 in each of Pools A to D.
 
 | Column | Required | Example |
@@ -28,7 +27,7 @@ One row per match, from the organiser's schedule and results.
 | Column | Required | Notes |
 |---|---|---|
 | `age_group` | yes | |
-| `stage` | yes | `Pool` (or `Pool A`), `Cup`, `Plate`, `Final` for the final after one group, or `Placing` for another placing match after one group |
+| `stage` | yes | `Pool` (or `Pool A`), `Cup`, `Plate`, or `Final` for the final after one group |
 | `home`, `away` | yes | team names as in teams.csv |
 | `home_goals`, `away_goals` | for a result | leave both empty for a match not played yet |
 | `decided_by` | no | knockouts: `normal`, `extra time` or `penalties`; pool matches: `penalties` only |
@@ -39,7 +38,7 @@ One row per match, from the organiser's schedule and results.
 **How rows are matched:**
 
 - **Pool matches:** by age group, pool and team pair, in either order. A row with home and away the other way round is applied turned round, and the report lists it.
-- **Cup, Plate, final and placing matches:** by bracket and team pair, once the earlier results have decided who plays. Rows are applied in passes, quarter-finals first, so the order in the file does not matter.
+- **Cup, Plate and final matches:** by bracket and team pair, once the earlier results have decided who plays. Rows are applied in passes, quarter-finals first, so the order in the file does not matter.
 
 ## reference.csv (optional): the correctness gate
 

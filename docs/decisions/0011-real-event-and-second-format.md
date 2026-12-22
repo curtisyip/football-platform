@@ -24,7 +24,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 ## Decisions
 
 1. **Golden tests from the real event** (option 1). The three groups are golden files, compared with Cup Manager's published tables, which name no tiebreaker. They are not provisional. The invented U11 files remain, pinned to head-to-head first, to test that logic.
-2. **Two formats** (option 2; the organiser chose both; a third followed, point 5). An age group's format is chosen when it is created:
+2. **Two formats** (option 2; the organiser chose both). An age group's format is chosen when it is created:
    - `POOLS_4X4_CUP8_PLATE8`: 16 teams, 4 pools of 4, then the Cup and Plate (unchanged);
    - **one group of any size from 3 to 16, single round robin, then a final between 1st and 2nd**. It is built next, through the engine, the draw lock, the desk, standings, the public site and the data load.
 
@@ -37,7 +37,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
    - pool matches still have no extra time.
 
    Results already stored stay as they are if the setting is turned off later: a stored shoot-out still counts.
-5. **A third format: one group, then placing matches** (21 December 2026: "if it is the format they had, we need that too"). The 2027 rules describe divisions of 8, a single round robin, then "placing matches (no semi-finals)", 8 games per team. `GROUP_ROUND_ROBIN_PLACINGS`: one group of 3 to 16, then 1st v 2nd (the final), 3rd v 4th, and so on down the table. A group of 8 plays 28 group matches and 4 placing matches, 8 games a team. With an odd number of teams the last team has no placing match and keeps its group place. Each placing match settles its two places, and a placing match always has a winner, like the final.
+5. **No placing-matches format** (22 December 2026). The 2027 rules mention placing matches after a round robin but do not say how teams are paired. The organiser does not know the 2027 format yet, so nothing is assumed: only formats already played are built. A `GROUP_ROUND_ROBIN_PLACINGS` value briefly existed (PR #18) and was removed; its enum value is dropped by migration `20261222090000_drop_group_placings_format`.
 
 ## Results
 
@@ -52,11 +52,11 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 - **Format choice:**
   - The organiser app asks for the format when an age group is added, and the format is fixed after.
   - The data load treats an age group with every team in Pool A as one group, then a final.
-- **Naming:** the group is shown as "Pool A", and the final as "Final". Placing matches are "Final", "3rd place", "5th place" and so on, listed together as "Placing matches".
+- **Naming:** the group is shown as "Pool A", and the final as "Final".
 - **Shoot-outs in pool matches** (decision 4): set on the rules screen; the desk asks for the shoot-out after a level pool score; standings, the desk and the public site show "(4-3 on penalties)". The data load accepts `home_penalties` and `away_penalties` on pool rows, and without a rules.json it turns shoot-outs on when the results have any.
-- **Placing matches** (point 5): an invented group of 8 goes through the data load (`apps/api/test/fixtures/group-placings`, `test/group-placings.db.test.ts`), giving 28 + 4 fixtures and every final placing. The data load treats one group with more than one knockout row, or a `Placing` row, as this format.
 
 ## Revisit when
 
-- The 2027 placing matches turn out to pair teams differently from 1st v 2nd, 3rd v 4th (the rules page does not say).
+- The organiser confirms the shoot-out scoring in group play.
+- The 2027 format is confirmed. The 2027 rules page describes divisions of 8: a single round robin, then "placing matches (no semi-finals)", 8 games per team. How teams are paired is not stated, and nothing is built for it until the organiser knows (point 5).
 - The data load has replayed the whole 2026 event in the new format (Phase 7 correctness gate).

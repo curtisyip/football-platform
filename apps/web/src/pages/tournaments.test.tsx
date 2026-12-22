@@ -254,11 +254,11 @@ describe("age groups (B2, B4)", () => {
     await user.type(screen.getByLabelText("Name, e.g. U10"), "Elite Group D");
     await user.clear(screen.getByLabelText("Team cap"));
     await user.type(screen.getByLabelText("Team cap"), "10");
-    await user.click(screen.getByLabelText(/^One group of 3 to 16.*then a final/));
+    await user.click(screen.getByLabelText(/^One group of 3 to 16/));
     await user.click(screen.getByRole("button", { name: "Add age group" }));
 
     expect(await screen.findByText(/0 of 10 teams · Pools A ·/)).toBeInTheDocument();
-    expect(screen.getByText(/^One group of 3 to 16.*then a final/)).toBeInTheDocument();
+    expect(screen.getByText(/^One group of 3 to 16/)).toBeInTheDocument();
     expect(sentBody(fetchMock, "POST", `/api/tournaments/${ID}/age-groups`)).toEqual({
       name: "Elite Group D",
       teamCap: 10,

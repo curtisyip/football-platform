@@ -1,4 +1,3 @@
-import { describeKnockouts, getFormat } from "@football/engine";
 import type { AgeGroupDetail } from "@football/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -83,8 +82,8 @@ function UnlockedDraw({
           )}
           <p>
             Locking fixes the pools and creates {preview.data.fixtures.length} fixtures: the pool
-            matches, then {describeKnockouts(getFormat(ageGroup.format))}, whose teams fill in as
-            results arrive. After that, teams can only be swapped between pools, with a preview.
+            matches, then the Cup and Plate, whose teams fill in as results arrive. After that,
+            teams can only be swapped between pools, with a preview.
           </p>
           <PairingList pairings={preview.data.fixtures} label="Fixtures to be created" />
         </>
@@ -123,11 +122,10 @@ function LockedDraw({
     dateStyle: "medium",
     timeStyle: "short",
   });
-  const knockouts = describeKnockouts(getFormat(ageGroup.format));
   return (
     <div className="flex flex-col gap-3">
       <p>
-        Locked {lockedAt}. {ageGroup.fixtures.length} pool fixtures, then {knockouts}.
+        Locked {lockedAt}. {ageGroup.fixtures.length} pool fixtures, then the Cup and Plate.
       </p>
       <FormError error={change.error} />
       {swapping ? (
@@ -148,7 +146,7 @@ function LockedDraw({
             onClick={() => {
               if (
                 window.confirm(
-                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, with ${knockouts}, and teams can be placed freely again.`,
+                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, with the Cup and Plate, and teams can be placed freely again.`,
                 )
               ) {
                 change.mutate({ kind: "unlock" });
