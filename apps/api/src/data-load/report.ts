@@ -13,7 +13,7 @@ export function formatReport(report: LoadReport): string {
   for (const a of report.ageGroups) {
     out.push(`## ${a.name}`, "");
     out.push(
-      `${a.teams} teams, ${a.fixtures} generated fixtures, ${a.resultsApplied} results applied.`,
+      `${a.teams} teams, ${a.fixtures} generated fixtures, ${a.resultsApplied} results applied${a.matchDays > 0 ? `, ${a.matchDays} match days given` : ""}.`,
       "",
     );
     section("Organiser rows with no generated fixture", a.unmatchedRows, "None.");

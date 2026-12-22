@@ -5,6 +5,7 @@ import { AuditModule } from "./audit/audit.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { DrawModule } from "./draw/draw.module.js";
+import { SchedulingModule } from "./scheduling/scheduling.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { ResultsModule } from "./results/results.module.js";
 import { PublicSiteModule } from "./public-site/public-site.module.js";
@@ -23,6 +24,7 @@ import { TournamentsModule } from "./tournaments/tournaments.module.js";
     AgeGroupsModule,
     TeamsModule,
     DrawModule,
+    SchedulingModule,
     ResultsModule,
   ],
 })

@@ -2,6 +2,7 @@ import type { DeskFixture, ResultChange } from "@football/schemas";
 import { FormError } from "@/components/form/FormError";
 import { Button } from "@/components/ui/button";
 import { useKickOff, type DeskEntry } from "@/lib/desk";
+import { formatMatchDay } from "@/lib/match-days";
 import { scoreLine, STATUS_LABEL, teamsKnown } from "./format";
 import { ScoreEntry } from "./ScoreEntry";
 
@@ -44,7 +45,9 @@ export function FixtureRow(props: {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-sm text-muted-foreground">
-          {fixture.ageGroupName} · {fixture.label}
+          {fixture.ageGroupName} ·{" "}
+          {fixture.matchDay ? `${formatMatchDay(fixture.matchDay)} · ` : ""}
+          {fixture.label}
         </span>
         <span className="text-sm">
           {STATUS_LABEL[fixture.status]}

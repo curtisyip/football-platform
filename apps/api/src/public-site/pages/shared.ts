@@ -82,8 +82,31 @@ function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
   return r.homeGoals > r.awayGoals ? "HOME" : "AWAY";
 }
 
-/** A match: label, both sides (linked to team pages once known) and the score. */
-export function matchItem(tournamentId: string, f: DeskFixture, label = f.label): SafeHtml {
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Sun 15 Feb": a match day (decision 0012 §7), a calendar date, so read in UTC. */
+export function formatMatchDay(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/** Matches in the order they are played: by match day (undated last), then sequence. */
+export function inPlayOrder(fixtures: readonly DeskFixture[]): DeskFixture[] {
+  const day = (f: DeskFixture) => f.matchDay ?? "9999-12-31";
+  return [...fixtures].sort((x, y) => day(x).localeCompare(day(y)) || x.sequence - y.sequence);
+}
+
+/**
+ * A match: label (after its match day, if it has one and `withDay`), both sides (linked
+ * to team pages once known) and the score.
+ */
+export function matchItem(
+  tournamentId: string,
+  f: DeskFixture,
+  label = f.label,
+  withDay = true,
+): SafeHtml {
   const winner = winnerOf(f);
   const side = (which: "HOME" | "AWAY") => {
     const team = which === "HOME" ? f.home : f.away;
@@ -96,7 +119,8 @@ export function matchItem(tournamentId: string, f: DeskFixture, label = f.label)
     return html`<div class="side"><span class="${cls}">${name}</span><span class="${cls}">${goals ?? ""}</span></div>`;
   };
   const note = resultNote(f);
-  return html`<li class="match"><div class="label">${label}</div>${side("HOME")}${side("AWAY")}${
+  const shown = withDay && f.matchDay ? `${formatMatchDay(f.matchDay)} · ${label}` : label;
+  return html`<li class="match"><div class="label">${shown}</div>${side("HOME")}${side("AWAY")}${
     note ? html`<div class="note">${note}</div>` : ""
   }${f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""}</li>`;
 }
@@ -105,9 +129,10 @@ export function matchList(
   tournamentId: string,
   fixtures: readonly DeskFixture[],
   label?: (f: DeskFixture) => string,
+  withDay = true,
 ): SafeHtml {
   if (fixtures.length === 0) return html`<p class="muted">No matches.</p>`;
-  return html`<ul class="matches">${fixtures.map((f) => matchItem(tournamentId, f, label ? label(f) : f.label))}</ul>`;
+  return html`<ul class="matches">${fixtures.map((f) => matchItem(tournamentId, f, label ? label(f) : f.label, withDay))}</ul>`;
 }
 
 /** A pool's table (H1). Shown only where the age group's standings are public (J6). */

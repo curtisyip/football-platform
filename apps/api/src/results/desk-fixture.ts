@@ -72,6 +72,7 @@ export function toDeskFixture(
         ? "in-progress"
         : "awaiting",
     startedAt: f.startedAt?.toISOString() ?? null,
+    matchDay: f.matchDay?.toISOString().slice(0, 10) ?? null,
     resultVersion: f.resultVersion,
     result: f.result ? toResult(f.result) : null,
     flags: withdrawn ? ["withdrawn-team"] : [],

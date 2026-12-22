@@ -22,6 +22,7 @@ const fixture = (n: number, home: string, away: string, over: Record<string, unk
   winner: null,
   status: "awaiting",
   startedAt: null,
+  matchDay: null,
   resultVersion: 0,
   result: null,
   flags: [],
@@ -426,3 +427,33 @@ describe("corrections (G4)", () => {
 });
 
 afterEach(cleanup);
+
+describe("match days (decision 0012 §7)", () => {
+  it("shows each match's day, in the order they are played, and filters by day", async () => {
+    stub([
+      fixture(1, "Harbourside", "Lakeside", { matchDay: "2026-03-01" }),
+      fixture(2, "Kauri Park", "Northcote", { matchDay: "2026-02-22" }),
+      fixture(3, "Takapuna", "Devonport"),
+    ]);
+    renderAt(PAGE);
+    const user = userEvent.setup();
+    const list = await screen.findByRole("list", { name: "U9 matches" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((i) => i.getAttribute("aria-label"))).toEqual([
+      "U9 Pool A, round 1: Kauri Park v Northcote",
+      "U9 Pool A, round 1: Harbourside v Lakeside",
+      "U9 Pool A, round 1: Takapuna v Devonport",
+    ]);
+    expect(items[0]).toHaveTextContent("U9 · Sun 22 Feb · Pool A, round 1");
+    await user.selectOptions(screen.getByLabelText("Match day"), "Sun 1 Mar");
+    expect(screen.getByText("Showing 1 of 3 matches")).toBeInTheDocument();
+    expect(row(/Harbourside v Lakeside/)).toBeInTheDocument();
+  });
+
+  it("offers no day filter when no match has a day", async () => {
+    stub([fixture(1, "Harbourside", "Lakeside")]);
+    renderAt(PAGE);
+    await screen.findByRole("list", { name: "U9 matches" });
+    expect(screen.queryByLabelText("Match day")).not.toBeInTheDocument();
+  });
+});

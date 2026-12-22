@@ -1,7 +1,17 @@
 import { html } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicTournament } from "../public-data.js";
-import { formatDates, knockoutNames, matchList, shell, type PageContext } from "./shared.js";
+import type { DeskFixture } from "@football/schemas";
+import type { PublicAgeGroup } from "../public-data.js";
+import {
+  formatDates,
+  formatMatchDay,
+  inPlayOrder,
+  knockoutNames,
+  matchList,
+  shell,
+  type PageContext,
+} from "./shared.js";
 
 /**
  * Tournament home (J1): the age groups, and every team by age group, so a parent can find
@@ -27,23 +37,46 @@ ${a.teams.length === 0 ? "" : html`<details><summary>Find a team</summary><ul cl
   });
 }
 
+const matchesOf = (a: PublicAgeGroup): DeskFixture[] => [
+  ...a.pools.flatMap((p) => p.matches),
+  ...a.brackets.flatMap((b) => b.fixtures),
+];
+
 /**
- * Every match (J1). Grouped by age group and stage for now: times and pitches arrive
- * with scheduling, when this page groups by day and pitch (decision 0009 §3).
+ * Every match (J1). By match day once any match has one (decision 0012 §7), each day by
+ * age group; otherwise by age group and stage. Times and pitches arrive with scheduling,
+ * when days also group by pitch (decision 0009 §3).
  */
 export function renderFixturesPage(ctx: PageContext, t: PublicTournament): string {
   const locked = t.ageGroups.filter((a) => a.locked);
+  const dated = locked.some((a) => matchesOf(a).some((f) => f.matchDay !== null));
+  const days = [...new Set(locked.flatMap((a) => matchesOf(a).map((f) => f.matchDay)))].sort(
+    (x, y) => (x ?? "9999-12-31").localeCompare(y ?? "9999-12-31"),
+  );
+  const byDay = days.map((day) => {
+    const groups = locked.flatMap((a) => {
+      const matches = inPlayOrder(matchesOf(a).filter((f) => f.matchDay === day));
+      return matches.length === 0 ? [] : [{ a, matches }];
+    });
+    const id = `day-${day ?? "tbc"}`;
+    return html`<section aria-labelledby="${id}">
+<h2 id="${id}">${day ? formatMatchDay(day) : "Date to be confirmed"}</h2>
+${groups.map(({ a, matches }) => html`<h3>${a.name}</h3>${matchList(t.id, matches, undefined, false)}`)}
+</section>`;
+  });
   const body = html`<p class="muted">Times and pitches have not been published yet.</p>
 ${
   locked.length === 0
     ? html`<p>No matches yet: the draws have not been made.</p>`
-    : locked.map(
-        (a) => html`<section aria-labelledby="fx-${a.id}">
+    : dated
+      ? byDay
+      : locked.map(
+          (a) => html`<section aria-labelledby="fx-${a.id}">
 <h2 id="fx-${a.id}">${a.name}</h2>
 ${a.pools.map((p) => html`<h3>${p.name}</h3>${matchList(t.id, p.matches)}`)}
 ${a.brackets.map((b) => html`<h3>${b.name}</h3>${matchList(t.id, b.fixtures)}`)}
 </section>`,
-      )
+        )
 }`;
   return shell(ctx, t, {
     title: "Matches and results",

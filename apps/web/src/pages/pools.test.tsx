@@ -40,6 +40,7 @@ const ageGroup = (teams: unknown[]) => ({
   drawLockedAt: null,
   structure: poolsCupPlateTemplate(),
   customStructure: false,
+  matchDays: [],
   fixtures: [] as unknown[],
   pools: POOLS,
   teams,

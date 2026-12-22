@@ -19,6 +19,7 @@ const AGE_GROUP = {
   drawLockedAt: null,
   structure: poolsCupPlateTemplate(),
   customStructure: false,
+  matchDays: [],
   fixtures: [] as unknown[],
   pools: ["A", "B", "C", "D"].map((name, i) => ({ id: uuid(100 + i), name })),
   teams: [] as unknown[],

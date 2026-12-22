@@ -2,7 +2,7 @@
 
 The one-off data load (C7; decision 0010) builds a new tournament from a folder of CSV files, then reports how the organiser's matches line up with the generated fixtures and how our standings compare with the organiser's (the correctness gate, requirements section 7).
 
-Save each sheet as CSV (UTF-8) from a spreadsheet. Column names are not case-sensitive, and spaces count as underscores ("Home goals" is `home_goals`). Names are matched without case or extra spaces. Extra columns are ignored, so `date`, `time`, `pitch` and similar can stay: times and pitches are not loaded until scheduling exists (Phase 9).
+Save each sheet as CSV (UTF-8) from a spreadsheet. Column names are not case-sensitive, and spaces count as underscores ("Home goals" is `home_goals`). Names are matched without case or extra spaces. Extra columns are ignored, so `time`, `pitch` and similar can stay: times and pitches are not loaded until scheduling exists (Phase 9). A `date` column in matches.csv is loaded as each match's match day.
 
 ## teams.csv (required)
 
@@ -34,6 +34,7 @@ One row per match, from the organiser's schedule and results.
 | `home_penalties`, `away_penalties` | no | the shoot-out score, in a knockout or a level pool match; implies `penalties` |
 | `forfeit` | no | `home` or `away`: the side that forfeited, instead of goals |
 | `label` | no | the organiser's own name for the match, shown in the report |
+| `date` | no | the match day, written `2026-02-15` (decision 0012 §7). A day outside the tournament's dates is loaded with a warning |
 
 **How rows are matched:**
 
@@ -60,7 +61,7 @@ For an event that plays neither format, give each such age group its structure (
 For an age group with a structure:
 
 - **teams.csv** `pool` names a first-stage group by code or name (`A`, `Group A`). Each group needs exactly its size in teams.
-- **matches.csv** `stage` names the row's group (`Group A`, `Cup Group`), single match (`Cup Final`), or whole stage (`Placing games`), by code, name or label. Rows are matched by that and the team pair, in passes, as the earlier results decide who plays. So a rematch in a later group is told apart from the first meeting.
+- **matches.csv** `stage` names the row's group (`Group A`, `Cup Group`), single match (`Cup Final`), section of matches (`Inter-zonal Ranking Games A`), or whole stage (`Placing games`), by code, name or label. Rows are matched by that and the team pair, in passes, as the earlier results decide who plays. So a rematch in a later group is told apart from the first meeting.
 - **reference.csv** `table` names any group by code or name, or `Final` for the structure's placings.
 
 ```json
@@ -123,4 +124,13 @@ DATABASE_URL="$(grep '^DATABASE_URL_UNPOOLED=' .env.local | cut -d= -f2- | tr -d
 - **Auckland:** one group of 6, the Cup Final, and two placing games.
 
 The Auckland Cup Final is marked as decided on penalties, but only the score Cup Manager shows (5-4) is published, so the row keeps that score and its label says so. Neither event publishes final placings beyond the Cup Final, so the references check every table and 1st and 2nd. `test/structures-2026.db.test.ts` replays both: every row matches a fixture, and every reference position matches.
+
+## Example: the 2026 Academy Premier League, a league
+
+`apps/api/test/fixtures/apl-2026/` holds U10 from the 2026 Academy Premier League, with its structure and match days, from the published results (team and club names, scores and dates only):
+
+- North and South leagues of 8, played on Sundays from 15 February to 22 March. Two of those Sundays had two rounds.
+- A finals day on 29 March: the APL Cup (quarter-finals 1st v 4th and 2nd v 3rd across the leagues, semi-finals, final), and Playoff B's two inter-zonal ranking brackets.
+
+`test/apl-2026.db.test.ts` replays it. Every row matches a fixture, both league tables and the APL Cup final match, and every match gets its published day.
 

@@ -7,6 +7,7 @@ import { FixtureRow } from "@/components/desk/FixtureRow";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
 import { deskQuery, useDeskSaves } from "@/lib/desk";
+import { formatMatchDay, inPlayOrder, matchDaysOf } from "@/lib/match-days";
 
 const selectClass =
   "h-11 md:h-8 w-full rounded-lg border border-input bg-transparent px-2 text-base md:text-sm";
@@ -22,6 +23,7 @@ export function DeskPage() {
   const saves = useDeskSaves(tournamentId);
   const [ageGroupId, setAgeGroupId] = useState("");
   const [team, setTeam] = useState("");
+  const [day, setDay] = useState("");
   const [awaitingOnly, setAwaitingOnly] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -51,9 +53,12 @@ export function DeskPage() {
     (e) => e.state !== "saved" && e.state !== "saving",
   );
   const needle = team.trim().toLowerCase();
-  const shown = view.fixtures.filter((f) => {
+  // Leagues list matches by match day (decision 0012 §7).
+  const days = matchDaysOf(view.fixtures);
+  const shown = inPlayOrder(view.fixtures).filter((f) => {
     if (saves.entries[f.id] || open === f.id) return true; // never hide a match being worked on
     if (ageGroupId && f.ageGroupId !== ageGroupId) return false;
+    if (day && f.matchDay !== day) return false;
     if (awaitingOnly && (f.status === "finished" || f.status === "not-played")) return false;
     if (needle && !`${f.home.name} ${f.away.name}`.toLowerCase().includes(needle)) return false;
     return true;
@@ -151,6 +156,26 @@ export function DeskPage() {
             ))}
           </select>
         </div>
+        {days.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="desk-day" className="text-sm font-medium">
+              Match day
+            </label>
+            <select
+              id="desk-day"
+              className={selectClass}
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            >
+              <option value="">All days</option>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {formatMatchDay(d)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <label htmlFor="desk-team" className="text-sm font-medium">
             Team

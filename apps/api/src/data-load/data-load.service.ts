@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import { generateStageFixtures } from "@football/engine";
 import type {
   AgeGroupStandings,
   CurrentUser,
@@ -13,6 +12,7 @@ import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import { DrawService } from "../draw/draw.service.js";
 import { StructureService } from "../draw/structure.service.js";
 import { ResultsService } from "../results/results.service.js";
+import { MatchDaysService } from "../scheduling/match-days.service.js";
 import { StandingsService } from "../results/standings.service.js";
 import { TeamsService } from "../teams/teams.service.js";
 import { TournamentsService } from "../tournaments/tournaments.service.js";
@@ -56,6 +56,8 @@ export interface AgeGroupReport {
   /** Reference positions that differ from ours (the correctness gate). */
   differences: string[];
   referenceChecked: number;
+  /** Matches given a match day from the date column. */
+  matchDays: number;
 }
 
 @Injectable()
@@ -69,6 +71,7 @@ export class DataLoadService {
     private readonly structures: StructureService,
     private readonly results: ResultsService,
     private readonly standings: StandingsService,
+    private readonly matchDays: MatchDaysService,
   ) {}
 
   async run(input: LoadInput, options: LoadOptions): Promise<LoadReport> {
@@ -189,6 +192,7 @@ export class DataLoadService {
       ties: [],
       differences: [],
       referenceChecked: 0,
+      matchDays: 0,
     };
     const idOf = (team: string) => teamIds.get(nameKey(team)) ?? "";
     const rows = inAgeGroup(input.matches);
@@ -206,10 +210,6 @@ export class DataLoadService {
         })
       ).map((f) => [f.id, f.code]),
     );
-    // Which stage each fixture code is in, for rows that name a stage.
-    const stageOf = new Map(
-      structure ? generateStageFixtures(structure).map((f) => [f.code, f.stage]) : [],
-    );
     // Whether a generated fixture is the one a row describes, once its teams are known: pool
     // rows by pool and team pair; Cup and Plate rows by bracket; with a structure, by the
     // row's own group or match (C7; decision 0012).
@@ -220,13 +220,12 @@ export class DataLoadService {
         ? x.stage === row.stage
         : row.target.kind === "group"
           ? x.stage === "POOL" && x.poolName === row.target.code
-          : row.target.kind === "match"
-            ? codes.get(x.id) === row.target.code
-            : stageOf.get(codes.get(x.id) ?? "") === row.target.code);
+          : row.target.codes.includes(codes.get(x.id) ?? ""));
 
     // A match's teams are known only once the matches feeding it have results, and a tie
     // after every tiebreaker is decided (H2), so rows are applied in passes: pool rows first,
     // then whatever the results so far have decided, until no more rows match.
+    const days = new Map<string, string>();
     let pending = [
       ...rows.filter((r) => r.stage === "POOL"),
       ...rows.filter((r) => r.stage !== "POOL"),
@@ -239,6 +238,7 @@ export class DataLoadService {
         if (!f) continue;
         matched.add(f.id);
         pending = pending.filter((r) => r !== row);
+        if (row.matchDay) days.set(f.id, row.matchDay);
         await this.apply(user, tid, f, row, idOf, report);
         progress = true;
       }
@@ -248,6 +248,13 @@ export class DataLoadService {
           (await this.decideTies(user, tid, ageGroupId, reference, idOf, report, false)) > 0;
     }
     await this.decideTies(user, tid, ageGroupId, reference, idOf, report, true);
+    // Match days from the date column (decision 0012 §7), one change per day.
+    for (const date of [...new Set(days.values())].sort()) {
+      const fixtureIds = [...days].filter(([, d]) => d === date).map(([id]) => id);
+      const result = await this.matchDays.set(user, tid, ageGroupId, { fixtureIds, date });
+      for (const w of result.warnings) warnings.push(`${name}: ${w.message}`);
+    }
+    report.matchDays = days.size;
     for (const row of pending) {
       const why = row.target
         ? `no ${row.target.name} match between them after the earlier results.`

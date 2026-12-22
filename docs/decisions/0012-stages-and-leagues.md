@@ -97,3 +97,17 @@ Each phase ends with a merged PR and everything runnable.
   - Every published table and Cup Final result matches. Both use the default tiebreaker order (goal difference before head-to-head). In Auckland, that order is what puts Hibiscus Coast above Kerikeri, who beat them.
 - **Final placings:** neither event publishes an overall ranking beyond the Cup Final, so the structures give placings 1 and 2 only. The rest are not guessed.
 
+## Notes from building step 6
+
+- **Match days.** Each fixture may have a match day (a date, no time), set by the organiser for a round of a stage's groups or for a stage's matches (each section on its own). Each change is audited. A day outside the tournament's dates is saved with a warning, never refused.
+  - The desk shows each match's day, lists matches in the order they are played, and filters by day.
+  - The public fixtures page lists matches by day, then by age group. Matches show their day elsewhere too, and a team's next match is the next one by day.
+  - The data load reads a `date` column.
+  - A fixture with a match day counts as scheduled, so unlocking or swapping is refused until the day is cleared (decision 0005 §4).
+- **Days belong to matches, not rounds.** In APL U10 2026, two Sundays had two rounds, so league weeks do not follow generated rounds. The organiser dates rounds in the app; the data load copies each match's own day.
+- **Golden test: APL 2026 U10.** North and South leagues of 8, then the APL Cup (eight teams, crossing the leagues) and Playoff B's two inter-zonal ranking brackets: 69 games over seven Sundays. Both tables and the final match the published results.
+- **Inter-group rounds are not built yet.** No finished season has them:
+  - The 2026 grades' "Extra" games (U9, U11, U12) are one-off games between two teams of the same league, each in its own two-team table.
+  - Only 2027 has inter-group rounds, and that season is not finished. The organiser asked to copy only what has been played (22 December 2026).
+  - They will be built from a finished season's published results.
+
