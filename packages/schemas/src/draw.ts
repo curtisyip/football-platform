@@ -58,3 +58,21 @@ export const swapPreviewSchema = z.object({
   warnings: z.array(z.string()),
 });
 export type SwapPreview = z.infer<typeof swapPreviewSchema>;
+
+/**
+ * Make the seeded draw (D2; decision 0013): the draw number and the placements the
+ * organiser was shown. The API makes the draw again from the number and refuses it if the
+ * result differs, so what is saved is what was previewed (rule 7).
+ */
+export const drawInputSchema = z.object({
+  drawNumber: z
+    .number()
+    .int("The draw number must be a whole number.")
+    .min(1, "The draw number must be from 1 to 999999.")
+    .max(999_999, "The draw number must be from 1 to 999999."),
+  placements: z
+    .array(z.object({ teamId: idSchema, poolId: idSchema }))
+    .min(1)
+    .max(256),
+});
+export type DrawInput = z.infer<typeof drawInputSchema>;
