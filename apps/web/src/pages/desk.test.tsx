@@ -451,6 +451,29 @@ describe("match days (decision 0012 §7)", () => {
     expect(row(/Harbourside v Lakeside/)).toBeInTheDocument();
   });
 
+  it("shows each placed match's kick-off and pitch, in kick-off order (decision 0014)", async () => {
+    const at = (time: string, pitchName: string) => ({
+      matchDay: "2027-01-16",
+      placement: {
+        pitchId: "0193f4a2-7c1e-7000-8000-000000000301",
+        pitchName,
+        venueName: "Park",
+        startsAt: `2027-01-15T${time === "09:00" ? "20" : "21"}:00:00.000Z`,
+        date: "2027-01-16",
+        time,
+      },
+    });
+    stub([
+      fixture(1, "Harbourside", "Lakeside", at("10:00", "Main")),
+      fixture(2, "Kauri Park", "Northcote", at("09:00", "2")),
+    ]);
+    renderAt(PAGE);
+    const list = await screen.findByRole("list", { name: "U9 matches" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("U9 · Sat 16 Jan · 09:00 · Pitch 2 · Pool A, round 1");
+    expect(items[1]).toHaveTextContent("U9 · Sat 16 Jan · 10:00 · Main · Pool A, round 1");
+  });
+
   it("offers no day filter when no match has a day", async () => {
     stub([fixture(1, "Harbourside", "Lakeside")]);
     renderAt(PAGE);

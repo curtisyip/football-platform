@@ -5,6 +5,7 @@ import type { PublicAgeGroup, PublicTeam, PublicTournament } from "../public-dat
 import {
   formatMatchDay,
   inPlayOrder,
+  pitchName,
   knockoutNames,
   matchItem,
   matchList,
@@ -44,7 +45,11 @@ export function renderTeamPage(
     ? html`<p>The draw has not been made yet.</p>`
     : next
       ? html`<section class="card next" aria-labelledby="next-heading"><h2 id="next-heading" style="margin-top:0">Next match</h2>
-<p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br>${next.matchDay ? html`${formatMatchDay(next.matchDay)}<br>` : ""}<span class="muted">Time and pitch to be confirmed</span>${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
+<p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br>${
+          next.placement
+            ? html`${formatMatchDay(next.placement.date)}, ${next.placement.time}<br>${pitchName(next)}, ${next.placement.venueName}`
+            : html`${next.matchDay ? html`${formatMatchDay(next.matchDay)}<br>` : ""}<span class="muted">Time and pitch to be confirmed</span>`
+        }${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
       : placing
         ? html`<section class="card next"><p style="margin:0">Finished <strong>${ordinal(placing.position)}</strong> in ${a.name}.</p></section>`
         : html`<section class="card next"><p style="margin:0">The next match depends on other results. See the path below.</p></section>`;

@@ -3,6 +3,7 @@ import { FormError } from "@/components/form/FormError";
 import { Button } from "@/components/ui/button";
 import { useKickOff, type DeskEntry } from "@/lib/desk";
 import { formatMatchDay } from "@/lib/match-days";
+import { pitchLabel } from "@football/engine";
 import { scoreLine, STATUS_LABEL, teamsKnown } from "./format";
 import { ScoreEntry } from "./ScoreEntry";
 
@@ -47,6 +48,12 @@ export function FixtureRow(props: {
         <span className="text-sm text-muted-foreground">
           {fixture.ageGroupName} ·{" "}
           {fixture.matchDay ? `${formatMatchDay(fixture.matchDay)} · ` : ""}
+          {fixture.placement && (
+            <span className="font-medium text-foreground">
+              {fixture.placement.time} ·{" "}
+              {pitchLabel(fixture.placement.venueName, fixture.placement.pitchName, false)} ·{" "}
+            </span>
+          )}
           {fixture.label}
         </span>
         <span className="text-sm">

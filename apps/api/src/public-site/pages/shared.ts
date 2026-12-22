@@ -1,3 +1,4 @@
+import { pitchLabel } from "@football/engine";
 import type { DeskFixture, PoolStandings } from "@football/schemas";
 import { formatUpdatedAt } from "../format.js";
 import { html, type SafeHtml } from "../html.js";
@@ -113,15 +114,35 @@ export function formatMatchDay(day: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-/** Matches in the order they are played: by match day (undated last), then sequence. */
+/**
+ * Matches in the order they are played: by match day (undated last), then kick-off
+ * (matches without one after those with one), then sequence.
+ */
 export function inPlayOrder(fixtures: readonly DeskFixture[]): DeskFixture[] {
   const day = (f: DeskFixture) => f.matchDay ?? "9999-12-31";
-  return [...fixtures].sort((x, y) => day(x).localeCompare(day(y)) || x.sequence - y.sequence);
+  const kickOff = (f: DeskFixture) => f.placement?.startsAt ?? "~";
+  return [...fixtures].sort(
+    (x, y) =>
+      day(x).localeCompare(day(y)) ||
+      kickOff(x).localeCompare(kickOff(y)) ||
+      x.sequence - y.sequence,
+  );
+}
+
+/** "Pitch 3" for a bare number, otherwise the pitch's own name (decision 0014). */
+export const pitchName = (f: DeskFixture) =>
+  f.placement ? pitchLabel(f.placement.venueName, f.placement.pitchName, false) : null;
+
+/** When and where, as a label prefix: "Sat 16 Jan 09:00 · Pitch 1", or the day alone. */
+function whenWhere(f: DeskFixture, withDay: boolean): string | null {
+  const day = withDay && f.matchDay ? formatMatchDay(f.matchDay) : null;
+  if (!f.placement) return day;
+  return `${day ? `${day} ` : ""}${f.placement.time} · ${pitchName(f)}`;
 }
 
 /**
- * A match: label (after its match day, if it has one and `withDay`), both sides (linked
- * to team pages once known) and the score.
+ * A match: label (after its kick-off and pitch once placed, and its match day if it has
+ * one and `withDay`), both sides (linked to team pages once known) and the score.
  */
 export function matchItem(
   tournamentId: string,
@@ -141,7 +162,8 @@ export function matchItem(
     return html`<div class="side"><span class="${cls}">${name}</span><span class="${cls}">${goals ?? ""}</span></div>`;
   };
   const note = resultNote(f);
-  const shown = withDay && f.matchDay ? `${formatMatchDay(f.matchDay)} · ${label}` : label;
+  const when = whenWhere(f, withDay);
+  const shown = when ? `${when} · ${label}` : label;
   return html`<li class="match"><div class="label">${shown}</div>${side("HOME")}${side("AWAY")}${
     note ? html`<div class="note">${note}</div>` : ""
   }${f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""}</li>`;

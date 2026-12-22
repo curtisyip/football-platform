@@ -1,3 +1,4 @@
+import { pitchLabel } from "@football/engine";
 import type { ScheduleFixture, ScheduleView } from "@football/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -207,7 +208,12 @@ function MatchRow(props: {
         <span>
           {p && (
             <span className="mr-2 font-medium tabular-nums">
-              {p.time} · {p.pitchName}
+              {p.time} ·{" "}
+              {pitchLabel(
+                p.venueName,
+                p.pitchName,
+                new Set(props.view.pitches.map((x) => x.venueName)).size > 1,
+              )}
             </span>
           )}
           <span className="text-muted-foreground">

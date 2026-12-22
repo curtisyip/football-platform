@@ -194,6 +194,20 @@ describe("conflict warnings (F2, F3; decision 0014)", () => {
   });
 });
 
+describe("public pages (J1, J3; decision 0014)", () => {
+  it("show the kick-off and pitch on the team page and the matches page", async () => {
+    const view = await schedule();
+    const first = fixture(view, "Pool A, round 1");
+    const team = await agent.get(`/t/${tournamentId}/team/${first.home.id}`).expect(200);
+    expect(team.text).toContain("Sat 16 Jan, 09:00<br>Pitch 1, Waitākere Park");
+    expect(team.text).not.toContain("Time and pitch to be confirmed");
+    const matches = await agent.get(`/t/${tournamentId}/fixtures`).expect(200);
+    expect(matches.text).toContain("Kick-off times are New Zealand time.");
+    expect(matches.text).toContain("09:00 · Pitch 1 · Pool A, round 1");
+    expect(matches.text).not.toContain("Times and pitches have not been published yet.");
+  });
+});
+
 describe("placement checks (decision 0014)", () => {
   it("refuses another tournament's pitch, a bad time, and other organisers", async () => {
     const view = await schedule();
