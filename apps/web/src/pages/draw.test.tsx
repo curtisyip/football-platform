@@ -1,3 +1,4 @@
+import { poolsCupPlateTemplate } from "@football/engine";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +51,8 @@ const ageGroup = (over: Record<string, unknown> = {}) => ({
   standingsPublic: true,
   tournament: { id: T, name: "Elite Cup" },
   drawLockedAt: null,
+  structure: poolsCupPlateTemplate(),
+  customStructure: false,
   fixtures: [],
   pools: POOLS,
   teams: TEAMS,
@@ -57,6 +60,8 @@ const ageGroup = (over: Record<string, unknown> = {}) => ({
 });
 const LOCKED = ageGroup({
   drawLockedAt: "2026-12-17T08:00:00.000Z",
+  structure: poolsCupPlateTemplate(),
+  customStructure: false,
   fixtures: [fixture(1, "A1", "A2", 1), fixture(2, "A3", "A4", 1), fixture(3, "A1", "A3", 2)],
 });
 
@@ -143,6 +148,7 @@ describe("after lock (D4; decision 0005)", () => {
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
     ).toEqual([
+      "#structure-heading",
       "#draw-heading",
       "#pools-heading",
       "#standings-heading",

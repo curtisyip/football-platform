@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ageGroupFormatSchema, poolSchema } from "./age-groups.js";
 import { idSchema, nameSchema, optionalTextSchema } from "./common.js";
 import { fixtureSchema } from "./draw.js";
+import { competitionStructureSchema } from "./structure.js";
 
 /**
  * Add or edit a team (C2, C3). The club is given by name: an exact match (ignoring case
@@ -64,6 +65,13 @@ export const ageGroupDetailSchema = z.object({
   teams: z.array(teamSchema),
   /** Pool fixtures, in sequence order; empty until the draw is locked (E1). */
   fixtures: z.array(fixtureSchema),
+  /**
+   * How it is played (B2; decision 0012): the stored structure once locked or set by the
+   * organiser, otherwise what the format gives for the pools as placed now.
+   */
+  structure: competitionStructureSchema,
+  /** The organiser set the structure, rather than taking the format's. */
+  customStructure: z.boolean(),
 });
 export type AgeGroupDetail = z.infer<typeof ageGroupDetailSchema>;
 

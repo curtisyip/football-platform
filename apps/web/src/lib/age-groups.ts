@@ -6,6 +6,7 @@ import {
   clubListSchema,
   lockPreviewSchema,
   swapPreviewSchema,
+  type CompetitionStructureInput,
   type SwapInput,
   type AgeGroupChangeResult,
   type TeamInput,
@@ -34,7 +35,9 @@ export type AgeGroupChange =
   | { kind: "place"; teamId: string; poolId: string | null }
   | { kind: "lock" }
   | { kind: "unlock" }
-  | { kind: "swap"; body: SwapInput };
+  | { kind: "swap"; body: SwapInput }
+  | { kind: "setStructure"; body: CompetitionStructureInput }
+  | { kind: "clearStructure" };
 
 function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResult> {
   const s = ageGroupChangeResultSchema;
@@ -53,6 +56,10 @@ function send(base: string, change: AgeGroupChange): Promise<AgeGroupChangeResul
       return sendJson("POST", `${base}/draw/unlock`, {}, s);
     case "swap":
       return sendJson("POST", `${base}/draw/swap`, change.body, s);
+    case "setStructure":
+      return sendJson("PUT", `${base}/structure`, change.body, s);
+    case "clearStructure":
+      return sendJson("DELETE", `${base}/structure`, undefined, s);
     case "place":
       return sendJson(
         "PUT",

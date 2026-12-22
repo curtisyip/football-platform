@@ -1,3 +1,4 @@
+import { poolsCupPlateTemplate } from "@football/engine";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,8 @@ const ageGroup = {
   standingsPublic: true,
   tournament: { id: T, name: "Elite Cup" },
   drawLockedAt: "2026-12-17T08:00:00.000Z",
+  structure: poolsCupPlateTemplate(),
+  customStructure: false,
   fixtures: [],
   pools: [{ id: P, name: "A" }],
   teams: [],

@@ -1,3 +1,4 @@
+import { poolsCupPlateTemplate } from "@football/engine";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +61,8 @@ describe("brackets on the age group page (E2, E3)", () => {
     standingsPublic: true,
     tournament: { id: T, name: "Elite Cup" },
     drawLockedAt: "2026-12-17T08:00:00.000Z",
+    structure: poolsCupPlateTemplate(),
+    customStructure: false,
     fixtures: [],
     pools: [],
     teams: [],

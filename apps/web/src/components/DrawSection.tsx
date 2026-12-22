@@ -5,6 +5,7 @@ import { FormError } from "@/components/form/FormError";
 import { PairingList } from "@/components/PairingList";
 import { Button } from "@/components/ui/button";
 import { lockPreviewQuery, useSwapPreview, type useAgeGroupChange } from "@/lib/age-groups";
+import { groupLabel } from "@/lib/structure";
 
 type Change = ReturnType<typeof useAgeGroupChange>;
 
@@ -171,7 +172,7 @@ function SwapForm(props: {
   const [teamAId, setTeamAId] = useState("");
   const [teamBId, setTeamBId] = useState("");
   const preview = useSwapPreview(props.tournamentId, ageGroup.id);
-  const poolName = (id: string | null) => ageGroup.pools.find((p) => p.id === id)?.name ?? "?";
+  const poolName = (id: string | null) => groupLabel(ageGroup, id);
   const placed = ageGroup.teams
     .filter((t) => t.poolId !== null)
     .sort(
@@ -205,7 +206,7 @@ function SwapForm(props: {
         <option value="">Choose a team</option>
         {teams.map((t) => (
           <option key={t.id} value={t.id}>
-            Pool {poolName(t.poolId)}: {t.name}
+            {poolName(t.poolId)}: {t.name}
           </option>
         ))}
       </select>

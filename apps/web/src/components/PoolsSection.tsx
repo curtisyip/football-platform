@@ -1,11 +1,7 @@
-import {
-  describePoolSize,
-  findSameClubInPools,
-  getFormat,
-  sameClubMessage,
-} from "@football/engine";
+import { describePoolSize, findSameClubInPools, getFormat } from "@football/engine";
 import type { AgeGroupDetail, Team } from "@football/schemas";
 import type { useAgeGroupChange } from "@/lib/age-groups";
+import { drawPools, groupLabel } from "@/lib/structure";
 
 type Change = ReturnType<typeof useAgeGroupChange>;
 
@@ -20,11 +16,13 @@ const selectClass =
  */
 export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; change: Change }) {
   const format = getFormat(ageGroup.format);
-  const poolSize = format.poolSize.max;
+  const pools = drawPools(ageGroup);
+  const capacity = (poolId: string) =>
+    pools.find((p) => p.id === poolId)?.size ?? format.poolSize.max;
   const locked = ageGroup.drawLockedAt !== null;
   const confirmed = ageGroup.teams.filter((t) => t.status === "CONFIRMED");
   const shown = locked ? ageGroup.teams.filter((t) => t.poolId !== null) : confirmed;
-  const poolName = (id: string | null) => ageGroup.pools.find((p) => p.id === id)?.name ?? null;
+  const poolName = (id: string | null) => (id === null ? null : groupLabel(ageGroup, id));
   const sameClub = findSameClubInPools(
     confirmed.map((t) => ({
       teamName: t.name,
@@ -36,7 +34,7 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
   const unplaced = confirmed.filter((t) => t.poolId === null);
   const inPool = (poolId: string) =>
     shown.filter((t) => t.poolId === poolId).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-  const isFull = (poolId: string) => inPool(poolId).length >= poolSize;
+  const isFull = (poolId: string) => inPool(poolId).length >= capacity(poolId);
 
   const picker = (team: Team) => (
     <select
@@ -49,9 +47,9 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
       }
     >
       <option value="">Not in a pool</option>
-      {ageGroup.pools.map((pool) => (
+      {pools.map((pool) => (
         <option key={pool.id} value={pool.id} disabled={pool.id !== team.poolId && isFull(pool.id)}>
-          Pool {pool.name}
+          {pool.label}
           {pool.id !== team.poolId && isFull(pool.id) ? " (full)" : ""}
         </option>
       ))}
@@ -68,20 +66,23 @@ export function PoolsSection({ ageGroup, change }: { ageGroup: AgeGroupDetail; c
           <p className="font-medium">Same club in a pool (allowed, but check it is intended):</p>
           <ul className="list-disc pl-5">
             {sameClub.map((group) => (
-              <li key={`${group.poolName}-${group.clubName}`}>{sameClubMessage(group)}</li>
+              <li key={`${group.poolName}-${group.clubName}`}>
+                {/* The group's own name: "Pool D", "Group A". */}
+                {`${group.poolName} has ${group.teamNames.length} ${group.clubName} teams: ${group.teamNames.join(", ")}.`}
+              </li>
             ))}
           </ul>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {ageGroup.pools.map((pool) => {
+        {pools.map((pool) => {
           const teams = inPool(pool.id);
           return (
             <div key={pool.id} className="flex flex-col gap-2 rounded-lg border p-3">
               <h3 className="font-medium">
-                Pool {pool.name}{" "}
+                {pool.label}{" "}
                 <span className="font-normal text-muted-foreground">
-                  ({teams.length} of {describePoolSize(format)})
+                  ({teams.length} of {pool.size ?? describePoolSize(format)})
                 </span>
               </h3>
               {teams.length === 0 && <p className="text-sm text-muted-foreground">Empty</p>}

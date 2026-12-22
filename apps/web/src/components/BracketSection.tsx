@@ -14,7 +14,7 @@ const ROUNDS = [
  * The Cup and Plate (E2, E3; decision 0008). Sides show the team once known, otherwise
  * the rule that will decide it ("Winner Cup QF1"). Results are entered at the score desk.
  */
-export function BracketSection(props: { tournamentId: string; ageGroupId: string }) {
+export function BracketSection(props: { tournamentId: string; ageGroupId: string; title: string }) {
   const query = useQuery(bracketQuery(props.tournamentId, props.ageGroupId));
   if (query.isPending) return <p role="status">Loading the brackets…</p>;
   if (query.isError) return <FormError error={query.error} />;
@@ -23,7 +23,7 @@ export function BracketSection(props: { tournamentId: string; ageGroupId: string
     return (
       <section aria-labelledby="brackets-heading" className="flex flex-col gap-2">
         <h2 id="brackets-heading" className="text-lg font-semibold">
-          Cup and Plate
+          {props.title}
         </h2>
         <p className="text-sm text-muted-foreground">
           This draw was locked before brackets existed. Unlock and lock it again to add them.
@@ -34,25 +34,34 @@ export function BracketSection(props: { tournamentId: string; ageGroupId: string
   return (
     <section aria-labelledby="brackets-heading" className="flex flex-col gap-4">
       <h2 id="brackets-heading" className="text-lg font-semibold">
-        Cup and Plate
+        {props.title}
       </h2>
       {data.brackets.map((b) => (
         <section key={b.bracket} aria-label={b.name} className="flex flex-col gap-2">
           <h3 className="font-medium">{b.name}</h3>
-          <div className="grid gap-4 md:grid-cols-3">
-            {ROUNDS.map((round) => (
-              <div key={round.name} className="flex flex-col gap-2">
-                <h4 className="text-sm text-muted-foreground">{round.name}</h4>
-                <ul className="flex flex-col gap-2">
-                  {b.fixtures
-                    .filter((f) => round.match(f.label))
-                    .map((f) => (
-                      <BracketMatch key={f.id} fixture={f} />
-                    ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          {/* Quarter-finals are laid out round by round; anything else is a plain list. */}
+          {!b.fixtures.some((f) => /QF\d$/.test(f.label)) ? (
+            <ul className="flex flex-col gap-2">
+              {b.fixtures.map((f) => (
+                <BracketMatch key={f.id} fixture={f} />
+              ))}
+            </ul>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              {ROUNDS.map((round) => (
+                <div key={round.name} className="flex flex-col gap-2">
+                  <h4 className="text-sm text-muted-foreground">{round.name}</h4>
+                  <ul className="flex flex-col gap-2">
+                    {b.fixtures
+                      .filter((f) => round.match(f.label))
+                      .map((f) => (
+                        <BracketMatch key={f.id} fixture={f} />
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       ))}
       <Placings placings={data.placings} />
