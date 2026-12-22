@@ -4,9 +4,9 @@ Guidance for AI-assisted development on this repository. Read this first, then `
 
 ## Project
 
-A web-based youth football tournament platform for New Zealand. Non-profit hobby project, also a vehicle for learning a real-world NestJS and React stack. The MVP goal is one real tournament completed successfully, proven first by a **shadow run** alongside Cup Manager for the Auckland International Youth Elite Cup (U9 to U12).
+A web-based youth football tournament and league platform for New Zealand. Non-profit hobby project, also a vehicle for learning a real-world NestJS and React stack. The MVP goal is one real tournament completed successfully, proven first by a **shadow run** alongside Cup Manager for the Auckland International Youth Elite Cup (U9 to U12).
 
-The long-term vision (player identity, clubs, leagues, discovery) is **not** in scope. Do not build toward it beyond the cheap protections listed below.
+The long-term vision (player identity, clubs, seasons, discovery) is **not** in scope. Leagues are in scope only as fixtures and tables over weeks (decision 0012). Do not build toward it beyond the cheap protections listed below.
 
 ## MVP scope and milestones
 
@@ -14,9 +14,9 @@ The long-term vision (player identity, clubs, leagues, discovery) is **not** in 
 
 **Milestone 2, live-ready:** seeded draw, manual scheduling with conflict warnings (slot picker), match status changes with notices and a small bulk tool (shift by N minutes, move pitch), CSV and print-friendly exports, tested database restore, reliability rehearsal.
 
-Formats (decision 0011), chosen per age group: **16 teams in 4 pools of 4, then Cup and Plate**, or **one group of 3 to 16 teams, single round robin, then a final between 1st and 2nd** (the real 2026 event). Structure is stored as data; only these two generators are built and verified.
+Competitions (decision 0012): each age group is a sequence of **stages**. A stage holds round-robin groups of any size and/or single matches; each slot's source is a team, a position in an earlier group, or the winner or loser of an earlier match. The two formats of decision 0011 (**4 pools of 4, then Cup and Plate**; **one group, then a final**) are templates of this structure. Leagues use the same stages, played on match days over weeks. Copy real events' structures through the data load and verify them against published results; never guess a format. Target events: the Elite Cup (shadow run), Cambridge Cup, Auckland Champions Cup and the Academy Premier League.
 
-Do **not** build, even if convenient: players or rosters, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, leagues, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
+Do **not** build, even if convenient: players or rosters, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons, promotion and relegation, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
 
 Cheap protections to keep: every team belongs to a club entity; every tournament belongs to an organiser; entries and matches carry statuses; all changes are audit-logged; saves are idempotent.
 

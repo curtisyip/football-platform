@@ -8,7 +8,7 @@ Deliver a web-based tournament management tool, proven first by a **shadow run**
 
 **In scope:** organiser accounts (email and password), manual team entry, pool placement and seeded draw, pool fixtures, Cup/Plate brackets with resolving placeholders, manual match placement with conflict warnings, central score desk, configurable standings, match status changes with a small bulk tool and notices, mobile-first public site with team pages, CSV export, audit log.
 
-**Out of scope:** players, rosters, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, leagues/seasons, discovery/matchmaking, magic-link login, CSV import UI.
+**Out of scope:** players, rosters, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons (carry-over, promotion and relegation), discovery/matchmaking, magic-link login, CSV import UI.
 
 ## 1a. Milestones
 
@@ -51,7 +51,8 @@ Permissions are checked per action in the service layer, not in the UI.
 ### B. Tournament setup
 
 - **B1** I can create a tournament with name, dates, venue(s), and pitches.
-- **B2** I can add age groups, each with a team cap, pool count, and bracket format. Two formats are built (decision 0011): 16 teams in 4 pools of 4 with Cup 8 and Plate 8, and one group of 3 to 16 teams with a final between 1st and 2nd. Structure is stored as data so other formats can be added later as new generators.
+- **B2** I can add age groups, each with a team cap and a structure of stages (decision 0012): round-robin groups of any size, played once or more, and single matches, each slot fed by a team, a group position or a match result. Two templates fill it in: 16 teams in 4 pools of 4 with Cup 8 and Plate 8, and one group of 3 to 16 teams with a final between 1st and 2nd (decision 0011). A preview shows fixtures and games per team before the draw is locked.
+- **B5** A league runs the same stages over weeks: group rounds are given match days, inter-group rounds pair teams across groups, and the desk and public site list matches by match day (decision 0012).
 - **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, whether a level pool match goes to a shoot-out and its points (decision 0011: 3 and 0), forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
 - **B4** I can set per age group whether standings are shown publicly. Default: shown. **[CONFIRM]**
 
@@ -76,8 +77,8 @@ Permissions are checked per action in the service layer, not in the UI.
 
 ### E. Fixtures and brackets
 
-- **E1** On lock, pool fixtures are generated automatically (single round robin by default).
-- **E2** On lock, empty Cup and Plate brackets with placement games are generated for each age group, using placeholder rules.
+- **E1** On lock, group fixtures are generated automatically (single round robin by default; a group can play more than one round robin).
+- **E2** On lock, every stage's fixtures are generated: group round robins and single matches, with placeholders for slots fed by earlier groups or matches (decision 0012; Cup and Plate brackets are one template).
 - **E3** Placeholders resolve automatically when the feeding results are final. *Acceptance:* entering the last pool result fills the bracket slots; correcting a result updates downstream slots and shows what changed.
 - **E4** If a correction changes a resolved bracket slot whose match is already finished, the system blocks silent change and asks the organiser to confirm.
 - **E5** Pool-to-bracket seeding **[CONFIRM]** is a configurable mapping (e.g. A1 v B2) with a sensible default.
@@ -184,4 +185,4 @@ Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, 
 
 ## 9. Deferred
 
-Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts and player records, leagues, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts and player records, seasons, promotion and relegation, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
