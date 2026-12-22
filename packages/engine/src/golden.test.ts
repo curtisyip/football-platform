@@ -17,6 +17,14 @@ import {
 import { generatePoolFixtures } from "./fixtures.js";
 import { POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
 import {
+  generateStageFixtures,
+  groupFinalTemplate,
+  poolsCupPlateTemplate,
+  resolveStructure,
+  type CompetitionStructure,
+  type StageResult,
+} from "./stages.js";
+import {
   computeStandings,
   DEFAULT_STANDINGS_RULES,
   type PoolFixtureResult,
@@ -205,5 +213,130 @@ describe("golden bracket u11-provisional-bracket.json (provisional)", () => {
     );
     expect(placings).toEqual(golden.expectedPlacings);
     expect(golden.provisional).toBe(true);
+  });
+});
+
+/**
+ * The same golden files through competitions in stages (decision 0012 §5): the templates
+ * must give the same tables, the same knockout sides line by line, and the same placings.
+ */
+describe("golden files through stages (decision 0012)", () => {
+  const stageResults = (
+    structure: CompetitionStructure,
+    draw: Record<string, string[]>,
+    pools: Record<string, GoldenPool>,
+  ) => {
+    const fixtures = generateStageFixtures(structure);
+    const resolution = resolveStructure(structure, {
+      draw,
+      results: new Map(),
+      rules: DEFAULT_STANDINGS_RULES,
+    });
+    const results = new Map<string, StageResult>();
+    for (const [poolName, pool] of Object.entries(pools)) {
+      for (const f of replay(poolName, pool)) {
+        if (!f.result) continue;
+        const fixture = fixtures.find((x) => {
+          const r = resolution.fixtures.get(x.code);
+          return (
+            x.group === poolName && r?.homeTeamId === f.homeTeamId && r.awayTeamId === f.awayTeamId
+          );
+        });
+        if (!fixture) throw new Error(`No stage fixture for ${f.homeTeamId} v ${f.awayTeamId}`);
+        results.set(fixture.code, {
+          homeTeamId: f.homeTeamId,
+          awayTeamId: f.awayTeamId,
+          score: f.result,
+          winner: null,
+        });
+      }
+    }
+    return { fixtures, results };
+  };
+
+  it.each([
+    ["elite-2026-group-a-b.json", elite2026AB],
+    ["elite-2026-group-c.json", elite2026C],
+    ["elite-2026-group-d.json", elite2026D],
+  ])("%s: one group then a final gives Cup Manager's table", (_name, file) => {
+    const pool = (file as GoldenFile).pools.A;
+    if (!pool) throw new Error("No group A");
+    const structure = groupFinalTemplate(pool.teams.length);
+    const { results } = stageResults(structure, { A: pool.teams }, { A: pool });
+    const table = resolveStructure(structure, {
+      draw: { A: pool.teams },
+      results,
+      rules: DEFAULT_STANDINGS_RULES,
+    }).groups.get("A")?.standings;
+    const lines = (table?.rows ?? []).map(
+      (r) =>
+        `${r.position}${r.tied ? "=" : ""} ${r.teamId} | ${r.played} ${r.won} ${r.drawn} ${r.lost} | ${r.goalsFor}-${r.goalsAgainst} | ${r.points}`,
+    );
+    expect(lines).toEqual(pool.expected);
+  });
+
+  it("u11-provisional-bracket.json: 4 pools of 4 then Cup and Plate, line by line", () => {
+    const golden = bracketFile as GoldenBracket;
+    const poolsFile = u11 as GoldenFile;
+    const structure = poolsCupPlateTemplate();
+    const draw = Object.fromEntries(
+      Object.entries(poolsFile.pools).map(([p, pool]) => [p, pool.teams]),
+    );
+    const { fixtures, results } = stageResults(structure, draw, poolsFile.pools);
+    const decisions = Object.fromEntries(
+      Object.entries(poolsFile.pools).map(([p, pool]) => [
+        p,
+        [...(pool.decisions ?? []), ...(golden.decisions[p] ?? [])].map((order) => ({ order })),
+      ]),
+    );
+    const rules = poolsFile.rules === "default" ? DEFAULT_STANDINGS_RULES : poolsFile.rules;
+    const input = () => ({ draw, results, rules, decisions });
+    for (const line of golden.results) {
+      const m = KNOCKOUT_LINE.exec(line);
+      if (!m) throw new Error(`Cannot read "${line}"`);
+      const [
+        ,
+        label,
+        home = "",
+        homeGoals,
+        awayGoals,
+        away = "",
+        how,
+        homePens,
+        awayPens,
+        forfeited,
+      ] = m;
+      const fixture = fixtures.find((f) => f.label === label);
+      if (!fixture) throw new Error(`"${line}": no fixture ${label}`);
+      const sides = resolveStructure(structure, input()).fixtures.get(fixture.code);
+      expect(`${label}: ${sides?.homeTeamId} v ${sides?.awayTeamId}`).toBe(
+        `${label}: ${home} v ${away}`,
+      );
+      const score: KnockoutScore = forfeited
+        ? {
+            outcome: "forfeit",
+            forfeitedBy: forfeited === home ? "home" : "away",
+            homeGoals: Number(homeGoals),
+            awayGoals: Number(awayGoals),
+          }
+        : {
+            outcome: "played",
+            homeGoals: Number(homeGoals),
+            awayGoals: Number(awayGoals),
+            decidedBy: how === "aet" ? "extra-time" : homePens ? "penalties" : "normal",
+            homePenalties: homePens ? Number(homePens) : null,
+            awayPenalties: awayPens ? Number(awayPens) : null,
+          };
+      results.set(fixture.code, {
+        homeTeamId: home,
+        awayTeamId: away,
+        score: { homeGoals: Number(homeGoals), awayGoals: Number(awayGoals) },
+        winner: knockoutWinner(score),
+      });
+    }
+    const placings = resolveStructure(structure, input()).placings.map(
+      (p) => `${p.position} ${p.teamId ?? "?"}`,
+    );
+    expect(placings).toEqual(golden.expectedPlacings);
   });
 });
