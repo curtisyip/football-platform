@@ -109,14 +109,13 @@ export class DrawService {
     });
   }
 
-  /** The age group's knockout fixtures, numbered after its pool fixtures. */
+  /** The age group's Cup and Plate fixtures, numbered after its pool fixtures. */
   private async bracketFor(state: DrawState, poolFixtures: number, db: Tx = this.prisma) {
     const ageGroup = await db.ageGroup.findUniqueOrThrow({
       where: { id: state.ageGroupId },
       select: { tournament: { select: { cupSeeding: true, plateSeeding: true } } },
     });
-    const groupSize = state.pools[0]?.teams.length ?? 0;
-    return bracketTemplates(state.format, ageGroup.tournament, poolFixtures + 1, groupSize);
+    return bracketTemplates(state.format, ageGroup.tournament, poolFixtures + 1);
   }
 
   /** Undo a lock while no fixture has a time or a result (decision 0005 §4). */

@@ -1,4 +1,4 @@
-import { describeKnockouts, getFormat } from "@football/engine";
+import { getFormat } from "@football/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { DrawSection } from "@/components/DrawSection";
@@ -39,8 +39,7 @@ export function AgeGroupPage() {
 
   const a = ageGroup.data;
   const locked = a.drawLockedAt !== null;
-  const knockouts = describeKnockouts(getFormat(a.format)).replace(/^the /, "");
-  const knockoutLabel = knockouts.charAt(0).toUpperCase() + knockouts.slice(1);
+  const knockoutLabel = getFormat(a.format).kind === "group-final" ? "Final" : "Cup and Plate";
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
       <Link to={`/tournaments/${tournamentId}`} className="text-sm underline underline-offset-4">

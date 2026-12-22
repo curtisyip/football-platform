@@ -14,7 +14,7 @@ The long-term vision (player identity, clubs, leagues, discovery) is **not** in 
 
 **Milestone 2, live-ready:** seeded draw, manual scheduling with conflict warnings (slot picker), match status changes with notices and a small bulk tool (shift by N minutes, move pitch), CSV and print-friendly exports, tested database restore, reliability rehearsal.
 
-Formats (decision 0011), chosen per age group: **16 teams in 4 pools of 4, then Cup and Plate**; **one group of 3 to 16 teams, single round robin, then a final between 1st and 2nd** (the real 2026 event); or **one group of 3 to 16, single round robin, then placing matches 1st v 2nd, 3rd v 4th, and so on** (the 2027 rules). Structure is stored as data; only these three generators are built and verified.
+Formats (decision 0011), chosen per age group: **16 teams in 4 pools of 4, then Cup and Plate**, or **one group of 3 to 16 teams, single round robin, then a final between 1st and 2nd** (the real 2026 event). Structure is stored as data; only these two generators are built and verified.
 
 Do **not** build, even if convenient: players or rosters, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, leagues, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
 

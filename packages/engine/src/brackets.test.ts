@@ -19,11 +19,7 @@ import {
   type PoolPositions,
   type SeedingMap,
 } from "./brackets.js";
-import {
-  GROUP_ROUND_ROBIN_FINAL,
-  GROUP_ROUND_ROBIN_PLACINGS,
-  POOLS_4X4_CUP8_PLATE8,
-} from "./formats.js";
+import { GROUP_ROUND_ROBIN_FINAL, POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
 
 const FORMAT = POOLS_4X4_CUP8_PLATE8;
 const templates = generateBracketFixtures(FORMAT, DEFAULT_SEEDING_MAP, 25);
@@ -498,81 +494,5 @@ describe("one group, then a final (decision 0011)", () => {
       pool(false),
     ]);
     expect(incomplete.every((p) => p.teamId === null)).toBe(true);
-  });
-});
-
-describe("one group, then placing matches (decision 0011)", () => {
-  const format = GROUP_ROUND_ROBIN_PLACINGS;
-  const teams = (n: number) => Array.from({ length: n }, (_, i) => `T${i + 1}`);
-  const pool = (names: string[], complete = true): PoolPositions => ({
-    poolName: "A",
-    complete,
-    rows: names.map((teamId, i) => ({ teamId, position: i + 1, tied: false })),
-  });
-  // The lower-placed team wins every placing match, so each pair swaps.
-  const upsets = (n: number): BracketFixtureState[] =>
-    generateBracketFixtures(format, DEFAULT_SEEDING_MAP, 29, n).map((t) => ({
-      code: t.code,
-      home: t.home,
-      away: t.away,
-      result: {
-        winner: "away",
-        homeTeamId: `T${t.home.kind === "pool" ? t.home.position : 0}`,
-        awayTeamId: `T${t.away.kind === "pool" ? t.away.position : 0}`,
-      },
-    }));
-
-  it("pairs neighbours in the table, 1st v 2nd down to 7th v 8th, for a group of 8", () => {
-    const fixtures = generateBracketFixtures(format, DEFAULT_SEEDING_MAP, 29, 8);
-    expect(
-      fixtures.map((f) => [
-        f.code,
-        f.label,
-        f.sequence,
-        formatSource(f.home),
-        formatSource(f.away),
-      ]),
-    ).toEqual([
-      ["CUP-F", "Final", 29, "A1", "A2"],
-      ["CUP-P3", "3rd place", 30, "A3", "A4"],
-      ["CUP-P5", "5th place", 31, "A5", "A6"],
-      ["CUP-P7", "7th place", 32, "A7", "A8"],
-    ]);
-    expect(fixtures.every((f) => f.bracket === "CUP" && f.round === 1)).toBe(true);
-  });
-
-  it("gives every team in a group of 8 eight games: 7 in the group and 1 placing match", () => {
-    expect(generateBracketFixtures(format, DEFAULT_SEEDING_MAP, 1, 8)).toHaveLength(4);
-  });
-
-  it("leaves the last team of an odd group without a placing match", () => {
-    const fixtures = generateBracketFixtures(format, DEFAULT_SEEDING_MAP, 1, 9);
-    expect(fixtures.map((f) => f.code)).toEqual(["CUP-F", "CUP-P3", "CUP-P5", "CUP-P7"]);
-    expect(generateBracketFixtures(format, DEFAULT_SEEDING_MAP, 1, 11).at(-1)?.label).toBe(
-      "9th place",
-    );
-  });
-
-  it("places each pair by its placing match", () => {
-    const names = teams(8);
-    const placings = finalPlacings(resolveBracket([pool(names)], upsets(8)), format, [pool(names)]);
-    expect(placings.map((p) => p.teamId)).toEqual(["T2", "T1", "T4", "T3", "T6", "T5", "T8", "T7"]);
-  });
-
-  it("places the odd last team by the group, once the group is complete", () => {
-    const names = teams(9);
-    const done = finalPlacings(resolveBracket([pool(names)], upsets(9)), format, [pool(names)]);
-    expect(done.at(-1)).toEqual({ position: 9, teamId: "T9" });
-    const open = finalPlacings(resolveBracket([pool(names, false)], upsets(9)), format, [
-      pool(names, false),
-    ]);
-    expect(open.every((p) => p.teamId === null)).toBe(true);
-  });
-
-  it("leaves a place open until its placing match has a result", () => {
-    const names = teams(8);
-    const states = upsets(8).map((f) => (f.code === "CUP-P5" ? { ...f, result: null } : f));
-    const placings = finalPlacings(resolveBracket([pool(names)], states), format, [pool(names)]);
-    expect(placings.map((p) => p.teamId)).toEqual(["T2", "T1", "T4", "T3", null, null, "T8", "T7"]);
   });
 });

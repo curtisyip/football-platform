@@ -79,7 +79,7 @@ describe("readInput", () => {
     );
     expect(problems()).toEqual([
       "matches.csv line 2: give both home_goals and away_goals.",
-      'matches.csv line 3: stage "Group" is not pool, cup, plate, final or placing.',
+      'matches.csv line 3: stage "Group" is not pool, cup, plate or final.',
       "matches.csv line 4: pool matches have no extra time.",
       'matches.csv line 5: decided_by "golden goal" is not normal, extra time or penalties.',
       'matches.csv line 7: forfeit "maybe" is not home or away.',
@@ -115,25 +115,9 @@ describe("readInput", () => {
       ),
     );
     const input = readInput(dir);
-    expect(formatFor(input.teams, input.matches, "Elite D")).toBe("GROUP_ROUND_ROBIN_FINAL");
-    expect(formatFor(input.teams, input.matches, "U9")).toBe("POOLS_4X4_CUP8_PLATE8");
+    expect(formatFor(input.teams, "Elite D")).toBe("GROUP_ROUND_ROBIN_FINAL");
+    expect(formatFor(input.teams, "U9")).toBe("POOLS_4X4_CUP8_PLATE8");
     expect(input.matches[0]).toMatchObject({ stage: "CUP", home: "Team 1", away: "Team 2" });
-  });
-
-  it("loads one group with placing matches as one group, then placing matches (decision 0011)", () => {
-    const group = Array.from({ length: 8 }, (_, i) => `Elite A,A,Club ${i + 1},Team ${i + 1},`);
-    writeFileSync(join(dir, "teams.csv"), teamsCsv(group));
-    writeFileSync(
-      join(dir, "matches.csv"),
-      [
-        "age_group,stage,label,home,away,home_goals,away_goals",
-        "Elite A,Final,Final,Team 1,Team 2,1,0",
-        "Elite A,Placing,3rd place,Team 3,Team 4,2,1",
-      ].join("\n"),
-    );
-    const input = readInput(dir);
-    expect(formatFor(input.teams, input.matches, "Elite A")).toBe("GROUP_ROUND_ROBIN_PLACINGS");
-    expect(input.matches.map((m) => m.stage)).toEqual(["CUP", "CUP"]);
   });
 
   it("holds one group to 3 to 16 teams", () => {

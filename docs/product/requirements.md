@@ -51,7 +51,7 @@ Permissions are checked per action in the service layer, not in the UI.
 ### B. Tournament setup
 
 - **B1** I can create a tournament with name, dates, venue(s), and pitches.
-- **B2** I can add age groups, each with a team cap, pool count, and bracket format. Three formats are built (decision 0011): 16 teams in 4 pools of 4 with Cup 8 and Plate 8; one group of 3 to 16 teams with a final between 1st and 2nd; and one group of 3 to 16 teams with placing matches (1st v 2nd, 3rd v 4th, and so on). Structure is stored as data so other formats can be added later as new generators.
+- **B2** I can add age groups, each with a team cap, pool count, and bracket format. Two formats are built (decision 0011): 16 teams in 4 pools of 4 with Cup 8 and Plate 8, and one group of 3 to 16 teams with a final between 1st and 2nd. Structure is stored as data so other formats can be added later as new generators.
 - **B3** I can set, per tournament: points for win/draw/loss **[CONFIRM]**, tiebreaker order and three-way tie handling **[CONFIRM]**, whether a level pool match goes to a shoot-out and its points (decision 0011: 3 and 0), forfeit score **[CONFIRM]**, the pool-to-bracket seeding map **[CONFIRM]**, minimum rest gap between a team's matches, and match duration. All settings are tournament-level; only standings visibility (B4) is per age group. Revisit if the organiser needs per-age-group values.
 - **B4** I can set per age group whether standings are shown publicly. Default: shown. **[CONFIRM]**
 
@@ -180,7 +180,7 @@ Numbers are starting targets to be validated in the reliability rehearsal.
 
 ## 8. Open items for the organiser
 
-Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, points system, forfeit score; a final always has a winner; a level group match goes to a shoot-out, 3 points to the winner and 0 to the loser; the 2027 format (round robin, then placing matches, taken as 1st v 2nd, 3rd v 4th and so on). Still open: pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
+Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, points system, forfeit score; a final always has a winner; a level group match goes to a shoot-out, 3 points to the winner and 0 to the loser. Still open: the 2027 format (the organiser does not know it yet, so nothing is built for it); pool-to-bracket seeding; consolation path details; forfeit score; cancelled knockout outcome; whether standings are public for U9 to U12; how the draw and seeds are produced today; how clubs with several teams are handled; data sharing and checker. How three-way ties on points are broken (does head-to-head repeat among the teams still tied?).
 
 ## 9. Deferred
 

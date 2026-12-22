@@ -117,65 +117,6 @@ describe("brackets on the age group page (E2, E3)", () => {
   });
 });
 
-describe("placing matches after one group (decision 0011)", () => {
-  it("lists the placing matches with no Cup rounds", async () => {
-    stubApi({
-      "GET /api/auth/me": json(200, TEST_USER),
-      [`GET ${BASE}`]: json(200, {
-        id: A,
-        name: "Elite Group A",
-        teamCap: 8,
-        format: "GROUP_ROUND_ROBIN_PLACINGS",
-        standingsPublic: true,
-        tournament: { id: T, name: "Elite Cup" },
-        drawLockedAt: "2026-12-17T08:00:00.000Z",
-        fixtures: [],
-        pools: [],
-        teams: [],
-      }),
-      [`GET ${BASE}/standings`]: json(200, { ageGroupId: A, pools: [] }),
-      [`GET ${BASE}/bracket`]: json(200, {
-        ageGroupId: A,
-        brackets: [
-          {
-            bracket: "CUP",
-            name: "Placing matches",
-            fixtures: [
-              knockout(1, "Final", placeholder("1st in Pool A"), placeholder("2nd in Pool A")),
-              knockout(2, "3rd place", team(3, "Kauri Park"), team(4, "Lakeside"), {
-                status: "finished",
-                winner: "AWAY",
-                resultVersion: 1,
-                result: { ...TWO_NIL, homeGoals: 0, awayGoals: 2 },
-              }),
-            ],
-          },
-        ],
-        placings: [
-          { position: 1, team: null },
-          { position: 2, team: null },
-          { position: 3, team: team(4, "Lakeside") },
-          { position: 4, team: team(3, "Kauri Park") },
-        ],
-      }),
-    });
-    renderAt(`/tournaments/${T}/age-groups/${A}`);
-    const section = await screen.findByRole("region", { name: "Placing matches" });
-    expect(
-      within(section).getByRole("listitem", { name: "Final: 1st in Pool A v 2nd in Pool A" }),
-    ).toBeInTheDocument();
-    expect(
-      within(section).getByRole("listitem", { name: "3rd place: Kauri Park v Lakeside" }),
-    ).toBeInTheDocument();
-    expect(within(section).queryByText("Quarter-finals")).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", {
-        name: "Placing matches",
-      }),
-    ).toHaveAttribute("href", "#brackets-heading");
-  });
-});
-
 describe("knockouts at the desk (G3, E4)", () => {
   const view = (fixtures: unknown[]) => ({
     tournament: { id: T, name: "Elite Cup", forfeitGoals: 3, poolShootOuts: false },

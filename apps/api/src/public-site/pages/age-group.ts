@@ -86,13 +86,14 @@ export function renderBracketPage(
 ): string | null {
   const b = a.brackets.find((x) => x.bracket === which);
   if (!b) return null;
-  // The one-group formats (decision 0011) have a final or placing matches: no rounds to lay out.
-  const body = !b.fixtures.some((f) => /QF\d$/.test(f.label))
-    ? matchList(t.id, b.fixtures)
-    : html`<div class="cols">${ROUNDS.map(
-        (r) =>
-          html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => capitalise(f.label.replace(`${b.name} `, "")))}</section>`,
-      )}</div>`;
+  // One group then a final (decision 0011) has a single match: no rounds to lay out.
+  const body =
+    b.fixtures.length === 1
+      ? matchList(t.id, b.fixtures)
+      : html`<div class="cols">${ROUNDS.map(
+          (r) =>
+            html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => capitalise(f.label.replace(`${b.name} `, "")))}</section>`,
+        )}</div>`;
   return shell(ctx, t, {
     title: `${a.name} ${b.name}`,
     description: `${a.name} ${b.name} at ${t.name}.`,
