@@ -34,8 +34,9 @@ import {
   type AgeGroupState,
   type Scenario,
 } from "./age-group-state.js";
-import { DESK_FIXTURE_INCLUDE, loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
+import { loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
 import { poolResultOf } from "./pool-standings.js";
+import { tournamentFixtures } from "./tournament-fixtures.js";
 
 type Tx = Prisma.TransactionClient;
 const FIXTURE_NOT_FOUND = "Match not found.";
@@ -54,29 +55,11 @@ export class ResultsService {
 
   async deskView(user: CurrentUser, tournamentId: string): Promise<DeskView> {
     const t = await accessibleTournament(this.prisma, user, tournamentId);
-    const [ageGroups, fixtures] = await Promise.all([
-      this.prisma.ageGroup.findMany({
-        where: { tournamentId, drawLockedAt: { not: null } },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: { id: true, name: true },
-      }),
-      this.prisma.fixture.findMany({
-        where: { ageGroup: { tournamentId } },
-        include: DESK_FIXTURE_INCLUDE,
-        orderBy: [
-          { ageGroup: { sortOrder: "asc" } },
-          { ageGroup: { name: "asc" } },
-          { sequence: "asc" },
-        ],
-      }),
-    ]);
-    // Bracket sides are resolved per age group from its standings and results.
-    const rules = standingsRules(t);
-    const bracket = new Map<string, DeskFixture>();
-    for (const ageGroup of ageGroups) {
-      const state = await loadAgeGroupState(this.prisma, ageGroup.id);
-      for (const [id, f] of bracketDeskFixtures(state, rules)) bracket.set(id, f);
-    }
+    const { ageGroups, fixtures } = await tournamentFixtures(
+      this.prisma,
+      tournamentId,
+      standingsRules(t),
+    );
     return {
       tournament: {
         id: t.id,
@@ -86,7 +69,7 @@ export class ResultsService {
       },
       access: t.access,
       ageGroups,
-      fixtures: fixtures.map((f) => bracket.get(f.id) ?? toDeskFixture(f)),
+      fixtures,
     };
   }
 

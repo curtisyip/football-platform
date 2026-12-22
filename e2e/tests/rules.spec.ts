@@ -11,7 +11,7 @@ test("change the standings rules and keep them after a reload (B3, H1)", async (
   await page.getByLabel("Last day").fill("2027-01-17");
   await page.getByRole("button", { name: "Create tournament" }).click();
 
-  const rules = page.getByRole("region", { name: "Standings rules" });
+  const rules = page.getByRole("region", { name: "Rules" });
   await expect(rules.getByText("Win 3, draw 1, loss 0 points.")).toBeVisible();
   await rules.getByRole("button", { name: "Edit rules" }).click();
 

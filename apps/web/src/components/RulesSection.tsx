@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SCHEDULE_RULES,
   DEFAULT_SEEDING_MAP,
   DEFAULT_SHOOT_OUT_RULES,
   DEFAULT_STANDINGS_RULES,
@@ -40,7 +41,7 @@ export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
     <section aria-labelledby="rules-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2 id="rules-heading" className="text-lg font-semibold">
-          Standings rules
+          Rules
         </h2>
         {!editing && (
           <Button variant="outline" onClick={() => setEditing(true)}>
@@ -61,6 +62,10 @@ export function RulesSection({ tournament }: { tournament: TournamentDetail }) {
               : "Pool matches can end level (a draw)."}
           </p>
           <p>A forfeit counts as {rules.forfeitGoals}-0 to the other team.</p>
+          <p>
+            A match lasts {rules.schedule.matchMinutes} minutes; teams should have at least{" "}
+            {rules.schedule.minRestMinutes} minutes&apos; rest between matches.
+          </p>
           <p>Teams level on points are separated by:</p>
           <ol className="list-decimal pl-6">
             {rules.tiebreakers.map((t) => (
@@ -105,6 +110,10 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
   const [order, setOrder] = useState<TiebreakerId[]>([...props.rules.tiebreakers]);
   const [reapply, setReapply] = useState(props.rules.reapplyHeadToHead);
   const [forfeitGoals, setForfeitGoals] = useState(String(props.rules.forfeitGoals));
+  const [schedule, setSchedule] = useState({
+    matchMinutes: String(props.rules.schedule.matchMinutes),
+    minRestMinutes: String(props.rules.schedule.minRestMinutes),
+  });
   const [shootOuts, setShootOuts] = useState({
     enabled: props.rules.shootOuts.enabled,
     win: String(props.rules.shootOuts.win),
@@ -131,6 +140,7 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
       shootOuts,
       forfeitGoals,
       seeding,
+      schedule,
     });
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), i.message])));
@@ -154,6 +164,10 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
     setOrder([...DEFAULT_STANDINGS_RULES.tiebreakers]);
     setReapply(DEFAULT_STANDINGS_RULES.reapplyHeadToHead);
     setForfeitGoals(String(DEFAULT_FORFEIT_GOALS));
+    setSchedule({
+      matchMinutes: String(DEFAULT_SCHEDULE_RULES.matchMinutes),
+      minRestMinutes: String(DEFAULT_SCHEDULE_RULES.minRestMinutes),
+    });
     setShootOuts({
       enabled: false,
       win: String(DEFAULT_SHOOT_OUT_RULES.win),
@@ -324,6 +338,28 @@ function RulesForm(props: { tournamentId: string; rules: Rules; onDone: () => vo
           />
         )}
       </Field>
+
+      <fieldset className="grid grid-cols-2 gap-3">
+        <legend className="mb-2 text-sm font-medium">Scheduling (minutes)</legend>
+        {(
+          [
+            ["matchMinutes", "Match length"],
+            ["minRestMinutes", "Least rest between a team's matches"],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} id={`schedule-${key}`} label={label} error={errors[`schedule.${key}`]}>
+            {(aria) => (
+              <Input
+                {...aria}
+                inputMode="numeric"
+                className="w-24"
+                value={schedule[key]}
+                onChange={(e) => setSchedule({ ...schedule, [key]: e.target.value })}
+              />
+            )}
+          </Field>
+        ))}
+      </fieldset>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-sm font-medium">Quarter-finals (pool and position)</legend>

@@ -179,6 +179,8 @@ export class TournamentsService {
           shootOutLoss: input.shootOuts.loss,
           shootOutWinnerGoal: input.shootOuts.winnerGoal,
           forfeitGoals: input.forfeitGoals,
+          matchMinutes: input.schedule.matchMinutes,
+          minRestMinutes: input.schedule.minRestMinutes,
           cupSeeding: input.seeding.cup.flat(),
           plateSeeding: input.seeding.plate.flat(),
         },
@@ -278,10 +280,16 @@ export class TournamentsService {
     );
   }
 
-  /** Deletes a venue and its pitches. (From Phase 9, pitches with matches placed are kept.) */
+  /** Deletes a venue and its pitches, unless a match is placed on one (decision 0014). */
   async deleteVenue(user: CurrentUser, tournamentId: string, venueId: string) {
     return this.change(user, tournamentId, "", async (tx) => {
       const before = await this.findVenue(tx, tournamentId, venueId);
+      const placed = await tx.fixture.count({ where: { pitch: { venueId } } });
+      if (placed > 0) {
+        throw new ConflictException(
+          `${placed} ${placed === 1 ? "match is" : "matches are"} placed at ${before.name}. Move them to another pitch first.`,
+        );
+      }
       const pitches = await tx.pitch.findMany({ where: { venueId }, select: { name: true } });
       await tx.venue.delete({ where: { id: venueId } });
       return {
@@ -344,6 +352,12 @@ export class TournamentsService {
   async deletePitch(user: CurrentUser, tournamentId: string, venueId: string, pitchId: string) {
     return this.change(user, tournamentId, "", async (tx) => {
       const before = await this.findPitch(tx, tournamentId, venueId, pitchId);
+      const placed = await tx.fixture.count({ where: { pitchId } });
+      if (placed > 0) {
+        throw new ConflictException(
+          `${placed} ${placed === 1 ? "match is" : "matches are"} placed on ${before.name}. Move them to another pitch first.`,
+        );
+      }
       await tx.pitch.delete({ where: { id: pitchId } });
       return {
         action: "pitch.delete",
@@ -462,6 +476,8 @@ function toRules(row: {
   shootOutLoss: number;
   shootOutWinnerGoal: boolean;
   forfeitGoals: number;
+  matchMinutes: number;
+  minRestMinutes: number;
   cupSeeding: string[];
   plateSeeding: string[];
 }): TournamentRulesValues {
@@ -478,5 +494,6 @@ function toRules(row: {
     },
     forfeitGoals: row.forfeitGoals,
     seeding: { cup: pairs(row.cupSeeding), plate: pairs(row.plateSeeding) },
+    schedule: { matchMinutes: row.matchMinutes, minRestMinutes: row.minRestMinutes },
   };
 }

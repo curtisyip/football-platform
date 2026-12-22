@@ -51,6 +51,19 @@ export const tournamentRulesSchema = z
       .min(1, "Use 1 to 20 goals.")
       .max(20, "Use 1 to 20 goals."),
     seeding: seedingMapSchema,
+    /** Match length and minimum rest between a team's matches, in minutes (F2; decision 0014). */
+    schedule: z.object({
+      matchMinutes: z.coerce
+        .number("Enter a number.")
+        .int("Enter a whole number.")
+        .min(5, "Use 5 to 180 minutes.")
+        .max(180, "Use 5 to 180 minutes."),
+      minRestMinutes: z.coerce
+        .number("Enter a number.")
+        .int("Enter a whole number.")
+        .min(0, "Use 0 to 600 minutes.")
+        .max(600, "Use 0 to 600 minutes."),
+    }),
   })
   .refine((r) => r.points.win > r.points.draw, {
     message: "A win must be worth more than a draw.",

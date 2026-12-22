@@ -81,6 +81,10 @@ model Tournament {
   shootOutWin        Int      @default(3) @map("shoot_out_win")
   shootOutLoss       Int      @default(0) @map("shoot_out_loss")
   shootOutWinnerGoal Boolean  @default(false) @map("shoot_out_winner_goal")
+  /// Scheduling (F2; decision 0014) [CONFIRM]: how long a match lasts, and the least rest
+  /// a team should have between two matches, in minutes.
+  matchMinutes       Int      @default(30) @map("match_minutes")
+  minRestMinutes     Int      @default(30) @map("min_rest_minutes")
   /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
   forfeitGoals       Int      @default(3) @map("forfeit_goals")
   /// Quarter-final pairings as pool positions, two per match (E5; decision 0008 §2) [CONFIRM].
@@ -119,7 +123,9 @@ model Pitch {
   name      String
   sortOrder Int    @default(0) @map("sort_order")
 
-  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue    Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// Matches placed on this pitch: a pitch with matches cannot be deleted (decision 0014).
+  fixtures Fixture[]
 
   @@unique([venueId, name])
   @@map("pitches")
@@ -281,6 +287,10 @@ model Fixture {
   /// The day the match is played, for leagues over weeks (decision 0012 §7). A date only:
   /// times and pitches arrive with scheduling (Phase 9).
   matchDay      DateTime? @map("match_day") @db.Date
+  /// Placement (F1; decision 0014): the pitch and kick-off, both set or both empty
+  /// (database check). Placing a match also sets its match day.
+  pitchId       String?   @map("pitch_id") @db.Uuid
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(3)
   /// Set when the desk marks the match as kicked off (G3; decision 0007 §2).
   startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
   /// Goes up on every result change; saves name the version they were based on (decision 0007 §4).
@@ -291,6 +301,7 @@ model Fixture {
   pool     Pool?       @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
   homeTeam TeamEntry?  @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
   awayTeam TeamEntry?  @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  pitch    Pitch?      @relation(fields: [pitchId], references: [id], onDelete: Restrict)
   result   Result?
   saves    ScoreSave[]
 
@@ -299,6 +310,7 @@ model Fixture {
   @@index([poolId])
   @@index([homeTeamId])
   @@index([awayTeamId])
+  @@index([pitchId, startsAt])
   @@map("fixtures")
 }
 

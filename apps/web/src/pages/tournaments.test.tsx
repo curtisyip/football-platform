@@ -27,6 +27,7 @@ const DETAIL = {
     reapplyHeadToHead: true,
     shootOuts: { enabled: false, win: 3, loss: 0, winnerGoal: true },
     forfeitGoals: 3,
+    schedule: { matchMinutes: 30, minRestMinutes: 30 },
     seeding: {
       cup: [
         ["A1", "B2"],

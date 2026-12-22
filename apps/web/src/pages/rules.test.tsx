@@ -16,6 +16,7 @@ const DEFAULTS = {
   reapplyHeadToHead: true,
   shootOuts: { enabled: false, win: 3, loss: 0, winnerGoal: true },
   forfeitGoals: 3,
+  schedule: { matchMinutes: 30, minRestMinutes: 30 },
   seeding: {
     cup: [
       ["A1", "B2"],
@@ -46,7 +47,7 @@ const detail = (rules: object = DEFAULTS) => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
-const rulesRegion = () => screen.getByRole("region", { name: "Standings rules" });
+const rulesRegion = () => screen.getByRole("region", { name: "Rules" });
 
 describe("standings rules (B3, H1)", () => {
   it("shows the points, the tiebreakers in order and the manual last resort", async () => {
@@ -55,7 +56,7 @@ describe("standings rules (B3, H1)", () => {
       [`GET /api/tournaments/${ID}`]: json(200, detail()),
     });
     renderAt(`/tournaments/${ID}`);
-    await screen.findByRole("heading", { name: "Standings rules" });
+    await screen.findByRole("heading", { name: "Rules" });
     expect(within(rulesRegion()).getByText("Win 3, draw 1, loss 0 points.")).toBeInTheDocument();
     expect(
       within(rulesRegion()).getByText("A forfeit counts as 3-0 to the other team."),
@@ -81,6 +82,7 @@ describe("standings rules (B3, H1)", () => {
       reapplyHeadToHead: false,
       shootOuts: DEFAULTS.shootOuts,
       forfeitGoals: 3,
+      schedule: { matchMinutes: 30, minRestMinutes: 30 },
       seeding: DEFAULTS.seeding,
     };
     const fetchMock = stubApi({
