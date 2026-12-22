@@ -1,13 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
+  /* The public pages' system font stack (decision 0017): one look across both sites. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,38 +49,47 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* The public site's palette (decision 0017): pitch green, gold accent, sage greys. */
+  --background: #f2f5f2;
+  --foreground: #142019;
+  --card: #ffffff;
+  --card-foreground: #142019;
+  --popover: #ffffff;
+  --popover-foreground: #142019;
+  --primary: #17663a;
+  --primary-foreground: #ffffff;
+  --secondary: #e7f3eb;
+  --secondary-foreground: #0b3d24;
+  --muted: #eef2ef;
+  --muted-foreground: #56635a;
+  --accent: #e7f3eb;
+  --accent-foreground: #0b3d24;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: #e1e7e2;
+  --input: #cfd9d2;
+  --ring: #17663a;
+  --chart-1: #17663a;
+  --chart-2: #0e7490;
+  --chart-3: #4f46e5;
+  --chart-4: #c2410c;
+  --chart-5: #f2c230;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #142019;
+  --sidebar-primary: #17663a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e7f3eb;
+  --sidebar-accent-foreground: #0b3d24;
+  --sidebar-border: #e1e7e2;
+  --sidebar-ring: #17663a;
+  --deep: #0b3d24;
+  --darker: #072a19;
+  --gold: #f2c230;
+  --stripes: repeating-linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.035) 0 3rem,
+    transparent 3rem 6rem
+  );
 }
 
 .dark {
@@ -130,5 +139,29 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* The organiser app in the public site's style (decision 0017). Scoped to pages inside the
+   app frame, so the print page stays plain. */
+@layer components {
+  .app main h1 {
+    @apply font-extrabold tracking-tight;
+  }
+  .app main > section[aria-labelledby],
+  .app main > section[aria-label] {
+    @apply rounded-2xl border bg-card p-4 shadow-[0_1px_2px_rgb(16_40_24/0.06),0_2px_8px_rgb(16_40_24/0.04)] sm:p-5;
+  }
+  .app main > section > h2,
+  .app main > section > div:first-child > h2 {
+    @apply flex items-center gap-2 font-bold;
+  }
+  .app main > section > h2::before,
+  .app main > section > div:first-child > h2::before {
+    content: "";
+    @apply h-[1.1em] w-1 shrink-0 rounded-sm bg-[var(--gold)];
+  }
+  .app main a:not([data-slot]) {
+    text-decoration-color: color-mix(in oklch, var(--primary), transparent 50%);
   }
 }

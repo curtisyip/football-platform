@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTournamentChange } from "@/lib/tournaments";
 
-const textareaClass = "rounded-lg border border-input bg-background p-2 text-base md:text-sm";
+const textareaClass = "rounded-lg border border-input bg-card p-2 text-base md:text-sm";
 
 /**
  * What the public home page shows about the tournament (decision 0017): a hero photo and
