@@ -18,6 +18,7 @@ import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { standingsRules } from "../results/access.js";
 import { tournamentFixtures } from "../results/tournament-fixtures.js";
+import { publishNotice } from "./notices.service.js";
 
 type Db = Prisma.TransactionClient;
 
@@ -132,6 +133,10 @@ export class ScheduleService {
         // Warnings the organiser went ahead despite (F3, rule 6).
         after: { match: label, placement: after, warnings: warnings.map((w) => w.message) },
       });
+      if (input.notice) {
+        await publishNotice(tx, this.audit, user, tournamentId, fixtureId, input.notice);
+        return { schedule: await buildView(tx, user, tournamentId), warnings };
+      }
       return { schedule, warnings };
     });
   }
@@ -147,6 +152,7 @@ export class ScheduleService {
     tournamentId: string,
     fixtureId: string,
     kind: "POSTPONE" | "CANCEL" | "REINSTATE",
+    notice?: string,
   ): Promise<PlacementResult> {
     return this.prisma.$transaction(async (tx) => {
       const fixture = await tx.fixture.findFirst({
@@ -205,6 +211,7 @@ export class ScheduleService {
         },
         after: { match: label, state: target },
       });
+      if (notice) await publishNotice(tx, this.audit, user, tournamentId, fixtureId, notice);
       return { schedule: await buildView(tx, user, tournamentId), warnings: [] };
     });
   }

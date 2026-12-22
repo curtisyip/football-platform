@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import {
   matchPlacementInputSchema,
+  matchStateInputSchema,
+  type MatchStateInput,
   type CurrentUser,
   type MatchPlacementInput,
   type PlacementResult,
@@ -31,8 +33,9 @@ export class ScheduleController {
     @SignedInUser() user: CurrentUser,
     @Param("tournamentId", IdParamPipe) tournamentId: string,
     @Param("fixtureId", IdParamPipe) fixtureId: string,
+    @Body(new ZodValidationPipe(matchStateInputSchema)) input: MatchStateInput,
   ): Promise<PlacementResult> {
-    return this.schedule.changeState(user, tournamentId, fixtureId, "POSTPONE");
+    return this.schedule.changeState(user, tournamentId, fixtureId, "POSTPONE", input.notice);
   }
 
   /** Cancel a match; a forfeit or walkover at the desk decides it (I1, I5; decision 0015). */
@@ -42,8 +45,9 @@ export class ScheduleController {
     @SignedInUser() user: CurrentUser,
     @Param("tournamentId", IdParamPipe) tournamentId: string,
     @Param("fixtureId", IdParamPipe) fixtureId: string,
+    @Body(new ZodValidationPipe(matchStateInputSchema)) input: MatchStateInput,
   ): Promise<PlacementResult> {
-    return this.schedule.changeState(user, tournamentId, fixtureId, "CANCEL");
+    return this.schedule.changeState(user, tournamentId, fixtureId, "CANCEL", input.notice);
   }
 
   /** A postponed or cancelled match is scheduled again, without a time (decision 0015). */
@@ -53,8 +57,9 @@ export class ScheduleController {
     @SignedInUser() user: CurrentUser,
     @Param("tournamentId", IdParamPipe) tournamentId: string,
     @Param("fixtureId", IdParamPipe) fixtureId: string,
+    @Body(new ZodValidationPipe(matchStateInputSchema)) input: MatchStateInput,
   ): Promise<PlacementResult> {
-    return this.schedule.changeState(user, tournamentId, fixtureId, "REINSTATE");
+    return this.schedule.changeState(user, tournamentId, fixtureId, "REINSTATE", input.notice);
   }
 
   @Put("fixtures/:fixtureId/placement")

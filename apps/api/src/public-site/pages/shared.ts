@@ -42,6 +42,14 @@ ${
         (c, i) => html`${i > 0 ? " › " : ""}<a href="${c.href}">${c.label}</a>`,
       )}</nav>`
 }
+${
+  t.notices.length === 0
+    ? ""
+    : html`<section class="notices" aria-label="Notices">${t.notices.map(
+        (n) =>
+          html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
+      )}</section>`
+}
 ${isHome ? "" : html`<h1>${page.title}</h1>`}
 ${page.body}
 <footer>Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></footer>
@@ -107,6 +115,24 @@ function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
   if (!r) return null;
   if (r.homeGoals === r.awayGoals) return shootOutWinner(f);
   return r.homeGoals > r.awayGoals ? "HOME" : "AWAY";
+}
+
+/** "Sat 16 Jan 08:40", in the tournament's time zone. */
+function noticeTime(at: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${formatMatchDay(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -181,7 +207,10 @@ export function matchItem(
     moved ? html`<s>${moved.old}</s> ` : ""
   }${shown}</div>${side("HOME")}${side("AWAY")}${
     note ? html`<div class="note">${note}</div>` : ""
-  }${moved ? html`<div class="note">Time changed ${moved.at}</div>` : ""}${
+  }${moved ? html`<div class="note">Time changed ${moved.at}</div>` : ""}${f.notices.map(
+    (n) =>
+      html`<div class="notice"><strong>Notice</strong> <span class="muted">${formatMatchDay(n.atLocal.date)} ${n.atLocal.time}</span><br>${n.text}</div>`,
+  )}${
     f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""
   }</li>`;
 }

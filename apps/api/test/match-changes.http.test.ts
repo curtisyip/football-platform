@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
+  noticeListSchema,
   placementResultSchema,
   scheduleViewSchema,
   tournamentDetailSchema,
@@ -17,6 +18,7 @@ let agent: Agent;
 let prisma: PrismaService;
 let tournamentId: string;
 let u10Url: string;
+let u10Id: string;
 let pitch1: string;
 let pitch2: string;
 const userIds: string[] = [];
@@ -29,6 +31,7 @@ beforeAll(async () => {
   userIds.push(seeded.userId);
   prisma = app.get(PrismaService);
   u10Url = seeded.ageGroupUrl("U10");
+  u10Id = u10Url.split("/").pop() ?? "";
   await agent.post(`${u10Url}/draw/lock`).set(SAME_ORIGIN).expect(200);
   const t = tournamentDetailSchema.parse(
     (
@@ -168,5 +171,63 @@ describe("postponed and cancelled matches (I1, I5; decision 0015)", () => {
       .set(SAME_ORIGIN)
       .send({})
       .expect(404);
+  });
+});
+
+describe("notices (I2, I3; decision 0015)", () => {
+  it("publishes a notice with a change, on the match and its team's page", async () => {
+    const f = fixture(await schedule(), "Pool D, round 1");
+    await place(f.id, pitch1, "12:00").expect(200);
+    const res = await agent
+      .put(`${base()}/fixtures/${f.id}/placement`)
+      .set(SAME_ORIGIN)
+      .send({
+        placement: { pitchId: pitch2, date: "2027-01-16", time: "12:30" },
+        notice: "  Moved to pitch 2 after rain.  ",
+      })
+      .expect(200);
+    const moved = parsed(res.body).schedule.fixtures.find((x) => x.id === f.id);
+    expect(moved?.notices.map((n) => n.text)).toEqual(["Moved to pitch 2 after rain."]);
+    const page = await agent.get(`/t/${tournamentId}/team/${f.home.id}`).expect(200);
+    expect(page.text).toContain("Moved to pitch 2 after rain.");
+    await act(f.id, "postpone").send({ notice: "Postponed: thunder." }).expect(200);
+    const list = noticeListSchema.parse((await agent.get(`${base()}/notices`).expect(200)).body);
+    expect(list.map((n) => n.text)).toEqual([
+      "Postponed: thunder.",
+      "Moved to pitch 2 after rain.",
+    ]);
+    expect(list[0]?.fixture?.label).toBe("U10 Pool D, round 1");
+  });
+
+  it("shows a tournament-wide notice on every public page until cleared", async () => {
+    const created = await agent
+      .post(`${base()}/notices`)
+      .set(SAME_ORIGIN)
+      .send({ text: "Pitch 2 is closed after rain." })
+      .expect(201);
+    const notice = noticeListSchema.parse(created.body)[0];
+    expect(notice).toMatchObject({ fixture: null, cleared: false });
+    for (const path of [`/t/${tournamentId}/fixtures`, `/t/${tournamentId}/a/${u10Id}`]) {
+      expect((await agent.get(path).expect(200)).text).toContain("Pitch 2 is closed after rain.");
+    }
+    const home = await agent.get(`/t/${tournamentId}`).expect(200);
+    expect(home.text).toContain('<section class="notices" aria-label="Notices">');
+
+    await agent.post(`${base()}/notices/${notice?.id}/clear`).set(SAME_ORIGIN).send({}).expect(200);
+    const after = await agent.get(`/t/${tournamentId}`).expect(200);
+    expect(after.text).not.toContain("Pitch 2 is closed after rain.");
+    const audit = await prisma.auditEntry.findFirstOrThrow({
+      where: { action: "notice.clear", entityId: notice?.id ?? "" },
+    });
+    expect(audit.before).toMatchObject({ text: "Pitch 2 is closed after rain." });
+  });
+
+  it("refuses a blank notice and a match from elsewhere", async () => {
+    await agent.post(`${base()}/notices`).set(SAME_ORIGIN).send({ text: "   " }).expect(400);
+    await agent
+      .post(`${base()}/notices`)
+      .set(SAME_ORIGIN)
+      .send({ text: "Hello", fixtureId: randomUUID() })
+      .expect(400);
   });
 });

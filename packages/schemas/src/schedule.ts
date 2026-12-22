@@ -8,6 +8,13 @@ export const clockTimeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time such as 09:30.");
 
+/** A notice's text (I2; decision 0015). */
+export const noticeTextSchema = z
+  .string()
+  .trim()
+  .min(1, "Write the notice, or leave it out.")
+  .max(500, "Keep a notice to 500 characters.");
+
 /**
  * Place a match (F1; decision 0014): a pitch and a local date and time in the tournament's
  * time zone, or null to take it off the schedule.
@@ -20,6 +27,8 @@ export const matchPlacementInputSchema = z.object({
       time: clockTimeSchema,
     })
     .nullable(),
+  /** Publish this notice about the match with the change (I2). */
+  notice: noticeTextSchema.optional(),
 });
 export type MatchPlacementInput = z.infer<typeof matchPlacementInputSchema>;
 
@@ -69,3 +78,28 @@ export const placementResultSchema = z.object({
   warnings: z.array(warningSchema),
 });
 export type PlacementResult = z.infer<typeof placementResultSchema>;
+
+/** Postpone, cancel or reinstate a match, with an optional notice (I1, I2; decision 0015). */
+export const matchStateInputSchema = z.object({ notice: noticeTextSchema.optional() });
+export type MatchStateInput = z.infer<typeof matchStateInputSchema>;
+
+/** A new notice: about one match, or the whole tournament without a fixture (I3). */
+export const noticeInputSchema = z.object({
+  text: noticeTextSchema,
+  fixtureId: idSchema.nullable().optional(),
+});
+export type NoticeInput = z.infer<typeof noticeInputSchema>;
+
+export const noticeSchema = z.object({
+  id: idSchema,
+  text: z.string(),
+  /** null for a tournament-wide notice. */
+  fixture: z.object({ id: idSchema, label: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+  createdLocal: z.object({ date: z.iso.date(), time: z.string() }),
+  cleared: z.boolean(),
+});
+export type Notice = z.infer<typeof noticeSchema>;
+
+/** The tournament's notices, newest first. */
+export const noticeListSchema = z.array(noticeSchema);

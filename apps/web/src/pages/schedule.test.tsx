@@ -39,6 +39,7 @@ const fixture = (
       }
     : null,
   lastChange: null,
+  notices: [],
   resultVersion: 0,
   result: null,
   flags: [],
@@ -74,6 +75,7 @@ function stub(extra: Record<string, () => Response> = {}) {
   return stubApi({
     "GET /api/auth/me": json(200, TEST_USER),
     [`GET /api/tournaments/${T}/schedule`]: json(200, view([PLACED, WAITING, CLASH], 2)),
+    [`GET /api/tournaments/${T}/notices`]: json(200, []),
     ...extra,
   });
 }
@@ -195,6 +197,7 @@ describe("the schedule (F1 to F4; decision 0014)", () => {
     });
     await user.click(within(row).getByRole("button", { name: "Move" }));
     await user.click(within(row).getByRole("button", { name: "Postpone" }));
+    await user.click(within(row).getByRole("button", { name: "Postpone the match" }));
     expect(fetchMock.mock.calls.some(([p]) => String(p).endsWith(`${PLACED.id}/postpone`))).toBe(
       true,
     );
@@ -204,7 +207,75 @@ describe("the schedule (F1 to F4; decision 0014)", () => {
     ).toHaveTextContent("Postponed");
     const cancelled = screen.getByRole("region", { name: /Cancelled/ });
     await user.click(within(cancelled).getByRole("button", { name: "Reinstate" }));
+    await user.click(within(cancelled).getByRole("button", { name: "Reinstate the match" }));
     expect(await screen.findByText("U10: 2 of 3 to place")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Cancelled/ })).not.toBeInTheDocument();
+  });
+
+  it("drafts a notice when a placed match moves, and sends it when ticked (I2)", async () => {
+    const fetchMock = stub({
+      [`PUT /api/tournaments/${T}/fixtures/${PLACED.id}/placement`]: json(200, {
+        schedule: view([PLACED, WAITING, CLASH], 2),
+        warnings: [],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", {
+      name: "U10 Pool A, round 1: Harbourside v Lakeside",
+    });
+    await user.click(within(row).getByRole("button", { name: "Move" }));
+    const time = within(row).getByLabelText("Kick-off");
+    await user.clear(time);
+    await user.type(time, "11:00");
+    // Not a tournament day today, so the notice starts unticked.
+    const tick = within(row).getByLabelText("Publish a notice on the public site");
+    expect(tick).not.toBeChecked();
+    await user.click(tick);
+    expect(within(row).getByLabelText("Notice")).toHaveValue(
+      "U10 Pool A, round 1 (Harbourside v Lakeside) has moved from Sat 16 Jan 09:00 on Pitch 1 to Sat 16 Jan 11:00 on Pitch 1.",
+    );
+    await user.click(within(row).getByRole("button", { name: "Move here" }));
+    expect(
+      sentBody(fetchMock, "PUT", `/api/tournaments/${T}/fixtures/${PLACED.id}/placement`),
+    ).toEqual({
+      placement: { pitchId: P1, date: "2027-01-16", time: "11:00" },
+      notice:
+        "U10 Pool A, round 1 (Harbourside v Lakeside) has moved from Sat 16 Jan 09:00 on Pitch 1 to Sat 16 Jan 11:00 on Pitch 1.",
+    });
+  });
+
+  it("publishes a tournament-wide notice and clears one (I3)", async () => {
+    const notice = {
+      id: uuid(900),
+      text: "Pitch 2 is closed after rain.",
+      fixture: null,
+      createdAt: "2027-01-15T20:40:00.000Z",
+      createdLocal: { date: "2027-01-16", time: "09:40" },
+      cleared: false,
+    };
+    const fetchMock = stub({
+      [`POST /api/tournaments/${T}/notices`]: json(201, [notice]),
+      [`POST /api/tournaments/${T}/notices/${notice.id}/clear`]: json(200, [
+        { ...notice, cleared: true },
+      ]),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByLabelText("Notice for the whole tournament"),
+      "Pitch 2 is closed after rain.",
+    );
+    await user.click(screen.getByRole("button", { name: "Publish notice" }));
+    expect(sentBody(fetchMock, "POST", `/api/tournaments/${T}/notices`)).toEqual({
+      text: "Pitch 2 is closed after rain.",
+    });
+    const section = screen.getByRole("region", { name: /Notices/ });
+    expect(await within(section).findByText("Pitch 2 is closed after rain.")).toBeInTheDocument();
+    expect(within(section).getByText(/Sat 16 Jan 09:40 · Whole tournament/)).toBeInTheDocument();
+    await user.click(within(section).getByRole("button", { name: "Clear" }));
+    expect(
+      await within(section).findByText("1 cleared notice kept in the record."),
+    ).toBeInTheDocument();
   });
 });

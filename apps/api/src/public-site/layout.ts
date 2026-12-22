@@ -70,6 +70,8 @@ ul.matches{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
 .match .note{color:#5b675f;font-size:.8rem;margin-top:.15rem}
 .win{font-weight:700}
 .ph{font-style:italic;color:#6b766f}
+.notice{background:#fdf1d6;color:#3d2c00;border-radius:.5rem;padding:.5rem .75rem;margin:.5rem 0}
+.match .notice{font-size:.85rem;margin:.4rem 0 0}
 .badge{display:inline-block;background:#fdf1d6;color:#5c4200;border-radius:.3rem;padding:0 .4rem;font-size:.8rem}
 ol.placings{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #dde4de;border-radius:.75rem;overflow:hidden}
 ol.placings li{display:flex;gap:.75rem;padding:.6rem 1rem}
