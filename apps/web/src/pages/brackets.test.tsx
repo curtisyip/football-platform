@@ -108,7 +108,7 @@ describe("brackets on the age group page (E2, E3)", () => {
     renderAt(`/tournaments/${T}/age-groups/${A}`);
     const cup = await screen.findByRole("region", { name: "Cup" });
     const qf1 = within(cup).getByRole("listitem", { name: "Cup QF1: Harbourside v Lakeside" });
-    expect(qf1).toHaveTextContent("(4-3 on penalties)");
+    expect(qf1).toHaveTextContent("(Harbourside won 4-3 on penalties)");
     expect(
       within(cup).getByRole("listitem", { name: "Cup SF1: Harbourside v Winner Cup QF2" }),
     ).toBeInTheDocument();

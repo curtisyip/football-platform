@@ -62,7 +62,20 @@ ${page.body}
 
 const DECIDER: Record<string, string> = { EXTRA_TIME: "after extra time" };
 
-/** How a result ended, in words, when it is not plain: "4–3 on penalties", "forfeit". */
+/** The side that won a penalty shoot-out, from the shoot-out score. */
+function shootOutWinner(f: DeskFixture): "HOME" | "AWAY" | null {
+  const r = f.result;
+  if (r?.decidedBy !== "PENALTIES" || r.homePenalties == null || r.awayPenalties == null) {
+    return null;
+  }
+  if (r.homePenalties === r.awayPenalties) return null;
+  return r.homePenalties > r.awayPenalties ? "HOME" : "AWAY";
+}
+
+/**
+ * How a result ended, in words, when it is not plain: "Kerikeri won 4–3 on penalties",
+ * "forfeit". The shoot-out names its winner, since the score itself is level.
+ */
 export function resultNote(f: DeskFixture): string | null {
   const r = f.result;
   if (!r) return f.status === "in-progress" ? "In progress" : null;
@@ -70,15 +83,24 @@ export function resultNote(f: DeskFixture): string | null {
     const side = r.forfeitedBy === "HOME" ? f.home : f.away;
     return `${side.name} forfeited`;
   }
-  if (r.decidedBy === "PENALTIES") return `${r.homePenalties}–${r.awayPenalties} on penalties`;
+  if (r.decidedBy === "PENALTIES" && r.homePenalties != null && r.awayPenalties != null) {
+    const side = shootOutWinner(f);
+    const [won, lost] = [r.homePenalties, r.awayPenalties].sort((a, b) => b - a);
+    const name = side === "HOME" ? f.home.name : side === "AWAY" ? f.away.name : null;
+    return name ? `${name} won ${won}–${lost} on penalties` : `${won}–${lost} on penalties`;
+  }
   return r.decidedBy ? (DECIDER[r.decidedBy] ?? null) : null;
 }
 
-/** The side to show in bold: a knockout's winner, or in a pool the side that scored more. */
+/**
+ * The side to show in bold: a knockout's winner, or in a pool the side that scored more,
+ * or that won the shoot-out (decision 0011 §4).
+ */
 function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
   if (f.stage !== "POOL") return f.winner;
   const r = f.result;
-  if (!r || r.homeGoals === r.awayGoals) return null;
+  if (!r) return null;
+  if (r.homeGoals === r.awayGoals) return shootOutWinner(f);
   return r.homeGoals > r.awayGoals ? "HOME" : "AWAY";
 }
 

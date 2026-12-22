@@ -38,8 +38,11 @@ export interface ShootOutRules {
   winnerGoal: boolean;
 }
 
-/** The 2026 Elite Cup's scoring, confirmed by the organiser (decision 0011 §4). */
-export const DEFAULT_SHOOT_OUT_RULES: ShootOutRules = { win: 3, loss: 0, winnerGoal: true };
+/**
+ * The 2026 Elite Cup's points, confirmed by the organiser (decision 0011 §4). No extra goal
+ * by default: a shoot-out keeps the score as played and shows who won on penalties.
+ */
+export const DEFAULT_SHOOT_OUT_RULES: ShootOutRules = { win: 3, loss: 0, winnerGoal: false };
 
 export interface StandingsRules {
   points: { win: number; draw: number; loss: number };

@@ -33,7 +33,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
 4. **Shoot-outs in group play** (answered 21 December 2026): 3 points to the shoot-out winner and 0 to the loser, as the 2026 data shows in all 8 such games. This is a tournament setting, off by default so existing tournaments keep their draws. When it is on:
    - a level pool score needs the shoot-out score, which cannot end level. It is stored like a knockout shoot-out: the score as played, decided on penalties;
    - the shoot-out winner and loser get their own points (default 3 and 0), counted as a win and a loss;
-   - by default the winner is also counted one extra goal, as Cup Manager records it (0-0 counts as 1-0). This keeps goal difference and goals scored the same as Cup Manager's tables, and the organiser can turn it off;
+   - the score stays as played: 0-0 and a shoot-out counts as 0-0 in goals and goal difference, and the result names the winner with the shoot-out score ("Kerikeri won 4-3 on penalties"), shown in bold. The organiser chose this on 22 December 2026 over Cup Manager's extra goal, which makes a shoot-out look like a win in normal time. Counting the winner one extra goal (0-0 counts as 1-0) is still a setting, off by default; turn it on to match Cup Manager's tables;
    - pool matches still have no extra time.
 
    Results already stored stay as they are if the setting is turned off later: a stored shoot-out still counts.
@@ -53,7 +53,7 @@ Phase 7 needs the organiser's real data. The 2026 event's results are public on 
   - The organiser app asks for the format when an age group is added, and the format is fixed after.
   - The data load treats an age group with every team in Pool A as one group, then a final.
 - **Naming:** the group is shown as "Pool A", and the final as "Final".
-- **Shoot-outs in pool matches** (decision 4): set on the rules screen; the desk asks for the shoot-out after a level pool score; standings, the desk and the public site show "(4-3 on penalties)". The data load accepts `home_penalties` and `away_penalties` on pool rows, and without a rules.json it turns shoot-outs on when the results have any.
+- **Shoot-outs in pool matches** (decision 4): set on the rules screen; the desk asks for the shoot-out after a level pool score; standings, the desk and the public site name the winner: "(Kerikeri won 4-3 on penalties)". The data load accepts `home_penalties` and `away_penalties` on pool rows, and without a rules.json it turns shoot-outs on when the results have any.
 
 ## Revisit when
 

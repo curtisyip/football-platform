@@ -381,16 +381,17 @@ describe("shoot-outs in pool matches (decision 0011 §4)", () => {
     expect(row(s, "A")).toMatchObject({ won: 0, drawn: 0, lost: 1, points: 0 });
   });
 
-  it("counts the winner one extra goal by default, as Cup Manager records it", () => {
+  it("keeps the goals as played by default", () => {
     const s = table([shootOut("A", "B", 2, "home")]);
-    expect(row(s, "A")).toMatchObject({ goalsFor: 3, goalsAgainst: 2, goalDifference: 1 });
-    expect(row(s, "B")).toMatchObject({ goalsFor: 2, goalsAgainst: 3, goalDifference: -1 });
+    expect(row(s, "A")).toMatchObject({ goalsFor: 2, goalsAgainst: 2, goalDifference: 0 });
+    expect(row(s, "B")).toMatchObject({ goalsFor: 2, goalsAgainst: 2, goalDifference: 0 });
   });
 
-  it("keeps the goals as played when the rules add no goal", () => {
-    const r = rules({ shootOut: { win: 3, loss: 0, winnerGoal: false } });
+  it("counts the winner one extra goal when the rules add one, as Cup Manager records it", () => {
+    const r = rules({ shootOut: { win: 3, loss: 0, winnerGoal: true } });
     const s = table([shootOut("A", "B", 2, "home")], r);
-    expect(row(s, "A")).toMatchObject({ goalsFor: 2, goalsAgainst: 2, points: 3 });
+    expect(row(s, "A")).toMatchObject({ goalsFor: 3, goalsAgainst: 2, goalDifference: 1 });
+    expect(row(s, "B")).toMatchObject({ goalsFor: 2, goalsAgainst: 3, goalDifference: -1 });
   });
 
   it("scores shoot-outs by their own points, apart from wins in normal time", () => {

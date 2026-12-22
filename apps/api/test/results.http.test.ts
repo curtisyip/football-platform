@@ -376,7 +376,7 @@ describe("shoot-outs in pool matches (decision 0011 §4)", () => {
     );
   });
 
-  it("need the shoot-out score for a level match, and score 3 and 0 with one extra goal", async () => {
+  it("need the shoot-out score for a level match, and score 3 and 0 with the goals as played", async () => {
     await setShootOuts(true);
     try {
       const [first] = await poolFixtures("U10", "D");
@@ -413,10 +413,14 @@ describe("shoot-outs in pool matches (decision 0011 §4)", () => {
             }
           : null;
       };
-      expect(delta(fixture.away.id)).toEqual({ points: 3, won: 1, lost: 0, goalsFor: 1 });
+      expect(delta(fixture.away.id)).toEqual({ points: 3, won: 1, lost: 0, goalsFor: 0 });
       expect(delta(fixture.home.id)).toEqual({ points: 0, won: 0, lost: 1, goalsFor: 0 });
       const view = await deskView();
       expect(view.tournament.poolShootOuts).toBe(true);
+      // The public team page names the shoot-out winner, since the score is level.
+      const page = await organiser.get(`/t/${tournamentId}/team/${fixture.away.id}`).expect(200);
+      expect(page.text).toContain("won 4–3 on penalties");
+      expect(page.text).not.toContain("3–4 on penalties");
     } finally {
       await setShootOuts(false);
     }
