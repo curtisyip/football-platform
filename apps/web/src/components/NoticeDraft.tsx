@@ -20,7 +20,7 @@ export function NoticeFields({ id, notice }: { id: string; notice: NoticeDraft }
             id={id}
             rows={2}
             maxLength={500}
-            className="rounded-lg border border-input bg-background p-2 text-base md:text-sm"
+            className="rounded-lg border border-input bg-card p-2 text-base md:text-sm"
             value={notice.value}
             onChange={(e) => notice.setValue(e.target.value)}
           />

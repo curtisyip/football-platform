@@ -35,9 +35,9 @@ export function TournamentsPage() {
           <li key={t.id}>
             <Link
               to={t.access === "desk" ? `/tournaments/${t.id}/desk` : `/tournaments/${t.id}`}
-              className="block rounded-lg border p-4 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="block rounded-2xl border border-t-4 border-t-primary bg-card p-4 shadow-[0_1px_2px_rgb(16_40_24/0.06),0_2px_8px_rgb(16_40_24/0.04)] transition-colors hover:border-primary/40 hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <span className="block font-medium">{t.name}</span>
+              <span className="block text-lg font-bold">{t.name}</span>
               <span className="block text-sm text-muted-foreground">
                 {formatDateRange(t.startDate, t.endDate)}
               </span>

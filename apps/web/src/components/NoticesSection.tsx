@@ -68,7 +68,7 @@ export function NoticesSection({ tournamentId }: { tournamentId: string }) {
           id="tournament-notice"
           rows={2}
           maxLength={500}
-          className="rounded-lg border border-input bg-background p-2 text-base md:text-sm"
+          className="rounded-lg border border-input bg-card p-2 text-base md:text-sm"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

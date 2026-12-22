@@ -10,7 +10,7 @@ import { formatMatchDay } from "@/lib/match-days";
 import { useBulkApply, useBulkPreview } from "@/lib/schedule";
 
 const selectClass =
-  "h-9 rounded-lg border border-input bg-background px-2 text-base md:text-sm focus-visible:outline-2 focus-visible:outline-ring";
+  "h-9 rounded-lg border border-input bg-card px-2 text-base md:text-sm focus-visible:outline-2 focus-visible:outline-ring";
 
 /**
  * Shift a time range by N minutes, or move one pitch's matches to another (I6), always

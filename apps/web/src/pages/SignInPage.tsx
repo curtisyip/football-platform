@@ -3,6 +3,7 @@ import { signInRequestSchema, type SignInRequest } from "@football/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { BallMark } from "@/components/BallMark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -39,10 +40,15 @@ export function SignInPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center p-4">
-      <Card>
+    // The public site's hero (decision 0017): pitch stripes on deep green, the card on top.
+    <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-[image:var(--stripes),linear-gradient(135deg,var(--deep),var(--primary))] p-4">
+      <p className="inline-flex items-center gap-2.5 text-lg font-extrabold text-white">
+        <BallMark />
+        Tournament organiser
+      </p>
+      <Card className="w-full max-w-sm shadow-[0_8px_30px_rgb(5_26_15/0.35)]">
         <CardHeader>
-          <h1 className="text-xl font-semibold">Sign in</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Sign in</h1>
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-4">
