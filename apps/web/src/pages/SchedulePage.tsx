@@ -4,6 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { FormError } from "@/components/form/FormError";
+import { BulkChange } from "@/components/BulkChange";
+import { NoticeFields } from "@/components/NoticeDraft";
+import { useNoticeDraft } from "@/lib/use-notice-draft";
 import { NoticesSection } from "@/components/NoticesSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +15,6 @@ import { ApiError } from "@/lib/api";
 import { formatMatchDay } from "@/lib/match-days";
 import {
   draftNotice,
-  isLiveDay,
   nextFreeTime,
   previewConflicts,
   scheduleQuery,
@@ -146,6 +148,8 @@ export function SchedulePage() {
           </ul>
         </section>
       )}
+
+      <BulkChange view={view} />
 
       <NoticesSection tournamentId={tournamentId} />
 
@@ -409,55 +413,6 @@ function SlotPicker(props: {
       </div>
       {actions.length > 0 && (
         <MatchActions view={view} fixture={fixture} actions={actions} onDone={props.onDone} />
-      )}
-    </div>
-  );
-}
-
-type NoticeDraft = ReturnType<typeof useNoticeDraft>;
-
-/**
- * A notice drafted from the change (I2): on by default during the tournament's days, and
- * editable. Until edited it follows the change (a new time, another pitch).
- */
-function useNoticeDraft(view: ScheduleView, draft: string) {
-  const [on, setOn] = useState(() => isLiveDay(view));
-  const [edited, setEdited] = useState<string | null>(null);
-  const value = edited ?? draft;
-  return {
-    on,
-    setOn,
-    value,
-    setValue: setEdited,
-    text: on ? value.trim() || undefined : undefined,
-  };
-}
-
-function NoticeFields({ id, notice }: { id: string; notice: NoticeDraft }) {
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={notice.on}
-          onChange={(e) => notice.setOn(e.target.checked)}
-        />
-        Publish a notice on the public site
-      </label>
-      {notice.on && (
-        <>
-          <label htmlFor={id} className="sr-only">
-            Notice
-          </label>
-          <textarea
-            id={id}
-            rows={2}
-            maxLength={500}
-            className="rounded-lg border border-input bg-background p-2 text-base md:text-sm"
-            value={notice.value}
-            onChange={(e) => notice.setValue(e.target.value)}
-          />
-        </>
       )}
     </div>
   );

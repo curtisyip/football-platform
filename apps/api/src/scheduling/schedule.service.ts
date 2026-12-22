@@ -4,14 +4,18 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { fixtureFeeders, pitchLabel, scheduleConflicts } from "@football/engine";
+import { fixtureFeeders, pitchLabel, planBulk, scheduleConflicts } from "@football/engine";
 import type {
+  BulkApply,
+  BulkInput,
+  BulkPreview,
   CurrentUser,
   MatchPlacementInput,
   PlacementResult,
   ScheduleView,
   Warning,
 } from "@football/schemas";
+import { createHash } from "node:crypto";
 import { AuditService } from "../audit/audit.service.js";
 import { fromZoned, toZoned } from "../common/zoned-time.js";
 import { PrismaService } from "../database/prisma.service.js";
@@ -141,6 +145,46 @@ export class ScheduleService {
     });
   }
 
+  /** What a bulk change would do (I7): it is run, then rolled back. */
+  async bulkPreview(
+    user: CurrentUser,
+    tournamentId: string,
+    change: BulkInput,
+  ): Promise<BulkPreview> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const { preview } = await runBulk(tx, this.audit, user, tournamentId, change, null);
+        throw new PreviewOnly(preview);
+      });
+    } catch (e) {
+      if (e instanceof PreviewOnly) return e.preview;
+      throw e;
+    }
+    throw new Error("unreachable");
+  }
+
+  /** Applies a previewed bulk change as one logged change with one notice (I8). */
+  async bulkApply(
+    user: CurrentUser,
+    tournamentId: string,
+    input: BulkApply,
+  ): Promise<PlacementResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const { preview, schedule } = await runBulk(
+        tx,
+        this.audit,
+        user,
+        tournamentId,
+        input.change,
+        { token: input.token, notice: input.notice },
+      );
+      return {
+        schedule,
+        warnings: preview.conflicts.map((c) => ({ code: c.kind, message: c.message })),
+      };
+    });
+  }
+
   /**
    * Postpone (no new time yet), cancel, or reinstate a match (I1, I5; decision 0015).
    * Postponing or cancelling takes it off the schedule and records the slot it had; a
@@ -215,6 +259,181 @@ export class ScheduleService {
       return { schedule: await buildView(tx, user, tournamentId), warnings: [] };
     });
   }
+}
+
+/** Thrown to roll back a previewed bulk change: the preview is the change, undone. */
+class PreviewOnly extends Error {
+  constructor(readonly preview: BulkPreview) {
+    super("preview");
+  }
+}
+
+/**
+ * Runs a bulk change in `tx` (I6 to I9; decision 0015). With `apply` null it is a
+ * preview: the caller rolls it back. Applied, it is one audit entry (I8), a reschedule
+ * record per match (the public pages strike out the old times), and one notice.
+ */
+async function runBulk(
+  tx: Db,
+  audit: AuditService,
+  user: CurrentUser,
+  tournamentId: string,
+  change: BulkInput,
+  apply: { token: string; notice?: string | undefined } | null,
+): Promise<{ preview: BulkPreview; schedule: ScheduleView }> {
+  const before = await buildView(tx, user, tournamentId);
+  const tz = before.tournament.timeZone;
+  const op = change.operation;
+  const pitchIds =
+    op.kind === "shift" ? (op.pitchId ? [op.pitchId] : []) : [op.fromPitchId, op.toPitchId];
+  const pitches = new Map(before.pitches.map((p) => [p.id, p]));
+  if (pitchIds.some((id) => !pitches.has(id))) {
+    throw new BadRequestException("That pitch is not at this tournament.");
+  }
+  const plan = planBulk(
+    before.fixtures.map((f) => ({
+      id: f.id,
+      pitchId: f.placement?.pitchId ?? null,
+      start: f.placement ? Date.parse(f.placement.startsAt) : null,
+      progress: f.result !== null ? "finished" : f.status === "in-progress" ? "in-progress" : null,
+    })),
+    op,
+    {
+      from: fromZoned(change.date, change.from, tz).getTime(),
+      to: fromZoned(change.date, change.to, tz).getTime(),
+    },
+  );
+  // The matches and the slots they are in now: a stale preview no longer matches (I7).
+  const token = createHash("sha256")
+    .update(
+      plan.moves
+        .map((m) => {
+          const f = before.fixtures.find((x) => x.id === m.id);
+          return `${m.id}@${f?.placement?.startsAt ?? ""}@${f?.placement?.pitchId ?? ""}`;
+        })
+        .sort()
+        .join("\n"),
+    )
+    .digest("base64url");
+  if (apply) {
+    if (plan.moves.length === 0) throw new BadRequestException("No matches to change.");
+    if (apply.token !== token) {
+      throw new ConflictException(
+        "The schedule has changed since the preview. Preview the change again.",
+      );
+    }
+  }
+
+  const byId = new Map(before.fixtures.map((f) => [f.id, f]));
+  const fixtureLabel = (id: string) => {
+    const f = byId.get(id);
+    return f ? `${f.ageGroupName} ${f.label}` : id;
+  };
+  const moves: BulkPreview["moves"] = [];
+  for (const m of plan.moves) {
+    const f = byId.get(m.id);
+    const was = f?.placement;
+    const pitch = pitches.get(m.pitchId);
+    if (!f || !was || !pitch) continue;
+    const startsAt = new Date(m.start);
+    const local = toZoned(startsAt, tz);
+    await tx.fixture.update({
+      where: { id: m.id },
+      data: { pitchId: m.pitchId, startsAt, matchDay: new Date(`${local.date}T00:00:00Z`) },
+    });
+    await tx.matchChange.create({
+      data: {
+        fixtureId: m.id,
+        kind: "RESCHEDULE",
+        beforeStartsAt: new Date(was.startsAt),
+        beforePitchName: was.pitchName,
+        afterStartsAt: startsAt,
+        afterPitchName: pitch.name,
+        changedById: user.id,
+      },
+    });
+    moves.push({
+      fixtureId: m.id,
+      label: fixtureLabel(m.id),
+      teams: `${f.home.name} v ${f.away.name}`,
+      before: { date: was.date, time: was.time, pitchName: was.pitchName },
+      after: { ...local, pitchName: pitch.name },
+    });
+  }
+
+  const schedule = await buildView(tx, user, tournamentId);
+  const key = (c: { kind: string; fixtureIds: string[] }) =>
+    `${c.kind}:${[...c.fixtureIds].sort().join()}`;
+  const had = new Set(before.conflicts.map(key));
+  const preview: BulkPreview = {
+    moves,
+    skipped: plan.skipped.map((s) => ({
+      fixtureId: s.id,
+      label: fixtureLabel(s.id),
+      reason: s.reason,
+    })),
+    conflicts: schedule.conflicts.filter((c) => !had.has(key(c))),
+    notice: draftBulkNotice(change, pitches, moves.length, before.pitches),
+    token,
+  };
+
+  if (apply) {
+    await audit.record(tx, {
+      actor: { userId: user.id },
+      tournamentId,
+      action: "schedule.bulk",
+      entityType: "tournament",
+      entityId: tournamentId,
+      before: {
+        change,
+        matches: moves.map((m) => ({ id: m.fixtureId, match: m.label, slot: m.before })),
+      },
+      after: {
+        matches: moves.map((m) => ({ id: m.fixtureId, match: m.label, slot: m.after })),
+        skipped: preview.skipped.map((s) => `${s.label} (${s.reason})`),
+        // Conflicts the organiser went ahead despite (F3, rule 6).
+        warnings: preview.conflicts.map((c) => c.message),
+      },
+    });
+    if (apply.notice) {
+      await publishNotice(tx, audit, user, tournamentId, null, apply.notice);
+    }
+  }
+  return { preview, schedule };
+}
+
+/** "Matches on Pitch 1 from 09:00 to 12:00 on Sat 16 Jan kick off 30 minutes later." */
+function draftBulkNotice(
+  change: BulkInput,
+  pitches: Map<string, { name: string; venueName: string }>,
+  count: number,
+  all: { venueName: string }[],
+): string {
+  const severalVenues = new Set(all.map((p) => p.venueName)).size > 1;
+  const name = (id: string) => {
+    const p = pitches.get(id);
+    return p ? pitchLabel(p.venueName, p.name, severalVenues) : "?";
+  };
+  const op = change.operation;
+  const where =
+    op.kind === "shift"
+      ? op.pitchId
+        ? ` on ${name(op.pitchId)}`
+        : ""
+      : ` on ${name(op.fromPitchId)}`;
+  const span =
+    change.from === "00:00" && change.to === "23:59"
+      ? ""
+      : change.to === "23:59"
+        ? ` from ${change.from}`
+        : ` from ${change.from} to ${change.to}`;
+  const what = `${count === 1 ? "The match" : "Matches"}${where}${span} on ${dayName(change.date)}`;
+  if (op.kind === "move-pitch") {
+    return `${what} ${count === 1 ? "moves" : "move"} to ${name(op.toPitchId)}, at the same times.`;
+  }
+  const n = Math.abs(op.minutes);
+  const amount = n % 60 === 0 ? `${n / 60} ${n === 60 ? "hour" : "hours"}` : `${n} minutes`;
+  return `${what} ${count === 1 ? "kicks" : "kick"} off ${amount} ${op.minutes > 0 ? "later" : "earlier"}.`;
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);

@@ -51,3 +51,59 @@ test("place matches with the slot picker; a double-booked pitch warns but can be
   );
   await expect(page.getByText("U10: 46 of 48 to place")).toBeVisible();
 });
+
+test("a pitch closure: shift its matches with a preview and one notice, seen on the public site (I6-I8)", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { tournamentId } = await fullDraw(page, unique("E2E Bulk Cup"), { lock: true });
+  // Two pitches and three matches on pitch 1, through the API.
+  await page.evaluate(async (id) => {
+    const headers = { "Content-Type": "application/json", "X-Requested-With": "football-app" };
+    const send = async (method: string, path: string, body: unknown) => {
+      const res = await fetch(path, { method, headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`${path}: ${res.status}`);
+      return res.json();
+    };
+    const t = await send("POST", `/api/tournaments/${id}/venues`, { name: "Park" });
+    const venueId: string = t.venues[0].id;
+    await send("POST", `/api/tournaments/${id}/venues/${venueId}/pitches`, { name: "1" });
+    await send("POST", `/api/tournaments/${id}/venues/${venueId}/pitches`, { name: "2" });
+    const view = await (await fetch(`/api/tournaments/${id}/schedule`)).json();
+    const pitch1: string = view.pitches[0].id;
+    const date: string = view.tournament.startDate;
+    for (const [i, time] of ["09:00", "09:30", "10:00"].entries()) {
+      await send("PUT", `/api/tournaments/${id}/fixtures/${view.fixtures[i].id}/placement`, {
+        placement: { pitchId: pitch1, date, time },
+      });
+    }
+  }, tournamentId);
+
+  await page.goto(`/tournaments/${tournamentId}/schedule`);
+  const bulk = page.getByRole("region", { name: "Shift or move matches" });
+  await bulk.getByRole("button", { name: "Open" }).click();
+  await bulk.getByLabel("Kicking off from").fill("09:30");
+  await bulk.getByLabel("Minutes (negative for earlier)").fill("45");
+  await bulk.getByRole("button", { name: "Preview" }).click();
+
+  const preview = bulk.getByRole("region", { name: "Preview" });
+  await expect(preview).toContainText("2 matches change:");
+  await expect(preview).toContainText("09:30 Pitch 1 → 10:15 Pitch 1");
+  const tick = preview.getByLabel("Publish a notice on the public site");
+  if (!(await tick.isChecked())) await tick.check();
+  await preview
+    .getByLabel("Notice", { exact: true })
+    .fill("Pitch 1 matches from 09:30 are 45 minutes later.");
+  await preview.getByRole("button", { name: "Apply" }).click();
+  await expect(bulk.getByRole("status")).toContainText("2 matches changed.");
+  await expect(page.getByRole("region", { name: /Notices/ })).toContainText(
+    "Pitch 1 matches from 09:30 are 45 minutes later.",
+  );
+
+  await page.goto(`/t/${tournamentId}/fixtures`);
+  await expect(page.getByRole("region", { name: "Notices" })).toContainText(
+    "Pitch 1 matches from 09:30 are 45 minutes later.",
+  );
+  await expect(page.locator("s").first()).toContainText("09:30 · Pitch 1");
+  await expect(page.getByText(/Time changed/).first()).toBeVisible();
+});

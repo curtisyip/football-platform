@@ -1,5 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import {
+  bulkApplySchema,
+  bulkInputSchema,
+  type BulkApply,
+  type BulkInput,
+  type BulkPreview,
   matchPlacementInputSchema,
   matchStateInputSchema,
   type MatchStateInput,
@@ -24,6 +29,28 @@ export class ScheduleController {
     @Param("tournamentId", IdParamPipe) tournamentId: string,
   ): Promise<ScheduleView> {
     return this.schedule.view(user, tournamentId);
+  }
+
+  /** What a bulk shift or pitch move would do, without doing it (I6, I7; decision 0015). */
+  @Post("schedule/bulk/preview")
+  @HttpCode(200)
+  bulkPreview(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", IdParamPipe) tournamentId: string,
+    @Body(new ZodValidationPipe(bulkInputSchema)) input: BulkInput,
+  ): Promise<BulkPreview> {
+    return this.schedule.bulkPreview(user, tournamentId, input);
+  }
+
+  /** Apply a previewed bulk change: one logged change, one notice (I8; decision 0015). */
+  @Post("schedule/bulk")
+  @HttpCode(200)
+  bulkApply(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", IdParamPipe) tournamentId: string,
+    @Body(new ZodValidationPipe(bulkApplySchema)) input: BulkApply,
+  ): Promise<PlacementResult> {
+    return this.schedule.bulkApply(user, tournamentId, input);
   }
 
   /** Postpone a match: off the schedule, no new time yet (I1; decision 0015). */
