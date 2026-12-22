@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { POOLS_4X4_CUP8_PLATE8, seedingMapProblems } from "@football/engine";
 import type {
+  PublicInfo,
   CurrentUser,
   PitchDetails,
   TournamentRulesValues,
@@ -71,6 +72,7 @@ export class TournamentsService {
     return {
       ...toSummary(row, "organiser"),
       rules: toRules(row),
+      publicInfo: toPublicInfo(row),
       deskVolunteers: row.deskAccess
         .map((d) => ({ id: d.user.id, name: d.user.name, email: d.user.email }))
         .sort((a, b) => a.name.localeCompare(b.name)),
@@ -191,6 +193,25 @@ export class TournamentsService {
         entityId: tournamentId,
         before: toRules(before),
         after: toRules(after),
+      };
+    });
+  }
+
+  /** The public home page's details (decision 0017). Audited like every change. */
+  updatePublicInfo(
+    user: CurrentUser,
+    tournamentId: string,
+    input: PublicInfo,
+  ): Promise<TournamentDetail> {
+    return this.change(user, tournamentId, "", async (tx) => {
+      const before = await this.findOwned(tx, user, tournamentId);
+      const after = await tx.tournament.update({ where: { id: tournamentId }, data: input });
+      return {
+        action: "tournament.public-info",
+        entityType: "tournament",
+        entityId: tournamentId,
+        before: toPublicInfo(before),
+        after: toPublicInfo(after),
       };
     });
   }
@@ -495,5 +516,16 @@ function toRules(row: {
     forfeitGoals: row.forfeitGoals,
     seeding: { cup: pairs(row.cupSeeding), plate: pairs(row.plateSeeding) },
     schedule: { matchMinutes: row.matchMinutes, minRestMinutes: row.minRestMinutes },
+  };
+}
+
+function toPublicInfo(row: PublicInfo): PublicInfo {
+  return {
+    heroImageUrl: row.heroImageUrl,
+    heroVideoUrl: row.heroVideoUrl,
+    about: row.about,
+    keyDates: row.keyDates,
+    contactName: row.contactName,
+    contactEmail: row.contactEmail,
   };
 }

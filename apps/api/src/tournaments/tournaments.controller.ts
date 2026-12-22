@@ -2,12 +2,14 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from "@nestjs/
 import {
   deskAccessInputSchema,
   pitchInputSchema,
+  publicInfoSchema,
   tournamentRulesSchema,
   tournamentDetailsInputSchema,
   venueInputSchema,
   type CurrentUser,
   type DeskAccessInput,
   type PitchDetails,
+  type PublicInfo,
   type TournamentRulesValues,
   type TournamentDetail,
   type TournamentDetails,
@@ -24,6 +26,7 @@ const venue = new ZodValidationPipe(venueInputSchema);
 const pitch = new ZodValidationPipe(pitchInputSchema);
 const rules = new ZodValidationPipe(tournamentRulesSchema);
 const deskAccess = new ZodValidationPipe(deskAccessInputSchema);
+const publicInfo = new ZodValidationPipe(publicInfoSchema);
 const id = new IdParamPipe();
 
 /** Tournaments, venues and pitches (B1). Every change returns the updated tournament. */
@@ -69,6 +72,16 @@ export class TournamentsController {
     @Body(rules) body: TournamentRulesValues,
   ): Promise<TournamentDetail> {
     return this.tournaments.updateRules(user, tournamentId, body);
+  }
+
+  /** The public home page's hero, About, key dates and contact (decision 0017). */
+  @Put(":tournamentId/public-info")
+  updatePublicInfo(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Body(publicInfo) body: PublicInfo,
+  ): Promise<TournamentDetail> {
+    return this.tournaments.updatePublicInfo(user, tournamentId, body);
   }
 
   /** Desk volunteers (A2). */

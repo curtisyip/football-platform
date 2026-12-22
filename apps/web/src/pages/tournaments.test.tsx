@@ -13,6 +13,14 @@ const DETAIL = {
   timeZone: "Pacific/Auckland",
   access: "organiser",
   deskVolunteers: [] as unknown[],
+  publicInfo: {
+    heroImageUrl: null,
+    heroVideoUrl: null,
+    about: null,
+    keyDates: null,
+    contactName: null,
+    contactEmail: null,
+  },
   venues: [] as unknown[],
   ageGroups: [] as unknown[],
   rules: {

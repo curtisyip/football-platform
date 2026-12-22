@@ -2,7 +2,7 @@ import { pitchLabel } from "@football/engine";
 import type { DeskFixture, PoolStandings } from "@football/schemas";
 import { formatUpdatedAt } from "../format.js";
 import { html, type SafeHtml } from "../html.js";
-import { renderPage } from "../layout.js";
+import { HOME_STYLES, renderPage } from "../layout.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTournament } from "../public-data.js";
 
@@ -12,9 +12,11 @@ export interface PageContext {
 }
 
 /**
- * The frame of every public page: where you are, the content, and when it last changed
- * with a refresh link (J5, J9). No JavaScript (N2). Not indexed: these pages are for
- * people with the link, not for search engines (decision 0009 §4).
+ * The frame of every public page (J5, J9): the site header with a link to each age group
+ * and the matches, the content, and the footer with when it last changed and a refresh
+ * link. The home page passes its hero and full-width sections (decision 0017); other
+ * pages get a single column with breadcrumbs. No JavaScript (N2). Not indexed: these
+ * pages are for people with the link, not for search engines (decision 0009 §4).
  */
 export function shell(
   ctx: PageContext,
@@ -25,16 +27,27 @@ export function shell(
     crumbs?: { label: string; href: string }[];
     body: SafeHtml;
     wide?: boolean;
+    /** The home page: a hero above full-width sections, each with its own container. */
+    hero?: SafeHtml;
   },
 ): string {
-  const isHome = ctx.path === paths.tournament(t.id);
-  // The band names the tournament and leads home; the crumbs are the levels in between.
+  const isHome = page.hero !== undefined;
   const parents = (page.crumbs ?? []).slice(0, -1);
-  const wide = page.wide ? " wide" : "";
-  const band = isHome
-    ? html`<header class="top home${wide}"><div class="in"><h1>${t.name}</h1><p>${formatDates(t.startDate, t.endDate)}</p></div></header>`
-    : html`<header class="top${wide}"><div class="in"><a href="${paths.tournament(t.id)}">${t.name}</a></div></header>`;
-  const body = html`${band}<main${page.wide ? html` class="wide"` : ""}>
+  const notices =
+    t.notices.length === 0
+      ? ""
+      : html`<section class="notices" aria-label="Notices">${t.notices.map(
+          (n) =>
+            html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
+        )}</section>`;
+  const header = html`<header class="site"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
+    (a) =>
+      html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
+  )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;
+  const main = isHome
+    ? html`<main>${page.hero}${t.notices.length === 0 ? "" : html`<div class="wrap">${notices}</div>`}
+${page.body}</main>`
+    : html`<main class="page${page.wide ? " wide" : ""}">
 ${
   parents.length === 0
     ? ""
@@ -42,17 +55,16 @@ ${
         (c, i) => html`${i > 0 ? " › " : ""}<a href="${c.href}">${c.label}</a>`,
       )}</nav>`
 }
-${
-  t.notices.length === 0
-    ? ""
-    : html`<section class="notices" aria-label="Notices">${t.notices.map(
-        (n) =>
-          html`<p class="notice"><strong>Notice</strong> <span class="muted">${noticeTime(n.createdAt, t.timeZone)}</span><br>${n.text}</p>`,
-      )}</section>`
-}${isHome ? "" : html`<h1>${page.title}</h1>`}
+${notices}<h1>${page.title}</h1>
 ${page.body}
-<footer>Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></footer>
 </main>`;
+  const info = t.info;
+  const footer = html`<footer class="site-foot"><div class="wrap foot-cols">
+<div><p class="foot-name">${t.name}</p><p>${formatDates(t.startDate, t.endDate)}</p>${t.venues.length > 0 ? html`<p>${t.venues.map((v) => v.name).join(" · ")}</p>` : ""}</div>
+${t.ageGroups.length === 0 ? "" : html`<nav aria-label="Age groups"><h2>Age groups</h2><ul>${t.ageGroups.map((a) => html`<li><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></li>`)}</ul></nav>`}
+<nav aria-label="Explore"><h2>Explore</h2><ul><li><a href="${paths.tournament(t.id)}">Home</a></li><li><a href="${paths.fixtures(t.id)}">All matches and results</a></li></ul></nav>
+${info.contactName || info.contactEmail ? html`<div><h2>Contact</h2>${info.contactName ? html`<p>${info.contactName}</p>` : ""}${info.contactEmail ? html`<p><a href="mailto:${info.contactEmail}">${info.contactEmail}</a></p>` : ""}</div>` : ""}
+</div><div class="wrap foot-base">Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></div></footer>`;
   return renderPage(
     {
       title: isHome ? t.name : `${page.title} · ${t.name}`,
@@ -64,7 +76,10 @@ ${page.body}
       siteName: t.name,
       noindex: true,
     },
-    body,
+    html`${header}
+${main}
+${footer}`,
+    isHome ? HOME_STYLES : undefined,
   );
 }
 

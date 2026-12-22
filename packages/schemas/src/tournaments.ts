@@ -36,6 +36,43 @@ export const tournamentDetailsInputSchema = z
 export type TournamentDetailsInput = z.input<typeof tournamentDetailsInputSchema>;
 export type TournamentDetails = z.output<typeof tournamentDetailsInputSchema>;
 
+/** An https link to a file the organiser hosts, or blank for none. */
+const httpsLinkSchema = z
+  .string()
+  .trim()
+  .max(500, "Use at most 500 characters.")
+  .refine((value) => value === "" || /^https:\/\/[^\s"'<>]+$/.test(value), {
+    message: "Paste a link that starts with https://.",
+  })
+  .nullish()
+  .transform((value) => (value ? value : null));
+
+/**
+ * What the public home page shows about the tournament (decision 0017): a hero photo and a
+ * video for wide screens, both links to files the organiser hosts, an About text, key
+ * dates (one per line) and an adult organiser contact. All optional.
+ */
+export const publicInfoSchema = z.object({
+  heroImageUrl: httpsLinkSchema,
+  heroVideoUrl: httpsLinkSchema,
+  about: optionalTextSchema(2000),
+  keyDates: optionalTextSchema(1000),
+  contactName: optionalTextSchema(120).refine((v) => v === null || !/[\r\n]/.test(v), {
+    message: "Use a single line.",
+  }),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(200, "Use at most 200 characters.")
+    .refine((value) => value === "" || z.email().safeParse(value).success, {
+      message: "Enter an email address.",
+    })
+    .nullish()
+    .transform((value) => (value ? value : null)),
+});
+export type PublicInfoInput = z.input<typeof publicInfoSchema>;
+export type PublicInfo = z.output<typeof publicInfoSchema>;
+
 export const venueInputSchema = z.object({
   name: nameSchema(),
   address: optionalTextSchema(),
@@ -76,5 +113,7 @@ export const tournamentDetailSchema = tournamentSummarySchema.extend({
   rules: tournamentRulesSchema,
   /** Desk accounts that can enter scores here (A2; decision 0007 §1). */
   deskVolunteers: z.array(deskVolunteerSchema),
+  /** The public home page's hero, About, key dates and contact (decision 0017). */
+  publicInfo: publicInfoSchema,
 });
 export type TournamentDetail = z.infer<typeof tournamentDetailSchema>;
