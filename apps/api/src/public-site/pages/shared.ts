@@ -32,7 +32,7 @@ export function shell(
   const parents = (page.crumbs ?? []).slice(0, -1);
   const wide = page.wide ? " wide" : "";
   const band = isHome
-    ? html`<header class="top${wide}"><div class="in"><h1>${t.name}</h1><p>${formatDates(t.startDate, t.endDate)}</p></div></header>`
+    ? html`<header class="top home${wide}"><div class="in"><h1>${t.name}</h1><p>${formatDates(t.startDate, t.endDate)}</p></div></header>`
     : html`<header class="top${wide}"><div class="in"><a href="${paths.tournament(t.id)}">${t.name}</a></div></header>`;
   const body = html`${band}<main${page.wide ? html` class="wide"` : ""}>
 ${
