@@ -1,16 +1,18 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { getFormat } from "@football/engine";
-import type {
-  AgeGroupChangeResult,
-  AgeGroupDetail,
-  AgeGroupCreate,
-  AgeGroupDetails,
-  CurrentUser,
-  TournamentDetail,
-  Warning,
+import {
+  competitionStructureSchema,
+  type AgeGroupChangeResult,
+  type AgeGroupDetail,
+  type AgeGroupCreate,
+  type AgeGroupDetails,
+  type CurrentUser,
+  type TournamentDetail,
+  type Warning,
 } from "@football/schemas";
 import { AuditService, type AuditRecord } from "../audit/audit.service.js";
 import { isUniqueViolation } from "../common/prisma-errors.js";
+import { structureOf, templateStructure } from "../draw/structure.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { TournamentsService } from "../tournaments/tournaments.service.js";
@@ -39,8 +41,11 @@ export class AgeGroupsService {
     const row = await this.prisma.ageGroup.findFirst({
       where: { id: ageGroupId, tournament: { id: tournamentId, organiserId: user.id } },
       include: {
-        tournament: { select: { id: true, name: true } },
-        pools: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+        tournament: { select: { id: true, name: true, cupSeeding: true, plateSeeding: true } },
+        pools: {
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          include: { placements: { include: { teamEntry: { select: { status: true } } } } },
+        },
         teamEntries: { orderBy: { name: "asc" }, include: { club: true, placement: true } },
         fixtures: {
           orderBy: { sequence: "asc" },
@@ -52,13 +57,36 @@ export class AgeGroupsService {
       },
     });
     if (!row) throw new NotFoundException("Age group not found.");
+    // Before lock only confirmed teams count towards a pool's size (as the draw does), and
+    // a pool still filling is shown at the format's smallest size.
+    const smallest = getFormat(row.format).poolSize.min;
+    const poolSizes = new Map(
+      row.pools.map((p) => {
+        const placed = p.placements.filter(
+          (x) => row.drawLockedAt || x.teamEntry.status === "CONFIRMED",
+        ).length;
+        return [p.name, row.drawLockedAt ? placed : Math.max(placed, smallest)];
+      }),
+    );
+    const bracket = row.fixtures.filter((f) => f.stage !== "POOL");
+    const structure =
+      structureOf({
+        format: row.format,
+        structure: row.structure,
+        drawLockedAt: row.drawLockedAt,
+        poolSizes,
+        matches: bracket,
+      }) ?? templateStructure(row.format, row.tournament, poolSizes);
     return {
       id: row.id,
       name: row.name,
       teamCap: row.teamCap,
       format: row.format,
       standingsPublic: row.standingsPublic,
-      tournament: row.tournament,
+      tournament: { id: row.tournament.id, name: row.tournament.name },
+      // A plain copy of the engine's read-only structure, in the shape the app reads.
+      structure: competitionStructureSchema.parse(structure),
+      customStructure: row.customStructure,
       drawLockedAt: row.drawLockedAt?.toISOString() ?? null,
       pools: row.pools.map((p) => ({ id: p.id, name: p.name })),
       teams: row.teamEntries.map((t) => ({

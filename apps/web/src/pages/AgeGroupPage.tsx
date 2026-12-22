@@ -1,4 +1,3 @@
-import { getFormat } from "@football/engine";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { DrawSection } from "@/components/DrawSection";
@@ -8,6 +7,7 @@ import { BracketSection } from "@/components/BracketSection";
 import { StandingsSection } from "@/components/StandingsSection";
 import { TeamsSection } from "@/components/TeamsSection";
 import { SectionMenu } from "@/components/SectionMenu";
+import { StructureSection } from "@/components/StructureSection";
 import { ApiError } from "@/lib/api";
 import { ageGroupQuery, useAgeGroupChange } from "@/lib/age-groups";
 
@@ -39,7 +39,12 @@ export function AgeGroupPage() {
 
   const a = ageGroup.data;
   const locked = a.drawLockedAt !== null;
-  const knockoutLabel = getFormat(a.format).kind === "group-final" ? "Final" : "Cup and Plate";
+  // The stages after the draw's groups: "Cup and Plate", "Final", "Playoff A, Playoff B".
+  const knockoutLabel =
+    a.structure.stages
+      .slice(1)
+      .map((s) => s.name)
+      .join(", ") || "Later stages";
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
       <Link to={`/tournaments/${tournamentId}`} className="text-sm underline underline-offset-4">
@@ -58,6 +63,7 @@ export function AgeGroupPage() {
       </div>
       <SectionMenu
         sections={[
+          ["structure-heading", "Stages"],
           ["draw-heading", "Draw"],
           ["pools-heading", "Pools"],
           ...(locked
@@ -70,10 +76,13 @@ export function AgeGroupPage() {
           ["teams-heading", "Teams"],
         ]}
       />
+      <StructureSection ageGroup={a} change={change} />
       <DrawSection tournamentId={tournamentId} ageGroup={a} change={change} />
       <PoolsSection ageGroup={a} change={change} />
       <StandingsSection tournamentId={tournamentId} ageGroup={a} />
-      {locked && <BracketSection tournamentId={tournamentId} ageGroupId={a.id} />}
+      {locked && a.structure.stages.length > 1 && (
+        <BracketSection tournamentId={tournamentId} ageGroupId={a.id} title={knockoutLabel} />
+      )}
       <FixturesSection ageGroup={a} />
       <TeamsSection ageGroup={a} change={change} />
     </main>

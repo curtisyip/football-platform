@@ -71,3 +71,14 @@ Each phase ends with a merged PR and everything runnable.
 - **Groups fed by earlier stages** (a Cup group made of the pool winners) get their pools when the draw is locked, and lose them at unlock. Their games are shown with sides such as "1st in Group A" until those groups end. Their results record the teams that played, as knockout results do, and their tables and tie decisions work like any pool's.
 - **Display.** A match may name a `section` ("Cup", "Plate") within its stage. Everything after the first stage is shown in blocks: one per section, or per stage when no section is named. Each block's public address is a slug of its name (`/cup`, `/plate`, `/playoff-a`). A one-group age group's final is now at `/final`, and the old `/cup` address still serves it. A migration gave the stored Cup and Plate structures their sections.
 - Groups are shown by their own name ("Group A", "Cup group") rather than "Pool" plus a code. The organiser app's draw and fixture screens still say "Pool". The stage builder (step 4) changes them.
+
+## Notes from building step 4
+
+- The age group page has a "How it's played" section. It shows each stage with its match count, every group (teams, games each, and where its places come from), every match, and the final placings.
+- Before lock, "Customise stages" opens the builder, which uses plain forms and lists (no drag-and-drop):
+  - It starts from what the age group plays now.
+  - The organiser names stages, groups and matches. Codes are made by the app.
+  - Each place is picked from a list of the positions and results available before it.
+  - Problems are listed in plain words as the organiser goes, and saving is refused until there are none.
+  - "Use the format" goes back to the format's structure.
+- The draw, pools and fixtures screens show each group's own name, and the pools section holds each group of a custom structure to its size.

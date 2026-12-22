@@ -1,9 +1,10 @@
 import type { AgeGroupDetail } from "@football/schemas";
+import { groupLabel } from "@/lib/structure";
 
 /** Pool fixtures by round (E1). Times and pitches arrive with scheduling. */
 export function FixturesSection({ ageGroup }: { ageGroup: AgeGroupDetail }) {
   if (ageGroup.fixtures.length === 0) return null;
-  const poolName = (id: string) => ageGroup.pools.find((p) => p.id === id)?.name ?? "?";
+  const poolName = (id: string) => groupLabel(ageGroup, id);
   const rounds = [...new Set(ageGroup.fixtures.map((f) => f.round))];
   return (
     <section aria-labelledby="fixtures-heading" className="flex flex-col gap-3">
@@ -19,8 +20,8 @@ export function FixturesSection({ ageGroup }: { ageGroup: AgeGroupDetail }) {
               .filter((f) => f.round === round)
               .map((f) => (
                 <li key={f.id} className="flex flex-wrap items-baseline gap-x-2 p-2">
-                  <span className="w-14 shrink-0 text-sm text-muted-foreground">
-                    Pool {poolName(f.poolId)}
+                  <span className="w-20 shrink-0 text-sm text-muted-foreground">
+                    {poolName(f.poolId)}
                   </span>
                   <span>
                     {f.home.name} <span className="text-muted-foreground">v</span> {f.away.name}
