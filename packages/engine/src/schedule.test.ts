@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SCHEDULE_RULES,
   fixtureFeeders,
+  pitchLabel,
   scheduleConflicts,
   scheduleRulesProblems,
   type ScheduledMatch,
@@ -165,6 +166,14 @@ describe("fixtureFeeders", () => {
     const feeders = fixtureFeeders(groupFinalTemplate(4));
     const final = [...feeders.entries()].find(([code]) => !code.startsWith("A-"));
     expect(final?.[1]).toHaveLength(6);
+  });
+});
+
+describe("pitchLabel", () => {
+  it("names bare numbers as pitches, and adds the venue when there are several", () => {
+    expect(pitchLabel("Park", "3", false)).toBe("Pitch 3");
+    expect(pitchLabel("Park", "Main", false)).toBe("Main");
+    expect(pitchLabel("Park", "3", true)).toBe("Park · Pitch 3");
   });
 });
 

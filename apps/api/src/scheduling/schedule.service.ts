@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { fixtureFeeders, scheduleConflicts } from "@football/engine";
+import { fixtureFeeders, pitchLabel, scheduleConflicts } from "@football/engine";
 import type {
   CurrentUser,
   MatchPlacementInput,
@@ -155,12 +155,15 @@ async function buildView(db: Db, user: CurrentUser, tournamentId: string): Promi
   }
 
   const rules = { matchMinutes: t.matchMinutes, minRestMinutes: t.minRestMinutes };
+  const severalVenues = t.venues.length > 1;
   const conflicts = scheduleConflicts(
     fixtures.map((f) => ({
       id: f.id,
       label: `${f.ageGroupName} ${f.label}`,
       pitchId: f.placement?.pitchId ?? null,
-      pitchName: f.placement?.pitchName ?? null,
+      pitchName: f.placement
+        ? pitchLabel(f.placement.venueName, f.placement.pitchName, severalVenues)
+        : null,
       start: f.placement ? Date.parse(f.placement.startsAt) : null,
       teams: [f.home, f.away].flatMap((s) => (s.id ? [{ id: s.id, name: s.name }] : [])),
       feeders: feedersOf.get(f.id) ?? [],

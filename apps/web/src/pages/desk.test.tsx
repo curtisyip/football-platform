@@ -23,6 +23,7 @@ const fixture = (n: number, home: string, away: string, over: Record<string, unk
   status: "awaiting",
   startedAt: null,
   matchDay: null,
+  placement: null,
   resultVersion: 0,
   result: null,
   flags: [],

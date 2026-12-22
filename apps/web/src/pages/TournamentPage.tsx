@@ -78,6 +78,12 @@ export function TournamentPage() {
             <Link to={`/tournaments/${t.id}/desk`} className={buttonVariants()}>
               Score desk
             </Link>
+            <Link
+              to={`/tournaments/${t.id}/schedule`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Schedule
+            </Link>
             {/* Rendered by the API, not the organiser app: a plain link (decision 0009). */}
             <a
               href={`/t/${t.id}`}

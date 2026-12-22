@@ -155,7 +155,7 @@ describe("conflict warnings (F2, F3; decision 0014)", () => {
         .body,
     );
     expect(res.warnings.map((w) => w.message)).toEqual([
-      "Pitch 1 is double-booked at Sat 16 Jan 09:15: U10 Pool A, round 1 and U10 Pool B, round 1.",
+      "Waitākere Park · Pitch 1 is double-booked at Sat 16 Jan 09:15: U10 Pool A, round 1 and U10 Pool B, round 1.",
     ]);
     const first = fixture(view, "Pool A, round 1");
     const next = view.fixtures.find(

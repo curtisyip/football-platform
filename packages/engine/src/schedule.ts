@@ -65,6 +65,15 @@ export function fixtureFeeders(structure: CompetitionStructure): Map<string, str
   return result;
 }
 
+/**
+ * How a pitch is named in messages: a bare number reads "Pitch 3"; with several venues the
+ * venue comes first, "Kauri Park Domain · Pitch 3".
+ */
+export function pitchLabel(venueName: string, pitchName: string, severalVenues: boolean): string {
+  const pitch = /^\d+$/.test(pitchName.trim()) ? `Pitch ${pitchName.trim()}` : pitchName;
+  return severalVenues ? `${venueName} · ${pitch}` : pitch;
+}
+
 /** A fixture as the conflict check sees it. */
 export interface ScheduledMatch {
   id: string;
