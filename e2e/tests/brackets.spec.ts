@@ -35,7 +35,7 @@ test("pools fill the Cup, a knockout goes to penalties, and a correction clears 
   await qf1.getByLabel("B2 penalties").fill("3");
   await qf1.getByRole("button", { name: "Save score" }).click();
   await expect(qf1.getByText("A1 go through.")).toBeVisible();
-  await expect(qf1.getByText("A1 1-1 B2 (4-3 on penalties)")).toBeVisible();
+  await expect(qf1.getByText("A1 1-1 B2 (A1 won 4-3 on penalties)")).toBeVisible();
   await expect(
     page.getByRole("listitem", { name: "U10 Cup SF1: A1 v Winner Cup QF2" }),
   ).toBeVisible();

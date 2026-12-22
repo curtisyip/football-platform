@@ -75,11 +75,12 @@ model Tournament {
   tiebreakers        String[] @default(["goal-difference", "goals-for", "h2h-points", "h2h-goal-difference", "h2h-goals-for"])
   reapplyHeadToHead  Boolean  @default(true) @map("reapply_head_to_head")
   /// A level pool match goes to a shoot-out (decision 0011 §4): points for its winner and
-  /// loser, and whether the winner is counted one extra goal, as Cup Manager records it.
+  /// loser, and whether the winner is counted one extra goal, as Cup Manager records it
+  /// (off by default: the score stays as played).
   poolShootOuts      Boolean  @default(false) @map("pool_shoot_outs")
   shootOutWin        Int      @default(3) @map("shoot_out_win")
   shootOutLoss       Int      @default(0) @map("shoot_out_loss")
-  shootOutWinnerGoal Boolean  @default(true) @map("shoot_out_winner_goal")
+  shootOutWinnerGoal Boolean  @default(false) @map("shoot_out_winner_goal")
   /// Goals awarded to the other team when one forfeits (B3 [CONFIRM]; decision 0007 §2).
   forfeitGoals       Int      @default(3) @map("forfeit_goals")
   /// Quarter-final pairings as pool positions, two per match (E5; decision 0008 §2) [CONFIRM].

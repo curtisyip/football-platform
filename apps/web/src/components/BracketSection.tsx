@@ -96,7 +96,7 @@ function BracketMatch({ fixture: f }: { fixture: DeskFixture }) {
       {side("HOME")}
       {side("AWAY")}
       {f.result && f.result.decidedBy && f.result.decidedBy !== "NORMAL" && (
-        <span className="text-xs text-muted-foreground">{deciderText(f.result).trim()}</span>
+        <span className="text-xs text-muted-foreground">{deciderText(f.result, f).trim()}</span>
       )}
       {f.result?.outcome === "FORFEIT" && (
         <span className="text-xs text-muted-foreground">Forfeit</span>
