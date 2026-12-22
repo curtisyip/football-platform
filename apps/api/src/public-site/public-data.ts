@@ -132,7 +132,9 @@ export async function loadPublicTournament(
     const routes: PoolRoute[] = [];
     for (const row of state.bracket) {
       for (const side of ["home", "away"] as const) {
-        const source = parseSource((side === "home" ? row.homeSource : row.awaySource) ?? "");
+        const text = side === "home" ? row.homeSource : row.awaySource;
+        if (!text) continue;
+        const source = parseSource(text);
         if (source.kind !== "pool") continue;
         const pool = state.pools.find((p) => p.name === source.poolName);
         const shown = byCode.get(row.id);

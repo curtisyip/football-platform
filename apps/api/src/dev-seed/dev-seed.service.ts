@@ -3,14 +3,13 @@ import {
   clubNameKey,
   findSameClubInPools,
   findSimilarClubs,
-  generatePoolFixtures,
   getFormat,
   sameClubMessage,
 } from "@football/engine";
 import { AccountsService } from "../accounts/accounts.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { PrismaService } from "../database/prisma.service.js";
-import { bracketRow, bracketTemplates } from "../draw/bracket-rows.js";
+import { fixtureRows, templateStructure } from "../draw/structure.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import {
   AGE_GROUPS,
@@ -224,25 +223,27 @@ export class DevSeedService {
           warnings.push(...sameClub.map((g) => `${ageGroupName}: ${sameClubMessage(g)}`));
 
           if (!options.lockDraws || !LOCKED_AGE_GROUPS.includes(ageGroupName)) continue;
-          const fixtures = generatePoolFixtures(
-            ageGroup.pools.map((pool, poolIndex) => ({
-              poolId: pool.id,
-              poolName: pool.name,
-              teams: placements
-                .filter((p) => p.poolIndex === poolIndex)
-                .map((p) => ({ teamId: p.id, position: p.position })),
-            })),
+          const groups = ageGroup.pools.map((pool, poolIndex) => ({
+            poolId: pool.id,
+            name: pool.name,
+            teamIds: placements
+              .filter((p) => p.poolIndex === poolIndex)
+              .sort((x, y) => x.position - y.position)
+              .map((p) => p.id),
+          }));
+          const structure = templateStructure(
+            ageGroup.format,
+            tournament,
+            new Map(groups.map((g) => [g.name, g.teamIds.length])),
           );
-          const bracket = bracketTemplates(ageGroup.format, tournament, fixtures.length + 1);
-          await tx.fixture.createMany({
-            data: [
-              ...fixtures.map((f) => ({ ageGroupId: ageGroup.id, stage: "POOL" as const, ...f })),
-              ...bracket.map((f) => bracketRow(ageGroup.id, f)),
-            ],
-          });
+          const rows = fixtureRows(ageGroup.id, structure, groups);
+          await tx.fixture.createMany({ data: rows });
           await tx.ageGroup.update({
             where: { id: ageGroup.id },
-            data: { drawLockedAt: new Date() },
+            data: {
+              drawLockedAt: new Date(),
+              structure: structure as unknown as Prisma.InputJsonValue,
+            },
           });
           await record({
             tournamentId: tid,
@@ -250,9 +251,9 @@ export class DevSeedService {
             entityType: "age-group",
             entityId: ageGroup.id,
             before: { locked: false },
-            after: { locked: true, fixtures: fixtures.length + bracket.length },
+            after: { locked: true, fixtures: rows.length },
           });
-          fixtureCount += fixtures.length + bracket.length;
+          fixtureCount += rows.length;
 
           const storedFixtures = await tx.fixture.findMany({
             where: { ageGroupId: ageGroup.id, stage: "POOL" },

@@ -2,10 +2,9 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import {
   drawLockProblems,
   findSameClubInPools,
-  generatePoolFixtures,
   getFormat,
   sameClubMessage,
-  type GeneratedFixture,
+  type CompetitionStructure,
 } from "@football/engine";
 import type {
   AgeGroupChangeResult,
@@ -17,8 +16,8 @@ import type {
 } from "@football/schemas";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import { PrismaService } from "../database/prisma.service.js";
-import { bracketRow, bracketTemplates, describeBracket } from "./bracket-rows.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import { describeFixtures, fixtureRows, structureOf, templateStructure } from "./structure.js";
+import { Prisma } from "../generated/prisma/client.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -28,6 +27,8 @@ interface DrawState {
   name: string;
   format: string;
   lockedAt: Date | null;
+  /** What the age group plays: stored at lock, otherwise what its format gives now. */
+  structure: CompetitionStructure;
   pools: {
     id: string;
     name: string;
@@ -63,10 +64,7 @@ export class DrawService {
       warnings: sameClubWarnings(state),
       fixtures:
         problems.length === 0
-          ? [
-              ...describe(generate(state), state.teamNames),
-              ...describeBracket(await this.bracketFor(state, generate(state).length)),
-            ]
+          ? describeFixtures(state.structure, drawGroups(state), state.teamNames)
           : [],
     };
   }
@@ -77,14 +75,15 @@ export class DrawService {
       const problems = lockProblems(state);
       if (problems.length > 0)
         throw new ConflictException(`The draw cannot be locked yet. ${problems.join(" ")}`);
-      const pool = generate(state);
-      const bracket = await this.bracketFor(state, pool.length, tx);
-      const fixtures = [
-        ...pool.map((f) => toRow(ageGroupId, f)),
-        ...bracket.map((f) => bracketRow(ageGroupId, f)),
-      ];
+      const fixtures = generate(state);
       await tx.fixture.createMany({ data: fixtures });
-      await tx.ageGroup.update({ where: { id: ageGroupId }, data: { drawLockedAt: new Date() } });
+      await tx.ageGroup.update({
+        where: { id: ageGroupId },
+        data: {
+          drawLockedAt: new Date(),
+          structure: state.structure as unknown as Prisma.InputJsonValue,
+        },
+      });
       return {
         entries: [
           {
@@ -107,15 +106,6 @@ export class DrawService {
         })),
       };
     });
-  }
-
-  /** The age group's Cup and Plate fixtures, numbered after its pool fixtures. */
-  private async bracketFor(state: DrawState, poolFixtures: number, db: Tx = this.prisma) {
-    const ageGroup = await db.ageGroup.findUniqueOrThrow({
-      where: { id: state.ageGroupId },
-      select: { tournament: { select: { cupSeeding: true, plateSeeding: true } } },
-    });
-    return bracketTemplates(state.format, ageGroup.tournament, poolFixtures + 1);
   }
 
   /** Undo a lock while no fixture has a time or a result (decision 0005 §4). */
@@ -143,7 +133,10 @@ export class DrawService {
       const freed = await tx.poolPlacement.deleteMany({
         where: { ageGroupId, teamEntry: { status: "WITHDRAWN" } },
       });
-      await tx.ageGroup.update({ where: { id: ageGroupId }, data: { drawLockedAt: null } });
+      await tx.ageGroup.update({
+        where: { id: ageGroupId },
+        data: { drawLockedAt: null, structure: Prisma.DbNull },
+      });
       return {
         entries: [
           {
@@ -197,7 +190,7 @@ export class DrawService {
         await tx.fixture.deleteMany({
           where: { ageGroupId, poolId: { in: [a.poolId, b.poolId] } },
         });
-        await tx.fixture.createMany({ data: plan.newFixtures.map((f) => toRow(ageGroupId, f)) });
+        await tx.fixture.createMany({ data: plan.newFixtures });
       }
       return {
         entries: [
@@ -232,30 +225,46 @@ async function loadDraw(db: Tx, ageGroupId: string): Promise<DrawState> {
     include: {
       pools: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
       teamEntries: { include: { club: true, placement: true } },
+      tournament: { select: { cupSeeding: true, plateSeeding: true } },
+      fixtures: {
+        where: { stage: { not: "POOL" } },
+        select: { code: true, homeSource: true, awaySource: true },
+      },
     },
   });
   const counted = row.drawLockedAt
     ? row.teamEntries // after lock, withdrawn teams keep their place (decision 0005 §5)
     : row.teamEntries.filter((t) => t.status === "CONFIRMED");
+  const pools = row.pools.map((pool) => ({
+    id: pool.id,
+    name: pool.name,
+    teams: counted
+      .filter((t) => t.placement?.poolId === pool.id)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        clubId: t.clubId,
+        clubName: t.club.name,
+        position: t.placement?.position ?? 0,
+      }))
+      .sort((x, y) => x.position - y.position),
+  }));
+  const poolSizes = new Map(pools.map((p) => [p.name, p.teams.length]));
+  const structure =
+    structureOf({
+      format: row.format,
+      structure: row.structure,
+      drawLockedAt: row.drawLockedAt,
+      poolSizes,
+      matches: row.fixtures,
+    }) ?? templateStructure(row.format, row.tournament, poolSizes);
   return {
     ageGroupId,
     name: row.name,
     format: row.format,
     lockedAt: row.drawLockedAt,
-    pools: row.pools.map((pool) => ({
-      id: pool.id,
-      name: pool.name,
-      teams: counted
-        .filter((t) => t.placement?.poolId === pool.id)
-        .map((t) => ({
-          id: t.id,
-          name: t.name,
-          clubId: t.clubId,
-          clubName: t.club.name,
-          position: t.placement?.position ?? 0,
-        }))
-        .sort((x, y) => x.position - y.position),
-    })),
+    structure,
+    pools,
     unplaced: counted.filter((t) => t.status === "CONFIRMED" && !t.placement).length,
     teamNames: new Map(row.teamEntries.map((t) => [t.id, t.name])),
   };
@@ -270,15 +279,19 @@ function lockProblems(state: DrawState): string[] {
   );
 }
 
-function generate(state: DrawState): GeneratedFixture[] {
-  return generatePoolFixtures(
-    state.pools.map((p) => ({
-      poolId: p.id,
-      poolName: p.name,
-      teams: p.teams.map((t) => ({ teamId: t.id, position: t.position })),
-    })),
-  );
+function drawGroups(state: DrawState) {
+  return state.pools.map((p) => ({
+    poolId: p.id,
+    name: p.name,
+    teamIds: p.teams.map((t) => t.id),
+  }));
 }
+
+/** Every fixture row the structure gives with this draw (E1, E2). */
+function generate(state: DrawState) {
+  return fixtureRows(state.ageGroupId, state.structure, drawGroups(state));
+}
+type FixtureRow = ReturnType<typeof generate>[number];
 
 function sameClubWarnings(state: DrawState): string[] {
   return findSameClubInPools(
@@ -293,28 +306,12 @@ function sameClubWarnings(state: DrawState): string[] {
   ).map(sameClubMessage);
 }
 
-function describe(
-  fixtures: readonly GeneratedFixture[],
-  names: Map<string, string>,
-): PairingPreview[] {
+function describe(fixtures: readonly FixtureRow[], names: Map<string, string>): PairingPreview[] {
   return fixtures.map((f) => ({
     label: f.label,
-    home: names.get(f.homeTeamId) ?? "?",
-    away: names.get(f.awayTeamId) ?? "?",
+    home: names.get(f.homeTeamId ?? "") ?? "?",
+    away: names.get(f.awayTeamId ?? "") ?? "?",
   }));
-}
-
-function toRow(ageGroupId: string, f: GeneratedFixture) {
-  return {
-    ageGroupId,
-    stage: "POOL" as const,
-    poolId: f.poolId,
-    round: f.round,
-    sequence: f.sequence,
-    label: f.label,
-    homeTeamId: f.homeTeamId,
-    awayTeamId: f.awayTeamId,
-  };
 }
 
 /**
@@ -366,9 +363,10 @@ async function planSwap(tx: Tx, ageGroupId: string, input: SwapInput) {
   };
   const locked = state.lockedAt !== null;
   const affected = new Set([a.poolId, b.poolId]);
-  const oldFixtures = locked ? generate(state).filter((f) => affected.has(f.poolId)) : [];
-  const newFixtures = locked ? generate(swapped).filter((f) => affected.has(f.poolId)) : [];
-  const pair = (f: GeneratedFixture) => [f.homeTeamId, f.awayTeamId].sort().join("|");
+  const inAffected = (f: FixtureRow) => f.poolId !== null && affected.has(f.poolId);
+  const oldFixtures = locked ? generate(state).filter(inAffected) : [];
+  const newFixtures = locked ? generate(swapped).filter(inAffected) : [];
+  const pair = (f: FixtureRow) => [f.homeTeamId, f.awayTeamId].sort().join("|");
   const oldPairs = new Set(oldFixtures.map(pair));
   const newPairs = new Set(newFixtures.map(pair));
 

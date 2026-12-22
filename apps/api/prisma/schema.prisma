@@ -142,6 +142,9 @@ model AgeGroup {
   format          AgeGroupFormat @default(POOLS_4X4_CUP8_PLATE8)
   standingsPublic Boolean        @default(true) @map("standings_public") // B4 [CONFIRM]
   drawLockedAt    DateTime?      @map("draw_locked_at") @db.Timestamptz(3) // D4; null = not locked
+  /// Stages, groups, matches and placings (decision 0012), stored when the draw is locked.
+  /// Null before lock; draws locked before stages existed derive it from their fixtures.
+  structure       Json?
   sortOrder       Int            @default(0) @map("sort_order")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -263,9 +266,10 @@ model Fixture {
   round         Int
   sequence      Int // order through the age group: round 1 of every pool, then round 2, ...
   label         String // e.g. "Pool A, round 1", "Cup QF1"
-  /// Bracket fixtures only: unique in the age group, e.g. "CUP-QF1" (decision 0008 §1).
-  code          String?
-  /// Bracket fixtures only: where each side comes from, e.g. "A1", "W CUP-QF1" (§3).
+  /// Unique in the age group: "A-R1-1" for a group fixture, the match code otherwise
+  /// ("CUP-QF1"). Links the fixture to the age group's structure (decision 0012).
+  code          String
+  /// Matches made before stages: where each side comes from, e.g. "A1", "W CUP-QF1" (§3).
   /// The team is resolved from standings and results each time, never stored.
   homeSource    String?   @map("home_source")
   awaySource    String?   @map("away_source")

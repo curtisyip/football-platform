@@ -9,3 +9,4 @@ export * from "./rules.js";
 export * from "./results.js";
 export * from "./standings.js";
 export * from "./desk-access.js";
+export * from "./structure.js";

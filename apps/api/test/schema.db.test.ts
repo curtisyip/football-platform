@@ -154,6 +154,7 @@ describe("database schema rules", () => {
           ageGroupId: u9.ageGroup.id,
           stage: "POOL",
           poolId: u9.pool.id,
+          code: "A-R1-1",
           round: 1,
           sequence: 1,
           label: "Pool A, round 1",
@@ -174,6 +175,7 @@ describe("database schema rules", () => {
             ageGroupId: u9.ageGroup.id,
             stage: "POOL",
             poolId: u9.pool.id,
+            code: "A-R1-1",
             round: 1,
             sequence: 1,
             label: "x",
@@ -194,6 +196,7 @@ describe("database schema rules", () => {
             ageGroupId: u9.ageGroup.id,
             stage: "POOL",
             poolId: u9.pool.id,
+            code: "A-R1-1",
             round: 1,
             sequence: 1,
             label: "x",
@@ -205,7 +208,7 @@ describe("database schema rules", () => {
     });
   });
 
-  it("refuses a pool fixture without its pool or both teams", async () => {
+  it("keeps group fixtures in a pool and matches out of one (decision 0012)", async () => {
     await inRollback(async (tx) => {
       const { u9 } = await seed(tx);
       await expect(
@@ -213,6 +216,7 @@ describe("database schema rules", () => {
           data: {
             ageGroupId: u9.ageGroup.id,
             stage: "POOL",
+            code: "A-R1-1",
             round: 1,
             sequence: 1,
             label: "x",
@@ -220,6 +224,22 @@ describe("database schema rules", () => {
           },
         }),
       ).rejects.toThrow(/fixtures_pool_sides_check/);
+    });
+    await inRollback(async (tx) => {
+      const { u9 } = await seed(tx);
+      // A group fed by an earlier stage has no teams until they are known.
+      const fed = await tx.fixture.create({
+        data: {
+          ageGroupId: u9.ageGroup.id,
+          stage: "POOL",
+          poolId: u9.pool.id,
+          code: "A-R1-1",
+          round: 1,
+          sequence: 1,
+          label: "Cup group, round 1",
+        },
+      });
+      expect(fed.homeTeamId).toBeNull();
     });
   });
 
@@ -234,6 +254,7 @@ describe("database schema rules", () => {
           ageGroupId: u9.ageGroup.id,
           stage: "POOL",
           poolId: u9.pool.id,
+          code: "A-R1-1",
           round: 1,
           sequence: 1,
           label: "Pool A, round 1",
@@ -257,6 +278,7 @@ describe("database schema rules", () => {
           ageGroupId: u9.ageGroup.id,
           stage: "POOL",
           poolId: u9.pool.id,
+          code: "A-R1-1",
           round: 1,
           sequence: 1,
           label: "Pool A, round 1",
@@ -340,7 +362,7 @@ describe("database schema rules", () => {
   });
 
   describe("bracket fixtures (decision 0008)", () => {
-    it("have a code and two sources, and no pool or teams; pool fixtures have neither", async () => {
+    it("have both sources or neither, no pool, and a code unique in the age group", async () => {
       await inRollback(async (tx) => {
         const { u9 } = await seed(tx);
         const bracket = {
@@ -358,12 +380,25 @@ describe("database schema rules", () => {
           tx.fixture.create({
             data: { ...bracket, sequence: 26, code: "CUP-QF2", homeSource: null },
           }),
-        ).rejects.toThrow(/fixtures_bracket_sides_check/);
+        ).rejects.toThrow(/fixtures_sources_check/);
+      });
+      await inRollback(async (tx) => {
+        const { u9 } = await seed(tx);
+        const bracket = {
+          ageGroupId: u9.ageGroup.id,
+          stage: "CUP" as const,
+          round: 1,
+          sequence: 25,
+          label: "Cup QF1",
+          code: "CUP-QF1",
+          homeSource: "A1",
+          awaySource: "B2",
+        };
         await expect(
           tx.fixture.create({
-            data: { ...bracket, sequence: 27, code: "CUP-QF3", homeTeamId: u9.team.id },
+            data: { ...bracket, sequence: 27, code: "CUP-QF3", poolId: u9.pool.id },
           }),
-        ).rejects.toThrow(/fixtures_bracket_sides_check/);
+        ).rejects.toThrow(/fixtures_pool_sides_check/);
       });
       await inRollback(async (tx) => {
         const { u9 } = await seed(tx);
