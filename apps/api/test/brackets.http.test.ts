@@ -1,6 +1,8 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { generateStageFixtures } from "@football/engine";
 import {
   ageGroupBracketSchema,
+  competitionStructureSchema,
   deskViewSchema,
   resultPreviewSchema,
   resultSaveResponseSchema,
@@ -13,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import type { Agent } from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service.js";
+import { Prisma } from "../src/generated/prisma/client.js";
 import { SAME_ORIGIN, createTestUser, deleteTestUsers, signedInAgent } from "./support/app.js";
 import { startSeeded } from "./support/seeded.js";
 
@@ -357,5 +360,34 @@ describe("final placings (decision 0008 §6)", () => {
   it("are not shown to another organiser", async () => {
     await stranger.get(`${u10}/bracket`).expect(404);
     await bracket(desk); // a desk volunteer with access may see them
+  });
+});
+
+describe("structure (decision 0012)", () => {
+  it("is stored on lock, and every fixture has its code in it", async () => {
+    const id = u10.split("/").at(-1) ?? "";
+    const ageGroup = await prisma.ageGroup.findUniqueOrThrow({ where: { id } });
+    const structure = competitionStructureSchema.parse(ageGroup.structure);
+    expect(structure.stages.map((s) => s.name)).toEqual(["Pools", "Cup and Plate"]);
+    const codes = new Set(generateStageFixtures(structure).map((f) => f.code));
+    const fixtures = await prisma.fixture.findMany({ where: { ageGroupId: id } });
+    expect(fixtures).toHaveLength(48);
+    expect(fixtures.every((f) => codes.has(f.code))).toBe(true);
+    expect(fixtures.find((f) => f.sequence === 1)?.code).toBe("A-R1-1");
+  });
+
+  it("is worked out from the fixtures of a draw locked before structures were stored", async () => {
+    const id = u10.split("/").at(-1) ?? "";
+    const before = await bracket();
+    const { structure } = await prisma.ageGroup.findUniqueOrThrow({ where: { id } });
+    await prisma.ageGroup.update({ where: { id }, data: { structure: Prisma.DbNull } });
+    try {
+      expect(await bracket()).toEqual(before);
+    } finally {
+      await prisma.ageGroup.update({
+        where: { id },
+        data: { structure: structure ?? Prisma.DbNull },
+      });
+    }
   });
 });

@@ -392,7 +392,7 @@ function plan(
         rules,
         poolResult: {
           fixtureId: fixture.id,
-          result: after ? { homeGoals: after.homeGoals, awayGoals: after.awayGoals } : null,
+          result: after ? poolResultOf(after) : null,
         },
       },
     };

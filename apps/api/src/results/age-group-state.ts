@@ -1,40 +1,42 @@
 import {
   BRACKET_LABELS,
-  bracketCascade,
-  compareBrackets,
-  describeSource,
-  finalPlacings,
+  compareResolutions,
+  describeSlot,
+  generateStageFixtures,
   getFormat,
   knockoutWinner,
-  parseSource,
-  resolveBracket,
-  type CascadeFixture,
-  type CascadeOutcome,
-  type PoolPositions,
+  resolveStructure,
+  stageCascade,
+  type CompetitionStructure,
   type PoolResult,
   type ResolvedBracket,
   type ResolvedFixture,
+  type Resolution,
+  type StageCascadeInput,
+  type StageFixture,
+  type StageResult,
   type Standings,
   type StandingsRules,
 } from "@football/engine";
 import type { AgeGroupBracket, DeskFixture, FixtureTeam, Result } from "@football/schemas";
 import { ConflictException } from "@nestjs/common";
+import { structureOf } from "../draw/structure.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { DESK_FIXTURE_INCLUDE, toDeskFixture, toResult } from "./desk-fixture.js";
-import { loadPool, standingsOf, type LoadedPool } from "./pool-standings.js";
+import { loadPool, poolResultOf, type LoadedPool } from "./pool-standings.js";
 
 type Db = Prisma.TransactionClient;
 type BracketRow = Prisma.FixtureGetPayload<{ include: typeof DESK_FIXTURE_INCLUDE }>;
 
 /**
- * Everything an age group's standings and bracket are derived from (domain model
- * principle 3; decision 0008 §3): its pools with results and tie decisions, its bracket
- * fixtures with results, and its teams' names.
+ * Everything an age group's standings and later stages are derived from (domain model
+ * principle 3; decisions 0008 §3 and 0012): its structure, its pools with results and tie
+ * decisions, its other fixtures with results, and its teams' names.
  */
 export async function loadAgeGroupState(db: Db, ageGroupId: string) {
-  const { format } = await db.ageGroup.findUniqueOrThrow({
+  const ageGroup = await db.ageGroup.findUniqueOrThrow({
     where: { id: ageGroupId },
-    select: { format: true },
+    select: { format: true, structure: true, drawLockedAt: true },
   });
   const poolIds = await db.pool.findMany({
     where: { ageGroupId },
@@ -52,9 +54,21 @@ export async function loadAgeGroupState(db: Db, ageGroupId: string) {
     where: { ageGroupId },
     select: { id: true, name: true },
   });
+  const structure = structureOf({
+    format: ageGroup.format,
+    structure: ageGroup.structure,
+    drawLockedAt: ageGroup.drawLockedAt,
+    poolSizes: new Map(pools.map((p) => [p.name, p.placements.length])),
+    matches: bracket,
+  });
   return {
     ageGroupId,
-    format: getFormat(format),
+    format: getFormat(ageGroup.format),
+    structure,
+    /** Every fixture the structure gives, by code. */
+    generated: new Map<string, StageFixture>(
+      structure ? generateStageFixtures(structure).map((f) => [f.code, f]) : [],
+    ),
     pools,
     bracket,
     teamNames: new Map(teams.map((t) => [t.id, t.name])),
@@ -74,9 +88,11 @@ export interface Scenario {
 }
 
 export interface Evaluated {
+  /** Each pool's table, by pool id. */
   standings: Map<string, Standings>;
-  positions: PoolPositions[];
-  fixtures: CascadeFixture[];
+  /** Every fixture and group resolved; null before the draw is locked. */
+  resolution: Resolution | null;
+  input: StageCascadeInput | null;
 }
 
 /** The winning side of a stored knockout result, or null if it names none. */
@@ -102,112 +118,160 @@ export function winnerOf(result: Result): "home" | "away" | null {
   }
 }
 
+/** The resolver's input: the draw, every stored result, decisions and kick-offs. */
+function inputOf(
+  state: AgeGroupState,
+  structure: CompetitionStructure,
+  scenario: Scenario,
+): StageCascadeInput {
+  const results = new Map<string, StageResult>();
+  const started = new Set<string>();
+  for (const pool of state.pools) {
+    for (const f of pool.fixtures) {
+      if (f.startedAt && !f.result) started.add(f.code);
+      const overridden = scenario.poolResult?.fixtureId === f.id;
+      const score = overridden
+        ? (scenario.poolResult?.result ?? null)
+        : f.result
+          ? poolResultOf(f.result)
+          : null;
+      const home = f.result?.homeTeamId ?? f.homeTeamId;
+      const away = f.result?.awayTeamId ?? f.awayTeamId;
+      if (score && home && away) {
+        results.set(f.code, { homeTeamId: home, awayTeamId: away, score, winner: null });
+      }
+    }
+  }
+  for (const f of state.bracket) {
+    if (f.startedAt && !f.result) started.add(f.code);
+    if (scenario.bracketResult?.fixtureId === f.id) continue;
+    const stored = f.result;
+    if (stored?.homeTeamId && stored.awayTeamId) {
+      results.set(f.code, {
+        homeTeamId: stored.homeTeamId,
+        awayTeamId: stored.awayTeamId,
+        score: poolResultOf(stored),
+        winner: winnerOf(toResult(stored)),
+      });
+    }
+  }
+  const decisions = Object.fromEntries(
+    state.pools.map((pool) => {
+      const extra = scenario.decision?.poolId === pool.id ? scenario.decision : undefined;
+      return [
+        pool.name,
+        [
+          ...pool.tieDecisions
+            .filter((d) => d.setKey !== extra?.setKey)
+            .map((d) => ({ order: d.teamIds })),
+          ...(extra ? [{ order: extra.order }] : []),
+        ],
+      ];
+    }),
+  );
+  const input: StageCascadeInput = {
+    draw: Object.fromEntries(
+      state.pools.map((p) => [p.name, p.placements.map((pl) => pl.teamEntry.id)]),
+    ),
+    results,
+    rules: scenario.rules,
+    decisions,
+    started,
+  };
+  // A replaced knockout result is entered for the teams in the match now.
+  const replacement = scenario.bracketResult;
+  const row = state.bracket.find((f) => f.id === replacement?.fixtureId);
+  if (row) started.delete(row.code);
+  if (row && replacement?.result) {
+    const now = resolveStructure(structure, input).fixtures.get(row.code);
+    if (now?.homeTeamId && now.awayTeamId) {
+      results.set(row.code, {
+        homeTeamId: now.homeTeamId,
+        awayTeamId: now.awayTeamId,
+        score: poolResultOf(replacement.result),
+        winner: winnerOf(replacement.result),
+      });
+    }
+  }
+  return input;
+}
+
 export function evaluate(state: AgeGroupState, scenario: Scenario): Evaluated {
+  if (!state.structure) return { standings: new Map(), resolution: null, input: null };
+  const input = inputOf(state, state.structure, scenario);
+  const resolution = resolveStructure(state.structure, input);
   const standings = new Map<string, Standings>();
   for (const pool of state.pools) {
-    const inPool = pool.fixtures.some((f) => f.id === scenario.poolResult?.fixtureId);
-    const decision = scenario.decision?.poolId === pool.id ? scenario.decision : undefined;
-    standings.set(
-      pool.id,
-      standingsOf(pool, scenario.rules, {
-        ...(inPool && scenario.poolResult ? { override: scenario.poolResult } : {}),
-        ...(decision ? { ignoreDecisionKey: decision.setKey, extraDecision: decision.order } : {}),
-      }),
-    );
+    const table = resolution.groups.get(pool.name)?.standings;
+    if (table) standings.set(pool.id, table);
   }
-  const positions = state.pools.map((pool) => {
-    const s = standings.get(pool.id);
-    return {
-      poolName: pool.name,
-      complete: s?.complete ?? false,
-      rows: (s?.rows ?? []).map((r) => ({
-        teamId: r.teamId,
-        position: r.position,
-        tied: r.tied,
-      })),
-    };
-  });
-  const fixtures = state.bracket.map((f): CascadeFixture => {
-    const replaced = scenario.bracketResult?.fixtureId === f.id;
-    const stored = f.result;
-    let result: CascadeFixture["result"] = null;
-    if (replaced) {
-      // Filled in below, once the teams now in the fixture are known.
-      result = null;
-    } else if (stored?.homeTeamId && stored.awayTeamId) {
-      const winner = winnerOf(toResult(stored));
-      if (winner) {
-        result = { winner, homeTeamId: stored.homeTeamId, awayTeamId: stored.awayTeamId };
-      }
-    }
-    return {
-      code: f.code ?? f.id,
-      home: parseSource(f.homeSource ?? ""),
-      away: parseSource(f.awaySource ?? ""),
-      started: f.startedAt !== null && !f.result,
-      result,
-    };
-  });
-  const replacement = scenario.bracketResult;
-  if (replacement?.result) {
-    const code = state.bracket.find((f) => f.id === replacement.fixtureId)?.code;
-    const now = resolveBracket(positions, fixtures).get(code ?? "");
-    const winner = winnerOf(replacement.result);
-    if (now?.homeTeamId && now.awayTeamId && winner) {
-      const index = fixtures.findIndex((f) => f.code === code);
-      const target = fixtures[index];
-      if (target) {
-        fixtures[index] = {
-          ...target,
-          started: false,
-          result: { winner, homeTeamId: now.homeTeamId, awayTeamId: now.awayTeamId },
-        };
-      }
-    }
-  }
-  return { standings, positions, fixtures };
+  return { standings, resolution, input };
 }
 
 export function resolved(evaluated: Evaluated): ResolvedBracket {
-  return resolveBracket(evaluated.positions, evaluated.fixtures);
+  return evaluated.resolution?.fixtures ?? new Map<string, ResolvedFixture>();
 }
 
-/** What a scenario does to knockout matches under way, compared with the stored state. */
+/** Every stored fixture of the age group with its result, pool fixtures first. */
+function storedRows(state: AgeGroupState) {
+  return [...state.pools.flatMap((p) => p.fixtures), ...state.bracket];
+}
+
+/** What a scenario does to later matches under way, compared with the stored state. */
 export function cascadeOf(
   state: AgeGroupState,
   current: Scenario,
   next: Scenario,
-): CascadeOutcome & { before: ResolvedBracket; clearIds: string[] } {
+): {
+  before: ResolvedBracket;
+  resolved: ResolvedBracket;
+  clearResults: string[];
+  undoKickOffs: string[];
+  clearIds: string[];
+} {
   const before = evaluate(state, current);
-  const after = evaluate(state, next);
-  const outcome = bracketCascade(
-    { pools: before.positions, fixtures: before.fixtures },
-    { pools: after.positions, fixtures: after.fixtures },
-  );
-  const idOf = new Map(state.bracket.map((f) => [f.code, f.id]));
+  if (!state.structure || !before.input) {
+    return {
+      before: new Map(),
+      resolved: new Map(),
+      clearResults: [],
+      undoKickOffs: [],
+      clearIds: [],
+    };
+  }
+  const after = inputOf(state, state.structure, next);
+  const outcome = stageCascade(state.structure, before.input, after);
+  const idOf = new Map(storedRows(state).map((f) => [f.code, f.id]));
   // The fixture being changed is not "cleared": it is the change itself.
-  const changing = next.bracketResult?.fixtureId;
+  const changing = next.bracketResult?.fixtureId ?? next.poolResult?.fixtureId;
   const clearIds = [...outcome.clearResults, ...outcome.undoKickOffs]
     .map((code) => idOf.get(code) ?? "")
     .filter((id) => id && id !== changing);
-  return { ...outcome, before: resolved(before), clearIds };
+  return {
+    before: resolved(before),
+    resolved: outcome.resolution.fixtures,
+    clearResults: outcome.clearResults,
+    undoKickOffs: outcome.undoKickOffs,
+    clearIds,
+  };
 }
 
 /** A side as shown: the team, or the placeholder in words. */
 export function sideOf(
   state: AgeGroupState,
-  row: { homeSource: string | null; awaySource: string | null },
+  row: { code: string },
   side: "home" | "away",
   teamId: string | null,
 ): FixtureTeam {
   if (teamId) return { id: teamId, name: state.teamNames.get(teamId) ?? "?" };
-  const source = side === "home" ? row.homeSource : row.awaySource;
-  return { id: null, name: describeSource(parseSource(source ?? ""), labelOf(state)) };
-}
-
-function labelOf(state: AgeGroupState) {
-  const labels = new Map(state.bracket.map((f) => [f.code, f.label]));
-  return (code: string) => labels.get(code) ?? code;
+  const fixture = state.generated.get(row.code);
+  const source = side === "home" ? fixture?.home : fixture?.away;
+  if (!source || !state.structure) return { id: null, name: "?" };
+  if (source.kind !== "place") return { id: null, name: describeSlot(source, state.structure) };
+  const group = state.structure.stages
+    .flatMap((s) => s.groups)
+    .find((g) => g.code === source.group);
+  return { id: null, name: `Place ${source.place} in ${group?.name ?? source.group}` };
 }
 
 /** A bracket fixture for the desk, with its sides resolved now. */
@@ -245,7 +309,7 @@ export function describeBracketChanges(
   after: ResolvedBracket,
 ): { label: string; before: string; after: string }[] {
   const byCode = new Map(state.bracket.map((f) => [f.code, f]));
-  return compareBrackets(before, after).flatMap((c) => {
+  return compareResolutions({ fixtures: before }, { fixtures: after }).flatMap((c) => {
     const row = byCode.get(c.code);
     if (!row) return [];
     return [
@@ -262,11 +326,11 @@ export function describeBracketChanges(
 export function describeClears(state: AgeGroupState, clearIds: readonly string[]) {
   const name = (id: string | null) => state.teamNames.get(id ?? "") ?? "?";
   return clearIds.flatMap((id) => {
-    const row = state.bracket.find((f) => f.id === id);
+    const row = storedRows(state).find((f) => f.id === id);
     if (!row) return [];
     const r = row.result;
     const result = r
-      ? `${name(r.homeTeamId)} ${r.homeGoals}-${r.awayGoals} ${name(r.awayTeamId)}`
+      ? `${name(r.homeTeamId ?? row.homeTeamId)} ${r.homeGoals}-${r.awayGoals} ${name(r.awayTeamId ?? row.awayTeamId)}`
       : null;
     return [{ fixtureId: id, label: row.label, result }];
   });
@@ -275,7 +339,6 @@ export function describeClears(state: AgeGroupState, clearIds: readonly string[]
 /** The whole bracket view of an age group (E2, E3; decision 0008 §6). */
 export function bracketView(state: AgeGroupState, rules: StandingsRules): AgeGroupBracket {
   const evaluated = evaluate(state, { rules });
-  const now = resolved(evaluated);
   const fixtures = bracketDeskFixtures(state, rules);
   return {
     ageGroupId: state.ageGroupId,
@@ -289,7 +352,7 @@ export function bracketView(state: AgeGroupState, rules: StandingsRules): AgeGro
       }))
       .filter((b) => b.fixtures.length > 0),
     placings: state.bracket.length
-      ? finalPlacings(now, state.format, evaluated.positions).map((p) => ({
+      ? (evaluated.resolution?.placings ?? []).map((p) => ({
           position: p.position,
           team: p.teamId ? { id: p.teamId, name: state.teamNames.get(p.teamId) ?? "?" } : null,
         }))

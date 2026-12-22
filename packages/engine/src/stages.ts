@@ -495,7 +495,10 @@ export interface StageSlotChange {
 }
 
 /** The fixture sides that differ between two resolutions of the same structure. */
-export function compareResolutions(before: Resolution, after: Resolution): StageSlotChange[] {
+export function compareResolutions(
+  before: Pick<Resolution, "fixtures">,
+  after: Pick<Resolution, "fixtures">,
+): StageSlotChange[] {
   const changes: StageSlotChange[] = [];
   for (const [code, b] of before.fixtures) {
     const a = after.fixtures.get(code);
