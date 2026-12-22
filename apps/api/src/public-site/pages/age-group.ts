@@ -3,6 +3,7 @@ import { html, type SafeHtml } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicPool, PublicTournament } from "../public-data.js";
 import {
+  inPlayOrder,
   knockoutNames,
   matchList,
   ordinal,
@@ -65,7 +66,7 @@ export function renderPoolPage(
   pool: PublicPool,
 ): string {
   const body = html`${poolSummary(t, a, pool)}
-<h2>Matches</h2>${matchList(t.id, pool.matches, (f) => f.label.replace(`${pool.name}, `, "").replace(/^r/, "R"))}`;
+<h2>Matches</h2>${matchList(t.id, inPlayOrder(pool.matches), (f) => f.label.replace(`${pool.name}, `, "").replace(/^r/, "R"))}`;
   return shell(ctx, t, {
     title: `${a.name} ${pool.name}`,
     description: `${a.name} ${pool.name} at ${t.name}: ${pool.teams.map((tm) => tm.name).join(", ")}.`,

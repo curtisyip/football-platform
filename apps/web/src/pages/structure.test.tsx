@@ -22,6 +22,7 @@ const ageGroup = (over: Record<string, unknown> = {}) => ({
   drawLockedAt: null,
   structure: groupFinalTemplate(4),
   customStructure: false,
+  matchDays: [],
   fixtures: [],
   pools: [POOL],
   teams: [],

@@ -53,6 +53,7 @@ const ageGroup = (over: Record<string, unknown> = {}) => ({
   drawLockedAt: null,
   structure: poolsCupPlateTemplate(),
   customStructure: false,
+  matchDays: [],
   fixtures: [],
   pools: POOLS,
   teams: TEAMS,
@@ -62,6 +63,7 @@ const LOCKED = ageGroup({
   drawLockedAt: "2026-12-17T08:00:00.000Z",
   structure: poolsCupPlateTemplate(),
   customStructure: false,
+  matchDays: [],
   fixtures: [fixture(1, "A1", "A2", 1), fixture(2, "A3", "A4", 1), fixture(3, "A1", "A3", 2)],
 });
 

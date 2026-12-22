@@ -148,7 +148,7 @@ export class DrawService {
       );
       if (usage.scheduled + usage.results > 0) {
         throw new ConflictException(
-          "The draw cannot be unlocked because some matches have kicked off or have a result.",
+          "The draw cannot be unlocked because some matches have kicked off, have a match day or have a result.",
         );
       }
       await tx.fixture.deleteMany({ where: { ageGroupId } });
@@ -211,7 +211,7 @@ export class DrawService {
       const plan = await planSwap(tx, ageGroupId, input);
       if (plan.preview.scheduledAffected + plan.preview.resultsAffected > 0) {
         throw new ConflictException(
-          "Some matches in these pools have kicked off or have a result. Clear them before swapping teams.",
+          "Some matches in these pools have kicked off, have a match day or have a result. Clear them before swapping teams.",
         );
       }
       const { a, b } = plan;
@@ -383,8 +383,8 @@ function describe(fixtures: readonly FixtureRow[], names: Map<string, string>): 
 
 /**
  * How many of these fixtures have a time or a result. Results and kick-off count from
- * Phase 4; times arrive with scheduling (C7, Phases 7 and 9), which must extend this one
- * function. It guards both unlocking and swapping (decision 0005 §3, §4).
+ * Phase 4, match days from decision 0012 §7; times arrive with scheduling (Phase 9), which
+ * must extend this one function. It guards both unlocking and swapping (decision 0005 §3, §4).
  */
 async function fixtureUsage(
   tx: Tx,
@@ -394,8 +394,12 @@ async function fixtureUsage(
   // Kicked off counts as used: the match is under way (decision 0007 §7).
   // One after another: a transaction has one connection (pg 9 refuses parallel queries).
   const results = await tx.result.count({ where: { fixtureId: { in: fixtureIds } } });
+  // A match day counts too: unlocking or swapping would lose it (decision 0012 §7).
   const started = await tx.fixture.count({
-    where: { id: { in: fixtureIds }, startedAt: { not: null } },
+    where: {
+      id: { in: fixtureIds },
+      OR: [{ startedAt: { not: null } }, { matchDay: { not: null } }],
+    },
   });
   return { scheduled: started, results };
 }

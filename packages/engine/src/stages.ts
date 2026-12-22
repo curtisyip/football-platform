@@ -322,6 +322,29 @@ export function generateStageFixtures(
   return fixtures.map((f, i) => ({ ...f, sequence: firstSequence + i }));
 }
 
+/**
+ * What an organiser dates together (decision 0012 §7): each round of a stage's groups, and
+ * each section of a stage's single matches (all of them when it names none). Fixture codes
+ * in sequence order; slots in the order they are first played.
+ */
+export function matchDaySlots(
+  structure: CompetitionStructure,
+): { key: string; stage: string; label: string; codes: string[] }[] {
+  const slots = new Map<string, { key: string; stage: string; label: string; codes: string[] }>();
+  for (const f of generateStageFixtures(structure)) {
+    const stage = structure.stages.find((s) => s.code === f.stage);
+    if (!stage) continue;
+    const key = f.group !== null ? `${f.stage}:R${f.round}` : `${f.stage}:${f.section}`;
+    const single = stage.groups.length === 1 ? stage.groups[0] : undefined;
+    const label =
+      f.group !== null ? `${single ? single.name : stage.name}, round ${f.round}` : f.section;
+    const slot = slots.get(key) ?? { key, stage: stage.name, label, codes: [] };
+    slot.codes.push(f.code);
+    slots.set(key, slot);
+  }
+  return [...slots.values()];
+}
+
 /** Fixtures per stage, for the preview before the draw is locked (B2). */
 export function fixtureCounts(structure: CompetitionStructure): { stage: string; count: number }[] {
   const fixtures = generateStageFixtures(structure);

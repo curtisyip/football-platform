@@ -1,0 +1,298 @@
+{
+  "U10": {
+    "stages": [
+      {
+        "code": "LEAGUES",
+        "name": "Group play",
+        "groups": [
+          {
+            "code": "NORTH",
+            "name": "North League",
+            "size": 8,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              }
+            ]
+          },
+          {
+            "code": "SOUTH",
+            "name": "South League",
+            "size": 8,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              }
+            ]
+          }
+        ],
+        "matches": []
+      },
+      {
+        "code": "CUP",
+        "name": "APL Cup",
+        "groups": [],
+        "matches": [
+          {
+            "code": "CUP-QF1",
+            "label": "APL Cup QF1",
+            "home": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 1
+            },
+            "away": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 4
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-QF2",
+            "label": "APL Cup QF2",
+            "home": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 2
+            },
+            "away": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 3
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-QF3",
+            "label": "APL Cup QF3",
+            "home": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 1
+            },
+            "away": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 4
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-QF4",
+            "label": "APL Cup QF4",
+            "home": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 2
+            },
+            "away": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 3
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-SF1",
+            "label": "APL Cup SF1",
+            "home": {
+              "kind": "winner",
+              "match": "CUP-QF1"
+            },
+            "away": {
+              "kind": "winner",
+              "match": "CUP-QF2"
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-SF2",
+            "label": "APL Cup SF2",
+            "home": {
+              "kind": "winner",
+              "match": "CUP-QF3"
+            },
+            "away": {
+              "kind": "winner",
+              "match": "CUP-QF4"
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "CUP-F",
+            "label": "APL Cup final",
+            "home": {
+              "kind": "winner",
+              "match": "CUP-SF1"
+            },
+            "away": {
+              "kind": "winner",
+              "match": "CUP-SF2"
+            },
+            "drawAllowed": false
+          }
+        ]
+      },
+      {
+        "code": "PLAYOFF-B",
+        "name": "Playoff B",
+        "groups": [],
+        "matches": [
+          {
+            "code": "RA-SF1",
+            "label": "Ranking A semi-final 1",
+            "home": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 5
+            },
+            "away": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 6
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games A"
+          },
+          {
+            "code": "RA-SF2",
+            "label": "Ranking A semi-final 2",
+            "home": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 5
+            },
+            "away": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 6
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games A"
+          },
+          {
+            "code": "RA-F",
+            "label": "Ranking A final",
+            "home": {
+              "kind": "winner",
+              "match": "RA-SF1"
+            },
+            "away": {
+              "kind": "winner",
+              "match": "RA-SF2"
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games A"
+          },
+          {
+            "code": "RB-SF1",
+            "label": "Ranking B semi-final 1",
+            "home": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 7
+            },
+            "away": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 8
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games B"
+          },
+          {
+            "code": "RB-SF2",
+            "label": "Ranking B semi-final 2",
+            "home": {
+              "kind": "position",
+              "group": "SOUTH",
+              "position": 7
+            },
+            "away": {
+              "kind": "position",
+              "group": "NORTH",
+              "position": 8
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games B"
+          },
+          {
+            "code": "RB-F",
+            "label": "Ranking B final",
+            "home": {
+              "kind": "winner",
+              "match": "RB-SF1"
+            },
+            "away": {
+              "kind": "winner",
+              "match": "RB-SF2"
+            },
+            "drawAllowed": false,
+            "section": "Inter-zonal Ranking Games B"
+          }
+        ]
+      }
+    ],
+    "placings": [
+      {
+        "position": 1,
+        "source": {
+          "kind": "winner",
+          "match": "CUP-F"
+        }
+      },
+      {
+        "position": 2,
+        "source": {
+          "kind": "loser",
+          "match": "CUP-F"
+        }
+      }
+    ]
+  }
+}

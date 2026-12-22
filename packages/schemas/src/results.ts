@@ -96,6 +96,8 @@ export const deskFixtureSchema = z.object({
   winner: sideSchema.nullable(),
   status: matchStatusSchema,
   startedAt: z.iso.datetime().nullable(),
+  /** The day it is played (YYYY-MM-DD), once the organiser gives one (decision 0012 §7). */
+  matchDay: z.iso.date().nullable(),
   resultVersion: z.number().int(),
   result: resultSchema.nullable(),
   /**

@@ -20,6 +20,7 @@ const ageGroup = {
   drawLockedAt: "2026-12-17T08:00:00.000Z",
   structure: poolsCupPlateTemplate(),
   customStructure: false,
+  matchDays: [],
   fixtures: [],
   pools: [{ id: P, name: "A" }],
   teams: [],

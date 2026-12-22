@@ -3,6 +3,7 @@ import { DEFAULT_SEEDING_MAP, generateBracketFixtures, parseSource } from "./bra
 import { generatePoolFixtures } from "./fixtures.js";
 import { GROUP_ROUND_ROBIN_FINAL, POOLS_4X4_CUP8_PLATE8 } from "./formats.js";
 import {
+  matchDaySlots,
   describeSlot,
   fixtureCounts,
   generateStageFixtures,
@@ -551,6 +552,30 @@ describe("structure problems", () => {
     ).toEqual([
       "Cup group, place 1: A is not played before it.",
       "Cup group, place 2: A is not played before it.",
+    ]);
+  });
+});
+
+describe("match days (decision 0012 §7)", () => {
+  it("dates each round of a stage's groups together, and each section's matches", () => {
+    const slots = matchDaySlots(poolsCupPlateTemplate());
+    expect(slots.map((s) => [s.key, s.stage, s.label, s.codes.length])).toEqual([
+      ["POOLS:R1", "Pools", "Pools, round 1", 8],
+      ["POOLS:R2", "Pools", "Pools, round 2", 8],
+      ["POOLS:R3", "Pools", "Pools, round 3", 8],
+      ["KO:Cup", "Cup and Plate", "Cup", 12],
+      ["KO:Plate", "Cup and Plate", "Plate", 12],
+    ]);
+    expect(slots[0]?.codes.slice(0, 2)).toEqual(["A-R1-1", "A-R1-2"]);
+  });
+
+  it("names a stage's only group, and a stage's matches by the stage", () => {
+    const slots = matchDaySlots(groupFinalTemplate(4));
+    expect(slots.map((s) => [s.label, s.codes])).toEqual([
+      ["Pool A, round 1", ["A-R1-1", "A-R1-2"]],
+      ["Pool A, round 2", ["A-R2-1", "A-R2-2"]],
+      ["Pool A, round 3", ["A-R3-1", "A-R3-2"]],
+      ["Final", ["CUP-F"]],
     ]);
   });
 });

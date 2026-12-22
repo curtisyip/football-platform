@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEFAULT_SHOOT_OUT_RULES,
+  generateStageFixtures,
   structureProblems,
   type CompetitionStructure,
 } from "@football/engine";
@@ -37,10 +38,13 @@ export interface TeamRow {
 export type MatchStage = "POOL" | "CUP" | "PLATE";
 
 /**
- * With a structure: the group, single match or stage a row belongs to, by code (decision
- * 0012). A stage suits matches the organiser names alike ("Placing games").
+ * With a structure: the group a row belongs to, or the fixtures it may be one of, by code
+ * (decision 0012): a single match, a section of matches, or a whole stage. A stage or
+ * section suits matches the organiser names alike ("Placing games").
  */
-export type MatchTarget = { kind: "group" | "match" | "stage"; code: string; name: string };
+export type MatchTarget =
+  | { kind: "group"; code: string; name: string }
+  | { kind: "fixtures"; codes: string[]; name: string };
 
 export interface MatchRow {
   line: number;
@@ -52,6 +56,8 @@ export interface MatchRow {
   label: string;
   home: string;
   away: string;
+  /** The match day (YYYY-MM-DD) from the `date` column, if given (decision 0012 §7). */
+  matchDay: string | null;
   result:
     | {
         kind: "score";
@@ -226,17 +232,31 @@ function anyGroup(structure: CompetitionStructure, text: string) {
     .find((g) => keys.includes(nameKey(g.code)) || keys.includes(nameKey(g.name)));
 }
 
-/** A row's group, single match or stage, by code, name or label, in that order. */
+/**
+ * A row's group, single match, section or stage, by code, name or label, in that order.
+ * A section is named by the matches that give it (`section`).
+ */
 function matchTarget(structure: CompetitionStructure, text: string): MatchTarget | null {
   const group = anyGroup(structure, text);
   if (group) return { kind: "group", code: group.code, name: group.name };
   const key = nameKey(text);
-  const match = structure.stages
-    .flatMap((s) => s.matches)
-    .find((m) => nameKey(m.code) === key || nameKey(m.label) === key);
-  if (match) return { kind: "match", code: match.code, name: match.label };
+  const fixtures = generateStageFixtures(structure);
+  const match = fixtures.find(
+    (f) => f.group === null && (nameKey(f.code) === key || nameKey(f.label) === key),
+  );
+  if (match) return { kind: "fixtures", codes: [match.code], name: match.label };
+  const section = fixtures.filter((f) => f.group === null && nameKey(f.section) === key);
+  if (section.length > 0) {
+    return {
+      kind: "fixtures",
+      codes: section.map((f) => f.code),
+      name: section[0]?.section ?? text,
+    };
+  }
   const stage = structure.stages.find((s) => nameKey(s.code) === key || nameKey(s.name) === key);
-  return stage ? { kind: "stage", code: stage.code, name: stage.name } : null;
+  if (!stage) return null;
+  const codes = fixtures.filter((f) => f.stage === stage.code).map((f) => f.code);
+  return { kind: "fixtures", codes, name: stage.name };
 }
 
 type Csv = { header: string[]; rows: CsvRow[] };
@@ -329,7 +349,7 @@ function readMatches(csv: Csv, structures: Structures, problems: string[]): Matc
     const stage: MatchStage | null = target
       ? target.kind === "group"
         ? "POOL"
-        : target.code.startsWith("PLATE-")
+        : target.codes.every((c) => c.startsWith("PLATE-"))
           ? "PLATE"
           : "CUP"
       : structure
@@ -384,6 +404,10 @@ function readMatches(csv: Csv, structures: Structures, problems: string[]): Matc
         result = { kind: "score", homeGoals, awayGoals, decidedBy, homePenalties, awayPenalties };
       }
     }
+    const matchDay = v.date || null;
+    if (matchDay && !isDate(matchDay)) {
+      errors.push(`${at}: date "${v.date}" is not a date written YYYY-MM-DD.`);
+    }
     problems.push(...errors);
     if (errors.length > 0 || !stage) return [];
     return [
@@ -392,6 +416,7 @@ function readMatches(csv: Csv, structures: Structures, problems: string[]): Matc
         ageGroup: v.age_group ?? "",
         stage,
         target,
+        matchDay,
         label: v.label || v.match || "",
         home: v.home ?? "",
         away: v.away ?? "",
@@ -399,6 +424,13 @@ function readMatches(csv: Csv, structures: Structures, problems: string[]): Matc
       },
     ];
   });
+}
+
+/** A real calendar date written YYYY-MM-DD. */
+function isDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const d = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
 }
 
 function readReference(csv: Csv, structures: Structures, problems: string[]): ReferenceRow[] {

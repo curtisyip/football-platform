@@ -1,8 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { getFormat } from "@football/engine";
+import { getFormat, matchDaySlots, type CompetitionStructure } from "@football/engine";
 import {
   competitionStructureSchema,
   type AgeGroupChangeResult,
+  type MatchDaySlot,
   type AgeGroupDetail,
   type AgeGroupCreate,
   type AgeGroupDetails,
@@ -87,6 +88,7 @@ export class AgeGroupsService {
       // A plain copy of the engine's read-only structure, in the shape the app reads.
       structure: competitionStructureSchema.parse(structure),
       customStructure: row.customStructure,
+      matchDays: row.drawLockedAt ? matchDaysOf(structure, row.fixtures) : [],
       drawLockedAt: row.drawLockedAt?.toISOString() ?? null,
       pools: row.pools.map((p) => ({ id: p.id, name: p.name })),
       teams: row.teamEntries.map((t) => ({
@@ -251,4 +253,28 @@ function duplicate(name: string): string {
 
 function audited(a: { name: string; teamCap: number; format: string; standingsPublic: boolean }) {
   return { name: a.name, teamCap: a.teamCap, format: a.format, standingsPublic: a.standingsPublic };
+}
+
+/** The rounds and matches to date together, with the day their fixtures share (decision 0012 §7). */
+function matchDaysOf(
+  structure: CompetitionStructure,
+  fixtures: readonly { id: string; code: string; matchDay: Date | null }[],
+): MatchDaySlot[] {
+  const byCode = new Map(fixtures.map((f) => [f.code, f]));
+  return matchDaySlots(structure).flatMap((slot) => {
+    const rows = slot.codes.flatMap((c) => byCode.get(c) ?? []);
+    if (rows.length === 0) return [];
+    const days = new Set(rows.map((f) => f.matchDay?.toISOString().slice(0, 10) ?? null));
+    const [only] = days;
+    return [
+      {
+        key: slot.key,
+        stage: slot.stage,
+        label: slot.label,
+        fixtureIds: rows.map((f) => f.id),
+        date: days.size === 1 ? (only ?? null) : null,
+        mixed: days.size > 1,
+      },
+    ];
+  });
 }

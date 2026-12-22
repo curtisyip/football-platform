@@ -277,6 +277,9 @@ model Fixture {
   awaySource    String?   @map("away_source")
   homeTeamId    String?   @map("home_team_id") @db.Uuid
   awayTeamId    String?   @map("away_team_id") @db.Uuid
+  /// The day the match is played, for leagues over weeks (decision 0012 §7). A date only:
+  /// times and pitches arrive with scheduling (Phase 9).
+  matchDay      DateTime? @map("match_day") @db.Date
   /// Set when the desk marks the match as kicked off (G3; decision 0007 §2).
   startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
   /// Goes up on every result change; saves name the version they were based on (decision 0007 §4).

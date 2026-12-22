@@ -283,7 +283,7 @@ describe("kick-off (G3)", () => {
       .set(SAME_ORIGIN)
       .expect(409);
     expect(res.body.message).toBe(
-      "The draw cannot be unlocked because some matches have kicked off or have a result.",
+      "The draw cannot be unlocked because some matches have kicked off, have a match day or have a result.",
     );
   });
 });

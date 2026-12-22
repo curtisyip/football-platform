@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ageGroupFormatSchema, poolSchema } from "./age-groups.js";
 import { idSchema, nameSchema, optionalTextSchema } from "./common.js";
 import { fixtureSchema } from "./draw.js";
+import { matchDaySlotSchema } from "./match-days.js";
 import { competitionStructureSchema } from "./structure.js";
 
 /**
@@ -72,12 +73,20 @@ export const ageGroupDetailSchema = z.object({
   structure: competitionStructureSchema,
   /** The organiser set the structure, rather than taking the format's. */
   customStructure: z.boolean(),
+  /** Once locked: the rounds and matches to give match days (decision 0012 §7). */
+  matchDays: z.array(matchDaySlotSchema),
 });
 export type AgeGroupDetail = z.infer<typeof ageGroupDetailSchema>;
 
 /** A warning that never blocks a save (rule 6), e.g. a club name like an existing one. */
 export const warningSchema = z.object({
-  code: z.enum(["similar-club", "duplicate-seed", "same-club-in-pool", "withdrawn-after-lock"]),
+  code: z.enum([
+    "similar-club",
+    "duplicate-seed",
+    "same-club-in-pool",
+    "withdrawn-after-lock",
+    "outside-tournament-dates",
+  ]),
   message: z.string(),
 });
 export type Warning = z.infer<typeof warningSchema>;

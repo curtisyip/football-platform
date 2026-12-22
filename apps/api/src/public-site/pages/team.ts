@@ -3,6 +3,8 @@ import { html } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTeam, PublicTournament } from "../public-data.js";
 import {
+  formatMatchDay,
+  inPlayOrder,
   knockoutNames,
   matchItem,
   matchList,
@@ -30,11 +32,9 @@ export function renderTeamPage(
   team: PublicTeam,
 ): string {
   const pool = a.pools.find((p) => p.id === team.poolId);
-  const poolMatches = pool?.matches.filter((f) => involves(f, team.id)) ?? [];
+  const poolMatches = inPlayOrder(pool?.matches.filter((f) => involves(f, team.id)) ?? []);
   const knockouts = a.brackets.flatMap((b) => b.fixtures).filter((f) => involves(f, team.id));
-  const next = [...poolMatches, ...knockouts]
-    .filter((f) => f.result === null)
-    .sort((x, y) => x.sequence - y.sequence)[0];
+  const next = inPlayOrder([...poolMatches, ...knockouts]).find((f) => f.result === null);
   const row = pool?.standings.rows.find((r) => r.team.id === team.id);
   const placing = a.placings.find((p) => p.team?.id === team.id);
   const routes = a.routes.filter((r) => r.poolId === team.poolId);
@@ -44,7 +44,7 @@ export function renderTeamPage(
     ? html`<p>The draw has not been made yet.</p>`
     : next
       ? html`<section class="card next" aria-labelledby="next-heading"><h2 id="next-heading" style="margin-top:0">Next match</h2>
-<p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br><span class="muted">Time and pitch to be confirmed</span>${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
+<p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br>${next.matchDay ? html`${formatMatchDay(next.matchDay)}<br>` : ""}<span class="muted">Time and pitch to be confirmed</span>${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
       : placing
         ? html`<section class="card next"><p style="margin:0">Finished <strong>${ordinal(placing.position)}</strong> in ${a.name}.</p></section>`
         : html`<section class="card next"><p style="margin:0">The next match depends on other results. See the path below.</p></section>`;

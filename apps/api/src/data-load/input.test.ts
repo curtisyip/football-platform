@@ -176,8 +176,8 @@ describe("readInput", () => {
       expect(input.teams.map((t) => t.pool)).toEqual(["A", "A", "A", "B", "B", "B"]);
       expect(input.matches.map((m) => [m.stage, m.target])).toEqual([
         ["POOL", { kind: "group", code: "A", name: "Group A" }],
-        ["CUP", { kind: "match", code: "F", name: "Final" }],
-        ["CUP", { kind: "stage", code: "FINALS", name: "Finals" }],
+        ["CUP", { kind: "fixtures", codes: ["F"], name: "Final" }],
+        ["CUP", { kind: "fixtures", codes: ["F"], name: "Finals" }],
       ]);
       expect(input.reference.map((r) => [r.table, r.pool])).toEqual([
         ["Group B", "B"],

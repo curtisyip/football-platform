@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { DrawSection } from "@/components/DrawSection";
 import { FixturesSection } from "@/components/FixturesSection";
+import { MatchDaysSection } from "@/components/MatchDaysSection";
 import { PoolsSection } from "@/components/PoolsSection";
 import { BracketSection } from "@/components/BracketSection";
 import { StandingsSection } from "@/components/StandingsSection";
@@ -72,6 +73,7 @@ export function AgeGroupPage() {
                 ["brackets-heading", knockoutLabel],
               ] as const)
             : []),
+          ...(a.matchDays.length > 0 ? ([["match-days-heading", "Match days"]] as const) : []),
           ...(a.fixtures.length > 0 ? ([["fixtures-heading", "Fixtures"]] as const) : []),
           ["teams-heading", "Teams"],
         ]}
@@ -83,6 +85,7 @@ export function AgeGroupPage() {
       {locked && a.structure.stages.length > 1 && (
         <BracketSection tournamentId={tournamentId} ageGroupId={a.id} title={knockoutLabel} />
       )}
+      <MatchDaysSection ageGroup={a} change={change} />
       <FixturesSection ageGroup={a} />
       <TeamsSection ageGroup={a} change={change} />
     </main>
