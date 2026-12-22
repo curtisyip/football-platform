@@ -1,0 +1,65 @@
+# 0012: Competitions in stages, and leagues
+
+Status: accepted. Date: 22 December 2026.
+
+## Context
+
+The organiser asked for the platform to handle three more competitions, all run on Cup Manager (22 December 2026: "let's make our app able to handle all these tournaments/leagues"):
+
+- [Cambridge Cup](https://cambridgecup.nz/): a 3-day tournament, 10 grades, 115 teams, 372 games (2026).
+- [Auckland Champions Cup](https://aucklandchampionscup.nz/): a 3-day tournament, 11 grades (2026).
+- [Academy Premier League](https://academypremierleague.co.nz/): a **league**. North and South (2027: North and South-East) leagues play weekly over a school term, with inter-group rounds, then a Finals Day with an APL Cup, Plate and Bowl and crossover rounds. 6 grades, 62 teams, 259 games (2026).
+
+Their published 2026 results (read 22 December 2026: structure, team counts and scores only, no player data) show one shape everywhere, with nearly every grade different:
+
+| Example | Structure |
+|---|---|
+| Cambridge 8th Grade, 8 teams | 2 groups of 4 → top 2 of each into a Cup group of 4, bottom 2 into a Plate group of 4 → a Cup final and a Plate final |
+| Cambridge 10th Grade, 22 teams | groups of 4, 4, 4, 5, 5 → Cup finals groups of 3 and Plate groups of 3 → placing matches |
+| Cambridge 14th Grade Boys, 11 teams | groups of 6 and 5 → Playoff A and placing games |
+| Auckland 12th Grade, 3 groups | groups → Cup groups D and E → Cup final, plus placing games |
+| APL U10 2026, 16 teams | North and South leagues → APL Cup, Playoff B, inter-zonal ranking games |
+
+Group sizes run from 3 to 6, a grade can mix sizes, and some groups play more than one round robin. Our two fixed formats (decision 0011) cover none of these grades. Adding one generator per pattern would never catch up.
+
+## Decisions
+
+The organiser chose both (22 December 2026): **general stages**, and **leagues** are in scope.
+
+1. **A competition is a sequence of stages.** Each age group (Cup Manager's "category" or grade) has ordered stages, such as "Group play", "Playoff A", "Finals". A stage holds:
+   - **groups**: any number of teams (2 or more) playing a round robin, once or more (`rounds`, default 1); and/or
+   - **matches**: single games such as a final, a 3rd-place match or a crossover, each with a label.
+2. **Every slot has a source.** A team's place in a group, and each side of a match, is one of:
+   - a team (the first stage, or a fixed pairing);
+   - the team finishing in position *n* of a group in an earlier stage;
+   - the winner or loser of an earlier match.
+
+   Sources resolve the way bracket placeholders do now (decision 0008): when the feeding group is complete, or the feeding match has a result. A correction that changes a resolved slot shows a preview and asks before clearing later results (E3, E4). Kinds of source not yet seen in real data (such as "best 3rd place across groups") are not built.
+3. **Matches in a group can be drawn; single matches cannot** unless the stage says so. A single match goes to extra time or penalties as now. Shoot-outs in group play stay a tournament setting (decision 0011 §4).
+4. **Final placings are data.** An age group lists its placings as sources ("1st: winner of the Cup final; 3rd: 3rd in the Cup group" and so on). The public site and the data load comparison use them.
+5. **The two formats become templates.** "4 pools of 4, then Cup and Plate" and "one group, then a final" create the same stage structure they generate now. Existing age groups are migrated to stages with identical fixtures, results and labels, and every existing test (the 2026 golden files included) must pass unchanged in outcome.
+6. **Building the structure.** The organiser builds stages in the organiser app: add a stage, add groups (size, rounds) and matches, and pick each source from lists. A preview shows the fixture count and games per team before the draw is locked. The data load (C7) reads a structure file, so a real event can be copied exactly. No drag-and-drop.
+7. **Leagues** are competitions whose matches run over weeks: groups with one or more round robins, played on match days across a term, then later stages (a finals day). They use the same stages. What a league adds:
+   - **match days**: each round of a group can be given a date, and the desk and the public site list matches by match day;
+   - **inter-group rounds**: a stage of fixed pairings between teams of different groups, counted in its own table.
+
+   Still out of scope: seasons that carry over between years, promotion and relegation, registration, player records and statistics (Golden Boot, MVP), payments.
+8. **Standings rules stay per tournament** (decision 0006). APL's order (goal difference before head-to-head) and the SGM order (points, goal difference, goals scored, goals against, wins, head-to-head) differ: "goals against" and "most wins" are added as tiebreakers only when a real event's data is loaded that needs them.
+9. **Copy what was played.** Each competition is verified by replaying one real grade through the data load and comparing every published table and placing, as with the 2026 Elite Cup (decision 0011). Formats are never guessed.
+
+## Build order
+
+Each phase ends with a merged PR and everything runnable.
+
+1. Scope documents (this record, CLAUDE.md, requirements).
+2. Engine: stages, sources, resolution, placings, the two templates; exhaustive tests.
+3. Storage: stages, groups, slots and matches in Prisma; migrate existing age groups; the API reads and writes them. The draw lock, standings, desk and brackets work from stages.
+4. Organiser app: stage builder with preview; age group page, desk and public site show stages.
+5. Data load: a structure file; golden test from one real Cambridge Cup grade and one Auckland Champions Cup grade.
+6. Leagues: match days and inter-group rounds; golden test from one APL grade.
+
+## Consequences
+
+- The largest change since the start. The Elite Cup shadow run must keep passing at every phase.
+- "Pool", "Cup" and "Plate" stop being fixed ideas in the code; they become names of groups and stages.
+- The product brief's "leagues" horizon starts here, but only as fixtures and tables over weeks.

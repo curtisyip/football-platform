@@ -53,7 +53,7 @@ The first tournament circuit is the creator's own: the Auckland International Yo
 - Player statistics, player profiles, transfers.
 - Online registration, payments, push/SMS notifications.
 - An automatic scheduler.
-- League/season management, discovery and matchmaking.
+- Season management (carry-over, promotion and relegation), discovery and matchmaking. Leagues as fixtures and tables over weeks are in scope (decision 0012).
 
 ## 7. Reference tournament format
 
@@ -95,7 +95,7 @@ What an organiser needs to run a real event.
 
 ## 9. Deferred (not in MVP)
 
-Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login; club accounts, club-owned player lists and age/ID verification; pitch-side score entry; offline desk mode; notifications to parents; online payments; auto-scheduler; CSV import screen; club merge; drag-and-drop scheduling; audit log viewer; generated PDF; outcome-rule engine for cancelled matches; revert-as-a-unit for bulk changes; "my team" shortcut; automatic polling; player stats, profiles and cross-tournament history; league and season management; discovery and matchmaking.
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login; club accounts, club-owned player lists and age/ID verification; pitch-side score entry; offline desk mode; notifications to parents; online payments; auto-scheduler; CSV import screen; club merge; drag-and-drop scheduling; audit log viewer; generated PDF; outcome-rule engine for cancelled matches; revert-as-a-unit for bulk changes; "my team" shortcut; automatic polling; player stats, profiles and cross-tournament history; season management (carry-over, promotion and relegation; leagues as fixtures and tables over weeks are in scope, decision 0012); discovery and matchmaking.
 
 ## 10. Exit criteria for the shadow run
 
