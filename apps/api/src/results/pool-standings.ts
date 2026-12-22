@@ -4,7 +4,6 @@ import {
   type Standings,
   type StandingsRules,
 } from "@football/engine";
-import type { PoolStandings } from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 
 type Db = Prisma.TransactionClient;
@@ -84,34 +83,4 @@ export function standingsOf(
       ...(options.extraDecision ? [{ order: options.extraDecision }] : []),
     ],
   });
-}
-
-export function teamNames(
-  pool: LoadedPool,
-): Map<string, { id: string; name: string; withdrawn: boolean }> {
-  return new Map(
-    pool.placements.map((p) => [
-      p.teamEntry.id,
-      { id: p.teamEntry.id, name: p.teamEntry.name, withdrawn: p.teamEntry.status === "WITHDRAWN" },
-    ]),
-  );
-}
-
-export function toPoolStandings(pool: LoadedPool, standings: Standings): PoolStandings {
-  const names = teamNames(pool);
-  const ref = (id: string) => {
-    const t = names.get(id);
-    return { id, name: t?.name ?? "?" };
-  };
-  return {
-    poolId: pool.id,
-    poolName: pool.name,
-    complete: standings.complete,
-    rows: standings.rows.map(({ teamId, ...row }) => ({
-      team: ref(teamId),
-      withdrawn: names.get(teamId)?.withdrawn ?? false,
-      ...row,
-    })),
-    unresolvedTies: standings.unresolvedTies.map((tie) => tie.map(ref)),
-  };
 }

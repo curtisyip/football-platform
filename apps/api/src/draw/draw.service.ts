@@ -16,7 +16,13 @@ import type {
 } from "@football/schemas";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
 import { PrismaService } from "../database/prisma.service.js";
-import { describeFixtures, fixtureRows, structureOf, templateStructure } from "./structure.js";
+import {
+  describeFixtures,
+  fixtureRows,
+  readStructure,
+  structureOf,
+  templateStructure,
+} from "./structure.js";
 import { Prisma } from "../generated/prisma/client.js";
 
 type Tx = Prisma.TransactionClient;
@@ -29,6 +35,10 @@ interface DrawState {
   lockedAt: Date | null;
   /** What the age group plays: stored at lock, otherwise what its format gives now. */
   structure: CompetitionStructure;
+  /** The organiser set the structure: its groups' sizes are what the draw must fill. */
+  custom: boolean;
+  /** Pools of groups fed by an earlier stage (created at lock): never placed into. */
+  fedPools: { id: string; name: string }[];
   pools: {
     id: string;
     name: string;
@@ -75,7 +85,21 @@ export class DrawService {
       const problems = lockProblems(state);
       if (problems.length > 0)
         throw new ConflictException(`The draw cannot be locked yet. ${problems.join(" ")}`);
-      const fixtures = generate(state);
+      // Groups fed by an earlier stage get their pools now; their teams come later.
+      const drawn = new Set(state.pools.map((p) => p.name));
+      const fedGroups = state.structure.stages
+        .flatMap((st) => st.groups)
+        .filter((g) => !drawn.has(g.code));
+      const fedPools = [];
+      for (const [i, g] of fedGroups.entries()) {
+        fedPools.push(
+          await tx.pool.create({
+            data: { ageGroupId, name: g.code, sortOrder: state.pools.length + i },
+            select: { id: true, name: true },
+          }),
+        );
+      }
+      const fixtures = generate({ ...state, fedPools });
       await tx.fixture.createMany({ data: fixtures });
       await tx.ageGroup.update({
         where: { id: ageGroupId },
@@ -133,9 +157,21 @@ export class DrawService {
       const freed = await tx.poolPlacement.deleteMany({
         where: { ageGroupId, teamEntry: { status: "WITHDRAWN" } },
       });
+      // Pools of groups fed by an earlier stage go; a format's structure is made again at
+      // the next lock, while the organiser's own is kept (decision 0012).
+      const custom = await tx.ageGroup.findUniqueOrThrow({
+        where: { id: ageGroupId },
+        select: { customStructure: true, structure: true },
+      });
+      const drawnCodes = drawGroupCodes(custom.customStructure ? custom.structure : null);
+      if (drawnCodes) {
+        await tx.pool.deleteMany({ where: { ageGroupId, name: { notIn: [...drawnCodes] } } });
+      }
       await tx.ageGroup.update({
         where: { id: ageGroupId },
-        data: { drawLockedAt: null, structure: Prisma.DbNull },
+        data: custom.customStructure
+          ? { drawLockedAt: null }
+          : { drawLockedAt: null, structure: Prisma.DbNull },
       });
       return {
         entries: [
@@ -235,20 +271,24 @@ async function loadDraw(db: Tx, ageGroupId: string): Promise<DrawState> {
   const counted = row.drawLockedAt
     ? row.teamEntries // after lock, withdrawn teams keep their place (decision 0005 §5)
     : row.teamEntries.filter((t) => t.status === "CONFIRMED");
-  const pools = row.pools.map((pool) => ({
-    id: pool.id,
-    name: pool.name,
-    teams: counted
-      .filter((t) => t.placement?.poolId === pool.id)
-      .map((t) => ({
-        id: t.id,
-        name: t.name,
-        clubId: t.clubId,
-        clubName: t.club.name,
-        position: t.placement?.position ?? 0,
-      }))
-      .sort((x, y) => x.position - y.position),
-  }));
+  const drawn = drawGroupCodes(row.customStructure ? row.structure : null);
+  const isDrawPool = (name: string) => drawn === null || drawn.has(name);
+  const pools = row.pools
+    .filter((p) => isDrawPool(p.name))
+    .map((pool) => ({
+      id: pool.id,
+      name: pool.name,
+      teams: counted
+        .filter((t) => t.placement?.poolId === pool.id)
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          clubId: t.clubId,
+          clubName: t.club.name,
+          position: t.placement?.position ?? 0,
+        }))
+        .sort((x, y) => x.position - y.position),
+    }));
   const poolSizes = new Map(pools.map((p) => [p.name, p.teams.length]));
   const structure =
     structureOf({
@@ -264,6 +304,8 @@ async function loadDraw(db: Tx, ageGroupId: string): Promise<DrawState> {
     format: row.format,
     lockedAt: row.drawLockedAt,
     structure,
+    custom: row.customStructure,
+    fedPools: row.pools.filter((p) => !isDrawPool(p.name)).map((p) => ({ id: p.id, name: p.name })),
     pools,
     unplaced: counted.filter((t) => t.status === "CONFIRMED" && !t.placement).length,
     teamNames: new Map(row.teamEntries.map((t) => [t.id, t.name])),
@@ -272,6 +314,20 @@ async function loadDraw(db: Tx, ageGroupId: string): Promise<DrawState> {
 
 function lockProblems(state: DrawState): string[] {
   if (state.lockedAt) return [`The ${state.name} draw is already locked.`];
+  if (state.custom) {
+    // The organiser's groups: each must hold exactly its size (decision 0012).
+    const groups = state.structure.stages[0]?.groups ?? [];
+    const problems = groups.flatMap((g) => {
+      const count = state.pools.find((p) => p.name === g.code)?.teams.length ?? 0;
+      return count === g.size ? [] : [`${g.name} has ${count} of ${g.size} teams.`];
+    });
+    if (state.unplaced > 0) {
+      problems.push(
+        `${state.unplaced} confirmed ${state.unplaced === 1 ? "team is" : "teams are"} not in a group.`,
+      );
+    }
+    return problems;
+  }
   return drawLockProblems(
     state.pools.map((p) => ({ poolName: p.name, teamCount: p.teams.length })),
     getFormat(state.format).poolSize,
@@ -279,12 +335,23 @@ function lockProblems(state: DrawState): string[] {
   );
 }
 
+/** Codes of the groups the draw fills; null when every pool is one (a format's pools). */
+export function drawGroupCodes(structure: Prisma.JsonValue | null): Set<string> | null {
+  if (structure === null) return null;
+  const parsed = readStructure(structure);
+  return new Set((parsed.stages[0]?.groups ?? []).map((g) => g.code));
+}
+
 function drawGroups(state: DrawState) {
-  return state.pools.map((p) => ({
-    poolId: p.id,
-    name: p.name,
-    teamIds: p.teams.map((t) => t.id),
-  }));
+  const fed = state.fedPools.map((p) => ({ poolId: p.id, name: p.name, teamIds: [] }));
+  return [
+    ...fed,
+    ...state.pools.map((p) => ({
+      poolId: p.id,
+      name: p.name,
+      teamIds: p.teams.map((t) => t.id),
+    })),
+  ];
 }
 
 /** Every fixture row the structure gives with this draw (E1, E2). */

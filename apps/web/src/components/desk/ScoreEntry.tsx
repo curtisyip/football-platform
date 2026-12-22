@@ -249,10 +249,10 @@ function CorrectionPreview(props: {
             {preview.after ? scoreLine(fixture, preview.after) : "no result"}
           </p>
           {preview.poolName === null ? null : preview.standingsChanges.length === 0 ? (
-            <p className="text-sm">Pool {preview.poolName} standings do not change.</p>
+            <p className="text-sm">{preview.groupName} standings do not change.</p>
           ) : (
             <div className="text-sm">
-              <p className="font-medium">Pool {preview.poolName} standings change:</p>
+              <p className="font-medium">{preview.groupName} standings change:</p>
               <ul className="list-disc pl-5">
                 {preview.standingsChanges.map((c) => (
                   <li key={c.team.id}>
@@ -264,7 +264,7 @@ function CorrectionPreview(props: {
           )}
           {preview.completeBefore && !preview.completeAfter && (
             <p className="text-sm text-amber-900">
-              Pool {preview.poolName} will no longer be complete.
+              {preview.groupName} will no longer be complete.
             </p>
           )}
           {preview.bracketChanges.length > 0 && (

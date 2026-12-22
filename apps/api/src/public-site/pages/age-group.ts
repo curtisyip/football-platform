@@ -39,7 +39,7 @@ export function renderAgeGroupPage(
     : html`<nav class="pills" aria-label="Knockouts">${a.brackets.map((b) => html`<a class="pill" href="${paths.bracket(t.id, a.id, b.bracket)}">${b.name}</a>`)}</nav>
 ${a.pools.map(
   (p) =>
-    html`<section aria-labelledby="pool-${p.id}"><h2 id="pool-${p.id}"><a href="${paths.pool(t.id, a.id, p.id)}">Pool ${p.name}</a></h2>${poolSummary(t, a, p)}</section>`,
+    html`<section aria-labelledby="pool-${p.id}"><h2 id="pool-${p.id}"><a href="${paths.pool(t.id, a.id, p.id)}">${p.name}</a></h2>${poolSummary(t, a, p)}</section>`,
 )}
 ${
   placed.length > 0
@@ -65,13 +65,13 @@ export function renderPoolPage(
   pool: PublicPool,
 ): string {
   const body = html`${poolSummary(t, a, pool)}
-<h2>Matches</h2>${matchList(t.id, pool.matches, (f) => f.label.replace(`Pool ${pool.name}, `, "").replace(/^r/, "R"))}`;
+<h2>Matches</h2>${matchList(t.id, pool.matches, (f) => f.label.replace(`${pool.name}, `, "").replace(/^r/, "R"))}`;
   return shell(ctx, t, {
-    title: `${a.name} Pool ${pool.name}`,
-    description: `${a.name} Pool ${pool.name} at ${t.name}: ${pool.teams.map((tm) => tm.name).join(", ")}.`,
+    title: `${a.name} ${pool.name}`,
+    description: `${a.name} ${pool.name} at ${t.name}: ${pool.teams.map((tm) => tm.name).join(", ")}.`,
     crumbs: [
       { label: a.name, href: paths.ageGroup(t.id, a.id) },
-      { label: `Pool ${pool.name}`, href: paths.pool(t.id, a.id, pool.id) },
+      { label: `${pool.name}`, href: paths.pool(t.id, a.id, pool.id) },
     ],
     body,
   });
@@ -82,24 +82,26 @@ export function renderBracketPage(
   ctx: PageContext,
   t: PublicTournament,
   a: PublicAgeGroup,
-  which: "CUP" | "PLATE",
+  which: string,
 ): string | null {
-  const b = a.brackets.find((x) => x.bracket === which);
+  // "cup" was the address of a one-group age group's final before stages had names.
+  const b =
+    a.brackets.find((x) => x.bracket === which) ??
+    (which === "cup" && a.brackets.length === 1 ? a.brackets[0] : undefined);
   if (!b) return null;
-  // One group then a final (decision 0011) has a single match: no rounds to lay out.
-  const body =
-    b.fixtures.length === 1
-      ? matchList(t.id, b.fixtures)
-      : html`<div class="cols">${ROUNDS.map(
-          (r) =>
-            html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => capitalise(f.label.replace(`${b.name} `, "")))}</section>`,
-        )}</div>`;
+  // Quarter-finals are laid out round by round; anything else is a plain list.
+  const body = !b.fixtures.some((f) => /QF\d$/.test(f.label))
+    ? matchList(t.id, b.fixtures)
+    : html`<div class="cols">${ROUNDS.map(
+        (r) =>
+          html`<section aria-label="${r.name}"><h2>${r.name}</h2>${matchList(t.id, b.fixtures.filter(r.match), (f) => capitalise(f.label.replace(`${b.name} `, "")))}</section>`,
+      )}</div>`;
   return shell(ctx, t, {
     title: `${a.name} ${b.name}`,
     description: `${a.name} ${b.name} at ${t.name}.`,
     crumbs: [
       { label: a.name, href: paths.ageGroup(t.id, a.id) },
-      { label: b.name, href: paths.bracket(t.id, a.id, which) },
+      { label: b.name, href: paths.bracket(t.id, a.id, b.bracket) },
     ],
     body,
     wide: true,

@@ -76,7 +76,7 @@ export class PublicSiteService {
     });
   }
 
-  bracketPage(tournamentId: string, ageGroupId: string, which: "CUP" | "PLATE", path: string) {
+  bracketPage(tournamentId: string, ageGroupId: string, which: string, path: string) {
     return this.page(tournamentId, path, (ctx, t) => {
       const a = t.ageGroups.find((x) => x.id === ageGroupId);
       return a ? renderBracketPage(ctx, t, a, which) : null;

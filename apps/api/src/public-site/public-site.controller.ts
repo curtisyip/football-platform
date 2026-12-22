@@ -29,6 +29,17 @@ class PublicIdPipe implements PipeTransform<string, string> {
 }
 const id = new PublicIdPipe();
 
+const SLUG = /^[a-z0-9][a-z0-9-]{0,60}$/;
+
+/** A stage's slug in a public URL; anything else is a page that does not exist. */
+class PublicSlugPipe implements PipeTransform<string, string> {
+  transform(value: string): string {
+    if (!SLUG.test(value)) throw new NotFoundException("Page not found.");
+    return value;
+  }
+}
+const slug = new PublicSlugPipe();
+
 /** HTML with the public cache policy (J7, J8; decision 0003). */
 const PublicPage = () =>
   applyDecorators(
@@ -85,24 +96,16 @@ export class PublicSiteController {
     return this.publicSite.poolPage(t, a, p, req.path);
   }
 
-  @Get("t/:tournamentId/a/:ageGroupId/cup")
+  /** A stage or section of one ("cup", "plate", "final", "playoff-a"; decision 0012). */
+  @Get("t/:tournamentId/a/:ageGroupId/:stage")
   @PublicPage()
-  cup(
+  stage(
     @Param("tournamentId", id) t: string,
     @Param("ageGroupId", id) a: string,
+    @Param("stage", slug) stage: string,
     @Req() req: Request,
   ): Promise<string> {
-    return this.publicSite.bracketPage(t, a, "CUP", req.path);
-  }
-
-  @Get("t/:tournamentId/a/:ageGroupId/plate")
-  @PublicPage()
-  plate(
-    @Param("tournamentId", id) t: string,
-    @Param("ageGroupId", id) a: string,
-    @Req() req: Request,
-  ): Promise<string> {
-    return this.publicSite.bracketPage(t, a, "PLATE", req.path);
+    return this.publicSite.bracketPage(t, a, stage, req.path);
   }
 
   @Get("t/:tournamentId/team/:teamId")

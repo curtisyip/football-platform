@@ -51,7 +51,7 @@ const tiedRows = [
 ];
 const standings = (rows: unknown[], complete: boolean, ties: unknown[][] = []) => ({
   ageGroupId: A,
-  pools: [{ poolId: P, poolName: "A", complete, rows, unresolvedTies: ties }],
+  pools: [{ poolId: P, poolName: "A", groupName: "Pool A", complete, rows, unresolvedTies: ties }],
 });
 const TIE = [
   { id: uuid(2), name: "Lakeside" },

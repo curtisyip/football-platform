@@ -151,6 +151,8 @@ const clearedMatchSchema = z.object({
 export const resultPreviewSchema = z.object({
   /** The pool whose standings change; null for a knockout match. */
   poolName: z.string().nullable(),
+  /** That group's name as shown ("Pool A", "Cup group"); null for a knockout match. */
+  groupName: z.string().nullable(),
   /** Pass this as expectedVersion when confirming. */
   currentVersion: z.number().int(),
   before: resultSchema.nullable(),
@@ -178,7 +180,8 @@ export const ageGroupBracketSchema = z.object({
   ageGroupId: idSchema,
   brackets: z.array(
     z.object({
-      bracket: z.enum(["CUP", "PLATE"]),
+      /** The block's slug: "cup", "plate", "final", "playoff-a" (decision 0012). */
+      bracket: z.string(),
       name: z.string(),
       fixtures: z.array(deskFixtureSchema),
     }),

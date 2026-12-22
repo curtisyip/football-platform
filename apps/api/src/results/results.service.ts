@@ -27,13 +27,15 @@ import {
   describeBracketChanges,
   describeClears,
   evaluate,
+  groupName,
   loadAgeGroupState,
   resolved,
+  resolvedRows,
   type AgeGroupState,
   type Scenario,
 } from "./age-group-state.js";
 import { DESK_FIXTURE_INCLUDE, loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
-import { loadPool, poolResultOf, standingsOf, teamNames } from "./pool-standings.js";
+import { poolResultOf } from "./pool-standings.js";
 
 type Tx = Prisma.TransactionClient;
 const FIXTURE_NOT_FOUND = "Match not found.";
@@ -213,25 +215,19 @@ export class ResultsService {
       const cascade = cascadeOf(state, { rules }, planned.scenario);
 
       let poolName: string | null = null;
+      let shownName: string | null = null;
       let standingsChanges: ResultPreview["standingsChanges"] = [];
       let completeBefore = true;
       let completeAfter = true;
-      if (fixture.poolId) {
-        const pool = await loadPool(tx, fixture.poolId);
-        const after = planned.after;
-        const diff = compareStandings(
-          standingsOf(pool, rules),
-          standingsOf(pool, rules, {
-            override: {
-              fixtureId,
-              result: after ? poolResultOf(after) : null,
-            },
-          }),
-        );
-        const names = teamNames(pool);
+      const pool = state.pools.find((p) => p.id === fixture.poolId);
+      const tableBefore = pool && evaluate(state, { rules }).standings.get(pool.id);
+      const tableAfter = pool && evaluate(state, planned.scenario).standings.get(pool.id);
+      if (pool && tableBefore && tableAfter) {
+        const diff = compareStandings(tableBefore, tableAfter);
         poolName = pool.name;
+        shownName = groupName(state, pool.name);
         standingsChanges = diff.changes.map((c) => ({
-          team: { id: c.teamId, name: names.get(c.teamId)?.name ?? "?" },
+          team: { id: c.teamId, name: state.teamNames.get(c.teamId) ?? "?" },
           before: c.before,
           after: c.after,
         }));
@@ -240,6 +236,7 @@ export class ResultsService {
       }
       return {
         poolName,
+        groupName: shownName,
         currentVersion: fixture.resultVersion,
         before,
         after: planned.after,
@@ -265,7 +262,7 @@ export class ResultsService {
       const fixture = await loadDeskFixture(tx, tournamentId, fixtureId);
       if (!fixture) throw new NotFoundException(FIXTURE_NOT_FOUND);
       if (fixture.result) throw new ConflictException("This match already has a result.");
-      if (started && fixture.stage !== "POOL") {
+      if (started && !hasStoredTeams(fixture)) {
         const now = await this.shown(tx, tournamentId, fixtureId, rules);
         if (!now.home.id || !now.away.id) throw teamsNotKnown(fixture.label);
       }
@@ -295,7 +292,7 @@ export class ResultsService {
   ): Promise<DeskFixture> {
     const row = await loadDeskFixture(tx, tournamentId, fixtureId);
     if (!row) throw new NotFoundException(FIXTURE_NOT_FOUND);
-    if (row.stage === "POOL") return toDeskFixture(row);
+    if (hasStoredTeams(row)) return toDeskFixture(row);
     const state = await loadAgeGroupState(tx, row.ageGroupId);
     const f = bracketDeskFixtures(state, rules).get(fixtureId);
     if (!f) throw new NotFoundException(FIXTURE_NOT_FOUND);
@@ -311,7 +308,7 @@ export class ResultsService {
     tournamentId: string,
     causeLabel: string,
   ) {
-    const row = state.bracket.find((f) => f.id === fixtureId);
+    const row = resolvedRows(state).find((f) => f.id === fixtureId);
     if (!row) return;
     const because = { label: row.label, because: `correction of ${causeLabel}` };
     if (row.result) {
@@ -377,39 +374,46 @@ export class ResultsService {
  */
 function plan(
   state: AgeGroupState,
-  fixture: { id: string; stage: string; label: string },
+  fixture: { id: string; stage: string; label: string; homeTeamId: string | null },
   change: ResultChange,
   tournament: { forfeitGoals: number; poolShootOuts: boolean },
   rules: Scenario["rules"],
 ): { after: Result | null; recordedTeams: [string, string] | null; scenario: Scenario } {
   const knockout = fixture.stage !== "POOL";
   const after = resultFor(change, tournament, knockout);
+  // A match, or a game in a group fed by an earlier stage, records the teams it is for.
+  let recordedTeams: [string, string] | null = null;
+  if (after && (knockout || fixture.homeTeamId === null)) {
+    const now = resolved(evaluate(state, { rules }));
+    const row = resolvedRows(state).find((f) => f.id === fixture.id);
+    const sides = now.get(row?.code ?? "");
+    if (!sides?.homeTeamId || !sides.awayTeamId) throw teamsNotKnown(fixture.label);
+    recordedTeams = [sides.homeTeamId, sides.awayTeamId];
+  }
   if (!knockout) {
     return {
       after,
-      recordedTeams: null,
+      recordedTeams,
       scenario: {
         rules,
         poolResult: {
           fixtureId: fixture.id,
           result: after ? poolResultOf(after) : null,
+          ...(recordedTeams ? { teams: recordedTeams } : {}),
         },
       },
     };
-  }
-  let recordedTeams: [string, string] | null = null;
-  if (after) {
-    const now = resolved(evaluate(state, { rules }));
-    const row = state.bracket.find((f) => f.id === fixture.id);
-    const sides = now.get(row?.code ?? "");
-    if (!sides?.homeTeamId || !sides.awayTeamId) throw teamsNotKnown(fixture.label);
-    recordedTeams = [sides.homeTeamId, sides.awayTeamId];
   }
   return {
     after,
     recordedTeams,
     scenario: { rules, bracketResult: { fixtureId: fixture.id, result: after } },
   };
+}
+
+/** Whether a fixture's teams are stored (a game of a group filled by the draw). */
+function hasStoredTeams(f: { stage: string; homeTeamId: string | null }): boolean {
+  return f.stage === "POOL" && f.homeTeamId !== null;
 }
 
 /** The result a change asks for; null for clearing. A forfeit uses the forfeit score. */

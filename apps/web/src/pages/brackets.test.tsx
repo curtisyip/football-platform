@@ -207,6 +207,7 @@ describe("knockouts at the desk (G3, E4)", () => {
       [`GET /api/tournaments/${T}/desk`]: () => Response.json(view([current])),
       [`POST /api/tournaments/${T}/fixtures/${uuid(1)}/result-preview`]: json(200, {
         poolName: null,
+        groupName: null,
         currentVersion: 1,
         before: TWO_NIL,
         after: saved.result,
