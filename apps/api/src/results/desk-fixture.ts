@@ -16,6 +16,7 @@ export const DESK_FIXTURE_INCLUDE = {
     },
   },
   pitch: { select: { id: true, name: true, venue: { select: { name: true } } } },
+  changes: { orderBy: { createdAt: "desc" }, take: 1 },
   pool: { select: { name: true } },
   homeTeam: { select: { id: true, name: true, status: true } },
   awayTeam: { select: { id: true, name: true, status: true } },
@@ -63,6 +64,11 @@ export function toDeskFixture(
   const home = f.homeTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
   const away = f.awayTeam ?? { id: "", name: "?", status: "CONFIRMED" as const };
   const withdrawn = home.status === "WITHDRAWN" || away.status === "WITHDRAWN";
+  const tz = f.ageGroup.tournament.timeZone;
+  const slot = (at: Date | null, pitchName: string | null) =>
+    at ? { ...toZoned(at, tz), pitchName: pitchName ?? "" } : null;
+  const change = f.changes[0];
+  const unresolved = f.state === "CANCELLED" && !f.result && f.stage !== "POOL";
   return {
     id: f.id,
     ageGroupId: f.ageGroup.id,
@@ -78,9 +84,13 @@ export function toDeskFixture(
       ? f.result.outcome === "FORFEIT"
         ? "not-played"
         : "finished"
-      : f.startedAt
-        ? "in-progress"
-        : "awaiting",
+      : f.state === "CANCELLED"
+        ? "cancelled"
+        : f.state === "POSTPONED"
+          ? "postponed"
+          : f.startedAt
+            ? "in-progress"
+            : "awaiting",
     startedAt: f.startedAt?.toISOString() ?? null,
     matchDay: f.matchDay?.toISOString().slice(0, 10) ?? null,
     placement:
@@ -93,8 +103,20 @@ export function toDeskFixture(
             ...toZoned(f.startsAt, f.ageGroup.tournament.timeZone),
           }
         : null,
+    lastChange: change
+      ? {
+          kind: change.kind,
+          before: slot(change.beforeStartsAt, change.beforePitchName),
+          after: slot(change.afterStartsAt, change.afterPitchName),
+          at: change.createdAt.toISOString(),
+          atLocal: toZoned(change.createdAt, tz),
+        }
+      : null,
     resultVersion: f.resultVersion,
     result: f.result ? toResult(f.result) : null,
-    flags: withdrawn ? ["withdrawn-team"] : [],
+    flags: [
+      ...(withdrawn ? (["withdrawn-team"] as const) : []),
+      ...(unresolved ? (["cancelled-unresolved"] as const) : []),
+    ],
   };
 }

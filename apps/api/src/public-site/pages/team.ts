@@ -35,7 +35,10 @@ export function renderTeamPage(
   const pool = a.pools.find((p) => p.id === team.poolId);
   const poolMatches = inPlayOrder(pool?.matches.filter((f) => involves(f, team.id)) ?? []);
   const knockouts = a.brackets.flatMap((b) => b.fixtures).filter((f) => involves(f, team.id));
-  const next = inPlayOrder([...poolMatches, ...knockouts]).find((f) => f.result === null);
+  // A cancelled match is not "next" (decision 0015); a postponed one still is.
+  const next = inPlayOrder([...poolMatches, ...knockouts]).find(
+    (f) => f.result === null && f.status !== "cancelled",
+  );
   const row = pool?.standings.rows.find((r) => r.team.id === team.id);
   const placing = a.placings.find((p) => p.team?.id === team.id);
   const routes = a.routes.filter((r) => r.poolId === team.poolId);
@@ -48,7 +51,9 @@ export function renderTeamPage(
 <p><strong>${next.label}</strong><br>${opponentOf(next, team.id)}<br>${
           next.placement
             ? html`${formatMatchDay(next.placement.date)}, ${next.placement.time}<br>${pitchName(next)}, ${next.placement.venueName}`
-            : html`${next.matchDay ? html`${formatMatchDay(next.matchDay)}<br>` : ""}<span class="muted">Time and pitch to be confirmed</span>`
+            : next.status === "postponed"
+              ? html`<span class="badge">Postponed</span> <span class="muted">New time to be confirmed</span>`
+              : html`${next.matchDay ? html`${formatMatchDay(next.matchDay)}<br>` : ""}<span class="muted">Time and pitch to be confirmed</span>`
         }${next.status === "in-progress" ? html`<br><span class="badge">In progress</span>` : ""}</p></section>`
       : placing
         ? html`<section class="card next"><p style="margin:0">Finished <strong>${ordinal(placing.position)}</strong> in ${a.name}.</p></section>`

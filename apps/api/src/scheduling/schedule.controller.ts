@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Put } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import {
   matchPlacementInputSchema,
   type CurrentUser,
@@ -22,6 +22,39 @@ export class ScheduleController {
     @Param("tournamentId", IdParamPipe) tournamentId: string,
   ): Promise<ScheduleView> {
     return this.schedule.view(user, tournamentId);
+  }
+
+  /** Postpone a match: off the schedule, no new time yet (I1; decision 0015). */
+  @Post("fixtures/:fixtureId/postpone")
+  @HttpCode(200)
+  postpone(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", IdParamPipe) tournamentId: string,
+    @Param("fixtureId", IdParamPipe) fixtureId: string,
+  ): Promise<PlacementResult> {
+    return this.schedule.changeState(user, tournamentId, fixtureId, "POSTPONE");
+  }
+
+  /** Cancel a match; a forfeit or walkover at the desk decides it (I1, I5; decision 0015). */
+  @Post("fixtures/:fixtureId/cancel")
+  @HttpCode(200)
+  cancel(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", IdParamPipe) tournamentId: string,
+    @Param("fixtureId", IdParamPipe) fixtureId: string,
+  ): Promise<PlacementResult> {
+    return this.schedule.changeState(user, tournamentId, fixtureId, "CANCEL");
+  }
+
+  /** A postponed or cancelled match is scheduled again, without a time (decision 0015). */
+  @Post("fixtures/:fixtureId/reinstate")
+  @HttpCode(200)
+  reinstate(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", IdParamPipe) tournamentId: string,
+    @Param("fixtureId", IdParamPipe) fixtureId: string,
+  ): Promise<PlacementResult> {
+    return this.schedule.changeState(user, tournamentId, fixtureId, "REINSTATE");
   }
 
   @Put("fixtures/:fixtureId/placement")

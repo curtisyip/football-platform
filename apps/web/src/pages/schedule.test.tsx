@@ -38,6 +38,7 @@ const fixture = (
         time: placement.time,
       }
     : null,
+  lastChange: null,
   resultVersion: 0,
   result: null,
   flags: [],
@@ -167,5 +168,43 @@ describe("the schedule (F1 to F4; decision 0014)", () => {
       sentBody(fetchMock, "PUT", `/api/tournaments/${T}/fixtures/${PLACED.id}/placement`),
     ).toEqual({ placement: null });
     expect(await screen.findByText("U10: 3 of 3 to place")).toBeInTheDocument();
+  });
+
+  it("postpones a match, lists a cancelled one apart, and reinstates it (I1; decision 0015)", async () => {
+    const fetchMock = stub({
+      [`POST /api/tournaments/${T}/fixtures/${PLACED.id}/postpone`]: json(200, {
+        schedule: view(
+          [
+            { ...PLACED, placement: null, status: "postponed" },
+            WAITING,
+            { ...CLASH, status: "cancelled" },
+          ],
+          2,
+        ),
+        warnings: [],
+      }),
+      [`POST /api/tournaments/${T}/fixtures/${CLASH.id}/reinstate`]: json(200, {
+        schedule: view([PLACED, WAITING, CLASH], 2),
+        warnings: [],
+      }),
+    });
+    renderAt(`/tournaments/${T}/schedule`);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("listitem", {
+      name: "U10 Pool A, round 1: Harbourside v Lakeside",
+    });
+    await user.click(within(row).getByRole("button", { name: "Move" }));
+    await user.click(within(row).getByRole("button", { name: "Postpone" }));
+    expect(fetchMock.mock.calls.some(([p]) => String(p).endsWith(`${PLACED.id}/postpone`))).toBe(
+      true,
+    );
+    const toPlace = screen.getByRole("region", { name: /To place/ });
+    expect(
+      within(toPlace).getByRole("listitem", { name: /Harbourside v Lakeside/ }),
+    ).toHaveTextContent("Postponed");
+    const cancelled = screen.getByRole("region", { name: /Cancelled/ });
+    await user.click(within(cancelled).getByRole("button", { name: "Reinstate" }));
+    expect(await screen.findByText("U10: 2 of 3 to place")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Cancelled/ })).not.toBeInTheDocument();
   });
 });

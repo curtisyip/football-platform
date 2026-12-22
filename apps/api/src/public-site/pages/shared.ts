@@ -79,7 +79,11 @@ function shootOutWinner(f: DeskFixture): "HOME" | "AWAY" | null {
  */
 export function resultNote(f: DeskFixture): string | null {
   const r = f.result;
-  if (!r) return f.status === "in-progress" ? "In progress" : null;
+  if (!r) {
+    if (f.status === "postponed") return "Postponed: new time to be confirmed";
+    if (f.status === "cancelled") return "Cancelled";
+    return f.status === "in-progress" ? "In progress" : null;
+  }
   if (r.outcome === "FORFEIT") {
     const side = r.forfeitedBy === "HOME" ? f.home : f.away;
     return `${side.name} forfeited`;
@@ -164,9 +168,22 @@ export function matchItem(
   const note = resultNote(f);
   const when = whenWhere(f, withDay);
   const shown = when ? `${when} · ${label}` : label;
-  return html`<li class="match"><div class="label">${shown}</div>${side("HOME")}${side("AWAY")}${
+  // A rescheduled match shows its old time struck through and when it changed (I4).
+  const change = f.lastChange;
+  const moved =
+    change?.kind === "RESCHEDULE" && change.before && f.placement
+      ? {
+          old: `${formatMatchDay(change.before.date)} ${change.before.time} · ${pitchLabel("", change.before.pitchName, false)}`,
+          at: `${formatMatchDay(change.atLocal.date)} ${change.atLocal.time}`,
+        }
+      : null;
+  return html`<li class="match"><div class="label">${
+    moved ? html`<s>${moved.old}</s> ` : ""
+  }${shown}</div>${side("HOME")}${side("AWAY")}${
     note ? html`<div class="note">${note}</div>` : ""
-  }${f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""}</li>`;
+  }${moved ? html`<div class="note">Time changed ${moved.at}</div>` : ""}${
+    f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""
+  }</li>`;
 }
 
 export function matchList(

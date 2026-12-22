@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { fixtureFeeders, pitchLabel, scheduleConflicts } from "@football/engine";
 import type {
   CurrentUser,
@@ -45,12 +50,12 @@ export class ScheduleService {
           id: fixtureId,
           ageGroup: { tournament: { id: tournamentId, organiserId: user.id } },
         },
-        include: {
-          ageGroup: { select: { name: true, tournament: true } },
-          pitch: { select: { name: true } },
-        },
+        include: FIXTURE_INCLUDE,
       });
       if (!fixture) throw new NotFoundException("Match not found.");
+      if (fixture.state === "CANCELLED" && input.placement !== null) {
+        throw new ConflictException("This match is cancelled. Reinstate it before placing it.");
+      }
       const t = fixture.ageGroup.tournament;
       const label = `${fixture.ageGroup.name} ${fixture.label}`;
       const before = fixture.startsAt
@@ -70,11 +75,33 @@ export class ScheduleService {
           select: { name: true },
         });
         if (!pitch) throw new BadRequestException("That pitch is not at this tournament.");
+        const startsAt = fromZoned(date, time, t.timeZone);
+        // Moving a placed or postponed match is a reschedule (I1): record old and new.
+        const moved =
+          fixture.startsAt !== null &&
+          (fixture.startsAt.getTime() !== startsAt.getTime() || fixture.pitchId !== pitchId);
+        if (moved || fixture.state === "POSTPONED") {
+          const was = fixture.startsAt
+            ? { at: fixture.startsAt, pitch: fixture.pitch?.name ?? null }
+            : await lastSlot(tx, fixtureId);
+          await tx.matchChange.create({
+            data: {
+              fixtureId,
+              kind: "RESCHEDULE",
+              beforeStartsAt: was?.at ?? null,
+              beforePitchName: was?.pitch ?? null,
+              afterStartsAt: startsAt,
+              afterPitchName: pitch.name,
+              changedById: user.id,
+            },
+          });
+        }
         await tx.fixture.update({
           where: { id: fixtureId },
           data: {
+            state: "SCHEDULED",
             pitchId,
-            startsAt: fromZoned(date, time, t.timeZone),
+            startsAt,
             // The kick-off's day is the match day (decision 0014).
             matchDay: new Date(`${date}T00:00:00Z`),
           },
@@ -108,9 +135,98 @@ export class ScheduleService {
       return { schedule, warnings };
     });
   }
+
+  /**
+   * Postpone (no new time yet), cancel, or reinstate a match (I1, I5; decision 0015).
+   * Postponing or cancelling takes it off the schedule and records the slot it had; a
+   * match with a result cannot be postponed or cancelled. A cancelled knockout is decided
+   * by recording a forfeit or walkover at the desk; until then it is flagged.
+   */
+  async changeState(
+    user: CurrentUser,
+    tournamentId: string,
+    fixtureId: string,
+    kind: "POSTPONE" | "CANCEL" | "REINSTATE",
+  ): Promise<PlacementResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const fixture = await tx.fixture.findFirst({
+        where: {
+          id: fixtureId,
+          ageGroup: { tournament: { id: tournamentId, organiserId: user.id } },
+        },
+        include: { ...FIXTURE_INCLUDE, result: { select: { id: true } } },
+      });
+      if (!fixture) throw new NotFoundException("Match not found.");
+      const label = `${fixture.ageGroup.name} ${fixture.label}`;
+      const target =
+        kind === "POSTPONE" ? "POSTPONED" : kind === "CANCEL" ? "CANCELLED" : "SCHEDULED";
+      if (kind === "REINSTATE" && fixture.state === "SCHEDULED") {
+        throw new ConflictException(`${label} is not postponed or cancelled.`);
+      }
+      if (kind !== "REINSTATE") {
+        if (fixture.state === target) {
+          throw new ConflictException(`${label} is already ${target.toLowerCase()}.`);
+        }
+        if (fixture.result) {
+          throw new ConflictException(
+            `${label} has a result. Clear it at the desk before ${kind === "POSTPONE" ? "postponing" : "cancelling"} the match.`,
+          );
+        }
+      }
+      const t = fixture.ageGroup.tournament;
+      await tx.matchChange.create({
+        data: {
+          fixtureId,
+          kind,
+          beforeStartsAt: fixture.startsAt,
+          beforePitchName: fixture.pitch?.name ?? null,
+          changedById: user.id,
+        },
+      });
+      await tx.fixture.update({
+        where: { id: fixtureId },
+        data:
+          kind === "REINSTATE"
+            ? { state: "SCHEDULED" }
+            : { state: target, pitchId: null, startsAt: null, startedAt: null },
+      });
+      await this.audit.record(tx, {
+        actor: { userId: user.id },
+        tournamentId,
+        action: `fixture.${kind.toLowerCase()}`,
+        entityType: "fixture",
+        entityId: fixtureId,
+        before: {
+          match: label,
+          state: fixture.state,
+          placement: fixture.startsAt
+            ? { pitch: fixture.pitch?.name ?? null, ...toZoned(fixture.startsAt, t.timeZone) }
+            : null,
+        },
+        after: { match: label, state: target },
+      });
+      return { schedule: await buildView(tx, user, tournamentId), warnings: [] };
+    });
+  }
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+const FIXTURE_INCLUDE = {
+  ageGroup: { select: { name: true, tournament: true } },
+  pitch: { select: { name: true } },
+} as const;
+
+/** The slot a match had before it was postponed, from its latest change that had one. */
+async function lastSlot(db: Db, fixtureId: string) {
+  const change = await db.matchChange.findFirst({
+    where: { fixtureId, beforeStartsAt: { not: null } },
+    orderBy: { createdAt: "desc" },
+  });
+  return change?.beforeStartsAt
+    ? { at: change.beforeStartsAt, pitch: change.beforePitchName }
+    : null;
+}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -198,7 +314,8 @@ async function buildView(db: Db, user: CurrentUser, tournamentId: string): Promi
         id: a.id,
         name: a.name,
         total: own.length,
-        unplaced: own.filter((f) => f.placement === null).length,
+        // A cancelled match has nothing left to place (decision 0015).
+        unplaced: own.filter((f) => f.placement === null && f.status !== "cancelled").length,
       };
     }),
     fixtures: shown.map((f) => ({ ...f, feederIds: feedersOf.get(f.id) ?? [] })),

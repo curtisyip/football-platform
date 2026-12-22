@@ -268,10 +268,10 @@ enum Stage {
 // and results are separate (CLAUDE.md, rule 4). In Phase 2 both sides are fixed teams;
 // placeholder sides arrive with brackets in Phase 5.
 model Fixture {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  ageGroupId    String    @map("age_group_id") @db.Uuid
+  id            String     @id @default(uuid(7)) @db.Uuid
+  ageGroupId    String     @map("age_group_id") @db.Uuid
   stage         Stage
-  poolId        String?   @map("pool_id") @db.Uuid
+  poolId        String?    @map("pool_id") @db.Uuid
   round         Int
   sequence      Int // order through the age group: round 1 of every pool, then round 2, ...
   label         String // e.g. "Pool A, round 1", "Cup QF1"
@@ -280,30 +280,34 @@ model Fixture {
   code          String
   /// Matches made before stages: where each side comes from, e.g. "A1", "W CUP-QF1" (§3).
   /// The team is resolved from standings and results each time, never stored.
-  homeSource    String?   @map("home_source")
-  awaySource    String?   @map("away_source")
-  homeTeamId    String?   @map("home_team_id") @db.Uuid
-  awayTeamId    String?   @map("away_team_id") @db.Uuid
+  homeSource    String?    @map("home_source")
+  awaySource    String?    @map("away_source")
+  homeTeamId    String?    @map("home_team_id") @db.Uuid
+  awayTeamId    String?    @map("away_team_id") @db.Uuid
   /// The day the match is played, for leagues over weeks (decision 0012 §7). A date only:
   /// times and pitches arrive with scheduling (Phase 9).
-  matchDay      DateTime? @map("match_day") @db.Date
+  matchDay      DateTime?  @map("match_day") @db.Date
   /// Placement (F1; decision 0014): the pitch and kick-off, both set or both empty
   /// (database check). Placing a match also sets its match day.
-  pitchId       String?   @map("pitch_id") @db.Uuid
-  startsAt      DateTime? @map("starts_at") @db.Timestamptz(3)
+  pitchId       String?    @map("pitch_id") @db.Uuid
+  startsAt      DateTime?  @map("starts_at") @db.Timestamptz(3)
+  /// Postponed (no new time yet) or cancelled (I1; decision 0015). A reschedule is not a
+  /// state: it is a new placement plus a match change.
+  state         MatchState @default(SCHEDULED)
   /// Set when the desk marks the match as kicked off (G3; decision 0007 §2).
-  startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
+  startedAt     DateTime?  @map("started_at") @db.Timestamptz(3)
   /// Goes up on every result change; saves name the version they were based on (decision 0007 §4).
-  resultVersion Int       @default(0) @map("result_version")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  resultVersion Int        @default(0) @map("result_version")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  ageGroup AgeGroup    @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
-  pool     Pool?       @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
-  homeTeam TeamEntry?  @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
-  awayTeam TeamEntry?  @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
-  pitch    Pitch?      @relation(fields: [pitchId], references: [id], onDelete: Restrict)
+  ageGroup AgeGroup      @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  pool     Pool?         @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
+  homeTeam TeamEntry?    @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  awayTeam TeamEntry?    @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  pitch    Pitch?        @relation(fields: [pitchId], references: [id], onDelete: Restrict)
   result   Result?
   saves    ScoreSave[]
+  changes  MatchChange[]
 
   @@unique([ageGroupId, sequence])
   @@unique([ageGroupId, code])
@@ -312,6 +316,43 @@ model Fixture {
   @@index([awayTeamId])
   @@index([pitchId, startsAt])
   @@map("fixtures")
+}
+
+enum MatchState {
+  SCHEDULED
+  POSTPONED
+  CANCELLED
+
+  @@map("match_state")
+}
+
+enum MatchChangeKind {
+  RESCHEDULE
+  POSTPONE
+  CANCEL
+  REINSTATE
+
+  @@map("match_change_kind")
+}
+
+/// A reschedule, postponement, cancellation or reinstatement of a match, with the time and
+/// pitch before and after (I1, I4; decision 0015). Pitch names are copied, so the record
+/// survives a pitch being renamed or deleted.
+model MatchChange {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  fixtureId       String          @map("fixture_id") @db.Uuid
+  kind            MatchChangeKind
+  beforeStartsAt  DateTime?       @map("before_starts_at") @db.Timestamptz(3)
+  beforePitchName String?         @map("before_pitch_name")
+  afterStartsAt   DateTime?       @map("after_starts_at") @db.Timestamptz(3)
+  afterPitchName  String?         @map("after_pitch_name")
+  changedById     String          @map("changed_by_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+
+  @@index([fixtureId, createdAt])
+  @@map("match_changes")
 }
 
 // ---------- Audit (L1, N8; decision 0004 §7) ----------
