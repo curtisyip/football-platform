@@ -150,6 +150,7 @@ Daily:
 | Load the organiser's data (C7; format in `docs/data-load.md`, decision 0010) | `pnpm build`, then `pnpm --filter @football/api data:load --dir <folder> --organiser <email> --name <name> --start <date> --end <date>` (adds a new tournament each run; exits 2 when the report shows mismatches) |
 | Hosted site (Vercel and Neon; decision 0002) | https://football.boonweb.co.nz. Setup and operations: `docs/hosting/vercel-spike.md`. Never deploy during a tournament: a deploy empties the CDN cache |
 | Check public-page serve-stale through a local caching proxy | `pnpm build`, then `pnpm check:cache` (stop `pnpm dev` first; about 90 s) |
+| Rehearsal load (N4: 500 public viewers, a score every 10 s; local build only; `docs/rehearsal.md`) | `pnpm build`, seed, start the built API on 3100, then `node scripts/rehearsal-load.mjs` |
 | Restore test (dump, restore into a new empty database, compare every table; decision 0016) | `pnpm check:restore` (local), or with `RESTORE_SOURCE_URL` set to the hosted unpooled URL; restoring on Neon itself: `docs/hosting/restore.md` |
 
 CI (`.github/workflows/ci.yml`) runs install, format check, lint, build, typecheck, migrations, tests and the Playwright end-to-end tests on pushes to `main` and on pull requests. A failed run uploads the Playwright report.

@@ -69,13 +69,58 @@ export interface PublicTournament {
   ageGroups: PublicAgeGroup[];
 }
 
+/** Loaded tournaments by id, with the newest audit entry they were loaded at. */
+const loaded = new Map<
+  string,
+  { key: string; at: number; value: Promise<PublicTournament | null> }
+>();
+const MAX_AGE_MS = 60_000;
+const MAX_ENTRIES = 100;
+
 /**
  * Everything the public pages show for one tournament, or null if there is none. Only
  * names and results: no contact details ever leave through here (N11).
+ *
+ * Kept in memory until the tournament's newest audit entry changes: every change is
+ * audited (rule 8), so one indexed query tells whether the copy is current, and
+ * concurrent requests share one load (Phase 12 rehearsal). A copy is also reloaded after
+ * a minute, in case data changed outside the app.
  */
 export async function loadPublicTournament(
   db: Db,
   tournamentId: string,
+  now = Date.now(),
+): Promise<PublicTournament | null> {
+  const last = await db.auditEntry.findFirst({
+    where: { tournamentId },
+    orderBy: { seq: "desc" },
+    select: { seq: true, at: true },
+  });
+  const key = String(last?.seq ?? "none");
+  const hit = loaded.get(tournamentId);
+  if (hit && hit.key === key && now - hit.at < MAX_AGE_MS) return hit.value;
+
+  const value = loadTournament(db, tournamentId, last?.at ?? null);
+  loaded.delete(tournamentId);
+  loaded.set(tournamentId, { key, at: now, value });
+  // Oldest first: a Map keeps insertion order.
+  while (loaded.size > MAX_ENTRIES) loaded.delete(loaded.keys().next().value ?? "");
+  const forget = () => {
+    if (loaded.get(tournamentId)?.value === value) loaded.delete(tournamentId);
+  };
+  value.then((t) => t ?? forget(), forget);
+  return value;
+}
+
+/** Forget every loaded tournament (tests). */
+export function forgetLoadedTournaments(): void {
+  loaded.clear();
+}
+
+async function loadTournament(
+  db: Db,
+  tournamentId: string,
+  lastChange: Date | null,
 ): Promise<PublicTournament | null> {
   const t = await db.tournament.findUnique({
     where: { id: tournamentId },
@@ -99,96 +144,94 @@ export async function loadPublicTournament(
     },
   });
   if (!t) return null;
-  const last = await db.auditEntry.findFirst({
-    where: { tournamentId },
-    orderBy: { seq: "desc" },
-    select: { at: true },
-  });
   const rules = standingsRules(t);
 
-  const ageGroups: PublicAgeGroup[] = [];
-  for (const a of t.ageGroups) {
-    const teams: PublicTeam[] = a.teamEntries
-      .filter((e) => e.status === "CONFIRMED" || e.placement)
-      .map((e) => ({
-        id: e.id,
-        name: e.name,
-        clubName: e.club.name,
-        withdrawn: e.status === "WITHDRAWN",
-        poolId: e.placement?.poolId ?? null,
-        position: e.placement?.position ?? null,
-      }));
-    const base = {
-      id: a.id,
-      name: a.name,
-      locked: a.drawLockedAt !== null,
-      standingsPublic: a.standingsPublic,
-      teams,
-    };
-    if (!a.drawLockedAt) {
-      ageGroups.push({ ...base, pools: [], brackets: [], placings: [], routes: [] });
-      continue;
-    }
-    const state = await loadAgeGroupState(db, a.id);
-    const poolMatches = await db.fixture.findMany({
-      where: { ageGroupId: a.id, stage: "POOL" },
-      include: DESK_FIXTURE_INCLUDE,
-      orderBy: { sequence: "asc" },
-    });
-    const view = bracketView(state, rules);
-    const tables = poolTables(state, { rules });
-    const fedFixtures = bracketDeskFixtures(state, rules);
-    const byCode = new Map(view.brackets.flatMap((b) => b.fixtures).map((f) => [f.id, f]));
-    const routes: PoolRoute[] = [];
-    const blockOf = blocksOf(state);
-    for (const row of resolvedRows(state)) {
-      const generated = state.generated.get(row.code);
-      const shown = byCode.get(row.id);
-      const at = blockOf.get(row.code);
-      if (!generated || !shown || !at) continue;
-      for (const side of ["home", "away"] as const) {
-        const source = generated[side];
-        if (source.kind !== "position") continue;
-        const pool = state.pools.find((p) => p.name === source.group);
-        if (!pool || pool.placements.length === 0) continue;
-        const other = side === "home" ? shown.away : shown.home;
-        routes.push({
-          poolId: pool.id,
-          position: source.position,
-          label: row.label,
-          bracket: at.slug,
-          opponent: other.name,
-          opponentKnown: other.id !== null,
-        });
+  // Age groups load in parallel; their order is kept.
+  const ageGroups: PublicAgeGroup[] = await Promise.all(
+    t.ageGroups.map(async (a): Promise<PublicAgeGroup> => {
+      const teams: PublicTeam[] = a.teamEntries
+        .filter((e) => e.status === "CONFIRMED" || e.placement)
+        .map((e) => ({
+          id: e.id,
+          name: e.name,
+          clubName: e.club.name,
+          withdrawn: e.status === "WITHDRAWN",
+          poolId: e.placement?.poolId ?? null,
+          position: e.placement?.position ?? null,
+        }));
+      const base = {
+        id: a.id,
+        name: a.name,
+        locked: a.drawLockedAt !== null,
+        standingsPublic: a.standingsPublic,
+        teams,
+      };
+      if (!a.drawLockedAt) {
+        return { ...base, pools: [], brackets: [], placings: [], routes: [] };
       }
-    }
-    routes.sort((x, y) => x.position - y.position);
-    ageGroups.push({
-      ...base,
-      // Groups whose teams are known: the draw's, and later stages' once they are filled.
-      pools: tables.flatMap((standings) => {
-        const pool = state.pools.find((p) => p.id === standings.poolId);
-        if (!pool) return [];
-        const drawn = teams
-          .filter((tm) => tm.poolId === pool.id)
-          .sort((x, y) => (x.position ?? 0) - (y.position ?? 0));
-        return [
-          {
-            id: pool.id,
-            name: standings.groupName,
-            teams: drawn,
-            standings,
-            matches: poolMatches
-              .filter((f) => f.poolId === pool.id)
-              .map((f) => fedFixtures.get(f.id) ?? toDeskFixture(f)),
-          },
-        ];
-      }),
-      brackets: view.brackets,
-      placings: view.placings,
-      routes,
-    });
-  }
+      const [state, poolMatches] = await Promise.all([
+        loadAgeGroupState(db, a.id),
+        db.fixture.findMany({
+          where: { ageGroupId: a.id, stage: "POOL" },
+          include: DESK_FIXTURE_INCLUDE,
+          orderBy: { sequence: "asc" },
+        }),
+      ]);
+      const view = bracketView(state, rules);
+      const tables = poolTables(state, { rules });
+      const fedFixtures = bracketDeskFixtures(state, rules);
+      const byCode = new Map(view.brackets.flatMap((b) => b.fixtures).map((f) => [f.id, f]));
+      const routes: PoolRoute[] = [];
+      const blockOf = blocksOf(state);
+      for (const row of resolvedRows(state)) {
+        const generated = state.generated.get(row.code);
+        const shown = byCode.get(row.id);
+        const at = blockOf.get(row.code);
+        if (!generated || !shown || !at) continue;
+        for (const side of ["home", "away"] as const) {
+          const source = generated[side];
+          if (source.kind !== "position") continue;
+          const pool = state.pools.find((p) => p.name === source.group);
+          if (!pool || pool.placements.length === 0) continue;
+          const other = side === "home" ? shown.away : shown.home;
+          routes.push({
+            poolId: pool.id,
+            position: source.position,
+            label: row.label,
+            bracket: at.slug,
+            opponent: other.name,
+            opponentKnown: other.id !== null,
+          });
+        }
+      }
+      routes.sort((x, y) => x.position - y.position);
+      return {
+        ...base,
+        // Groups whose teams are known: the draw's, and later stages' once they are filled.
+        pools: tables.flatMap((standings) => {
+          const pool = state.pools.find((p) => p.id === standings.poolId);
+          if (!pool) return [];
+          const drawn = teams
+            .filter((tm) => tm.poolId === pool.id)
+            .sort((x, y) => (x.position ?? 0) - (y.position ?? 0));
+          return [
+            {
+              id: pool.id,
+              name: standings.groupName,
+              teams: drawn,
+              standings,
+              matches: poolMatches
+                .filter((f) => f.poolId === pool.id)
+                .map((f) => fedFixtures.get(f.id) ?? toDeskFixture(f)),
+            },
+          ];
+        }),
+        brackets: view.brackets,
+        placings: view.placings,
+        routes,
+      };
+    }),
+  );
 
   return {
     id: t.id,
@@ -196,7 +239,7 @@ export async function loadPublicTournament(
     startDate: t.startDate,
     endDate: t.endDate,
     timeZone: t.timeZone,
-    updatedAt: last?.at ?? t.createdAt,
+    updatedAt: lastChange ?? t.createdAt,
     notices: await db.notice.findMany({
       where: { tournamentId, fixtureId: null, clearedAt: null },
       orderBy: { createdAt: "desc" },
