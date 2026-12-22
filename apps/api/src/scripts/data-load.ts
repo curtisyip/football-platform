@@ -3,9 +3,10 @@
  *   pnpm build, then
  *   pnpm --filter @football/api data:load --dir <folder> --organiser <email> \
  *     --name "Elite Cup 2026 (shadow)" --start 2026-04-11 --end 2026-04-13 [--report <file>]
- * Reads teams.csv, matches.csv and, if present, reference.csv and rules.json from the
- * folder, checks every row first, then creates a new tournament for the organiser, loads
- * teams and pools, locks each draw, applies the results and prints the report. Each run
+ * Reads teams.csv, matches.csv and, if present, reference.csv, rules.json and
+ * structures.json from the folder, checks every row first, then creates a new tournament
+ * for the organiser, loads teams and pools (or each age group's own structure), locks each
+ * draw, applies the results and prints the report. Each run
  * adds a new tournament; nothing is deleted. Exits 1 when the input has problems, 2 when
  * the report shows mismatches or differences.
  */

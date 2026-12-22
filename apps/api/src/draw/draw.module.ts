@@ -9,6 +9,6 @@ import { StructureService } from "./structure.service.js";
   imports: [AgeGroupsModule],
   controllers: [DrawController, StructureController],
   providers: [DrawService, StructureService],
-  exports: [DrawService],
+  exports: [DrawService, StructureService],
 })
 export class DrawModule {}

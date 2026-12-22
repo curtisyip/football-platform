@@ -127,4 +127,96 @@ describe("readInput", () => {
     );
     expect(problems()).toEqual(["Tiny has 2 teams in one group; it needs 3 to 16."]);
   });
+
+  describe("structures.json (decision 0012)", () => {
+    const draw = (n: number) => Array.from({ length: n }, () => ({ kind: "draw" }));
+    const pos = (group: string, position: number) => ({ kind: "position", group, position });
+    const structure = {
+      stages: [
+        {
+          code: "GROUPS",
+          name: "Group play",
+          groups: [
+            { code: "A", name: "Group A", size: 3, rounds: 1, slots: draw(3) },
+            { code: "B", name: "Group B", size: 3, rounds: 1, slots: draw(3) },
+          ],
+          matches: [],
+        },
+        {
+          code: "FINALS",
+          name: "Finals",
+          groups: [],
+          matches: [
+            { code: "F", label: "Final", home: pos("A", 1), away: pos("B", 1), drawAllowed: false },
+          ],
+        },
+      ],
+      placings: [{ position: 1, source: { kind: "winner", match: "F" } }],
+    };
+    const teams = (pools: string[]) =>
+      ["age_group,pool,club,team", ...pools.map((p, i) => `U12,${p},Club ${i},T${i}`)].join("\n");
+
+    it("reads groups by name or code, and rows by group, match or stage", () => {
+      writeFileSync(join(dir, "structures.json"), JSON.stringify({ u12: structure }));
+      writeFileSync(join(dir, "teams.csv"), teams(["Group A", "a", "A", "B", "group b", "b"]));
+      writeFileSync(
+        join(dir, "matches.csv"),
+        [
+          "age_group,stage,home,away,home_goals,away_goals",
+          "U12,Group A,T0,T1,1,0",
+          "U12,Final,T0,T3,2,1",
+          "U12,finals,T0,T3,2,1",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(dir, "reference.csv"),
+        ["age_group,table,position,team", "U12,group b,1,T3", "U12,Final,1,T0"].join("\n"),
+      );
+      const input = readInput(dir);
+      expect(input.teams.map((t) => t.pool)).toEqual(["A", "A", "A", "B", "B", "B"]);
+      expect(input.matches.map((m) => [m.stage, m.target])).toEqual([
+        ["POOL", { kind: "group", code: "A", name: "Group A" }],
+        ["CUP", { kind: "match", code: "F", name: "Final" }],
+        ["CUP", { kind: "stage", code: "FINALS", name: "Finals" }],
+      ]);
+      expect(input.reference.map((r) => [r.table, r.pool])).toEqual([
+        ["Group B", "B"],
+        ["Final", null],
+      ]);
+      expect(input.structures.get("u12")?.stages).toHaveLength(2);
+      expect(formatFor(input.teams, "U12")).toBe("POOLS_4X4_CUP8_PLATE8");
+    });
+
+    it("checks the structure, its group sizes and the names that use it", () => {
+      const fedFirst = {
+        ...structure,
+        stages: [
+          {
+            ...structure.stages[0],
+            groups: [{ code: "A", name: "Group A", size: 3, rounds: 1, slots: [pos("B", 1)] }],
+          },
+        ],
+        placings: [],
+      };
+      writeFileSync(
+        join(dir, "structures.json"),
+        JSON.stringify({ U12: structure, U13: fedFirst, U14: structure }),
+      );
+      writeFileSync(join(dir, "teams.csv"), teams(["A", "A", "B", "Cup"]));
+      writeFileSync(
+        join(dir, "matches.csv"),
+        ["age_group,stage,home,away", "U12,Plate,T0,T1"].join("\n"),
+      );
+      expect(problems()).toEqual(
+        expect.arrayContaining([
+          'teams.csv line 5: pool "Cup" is not a first-stage group (Group A, Group B).',
+          'matches.csv line 2: stage "Plate" is not a group, match or stage of U12\'s structure.',
+          "U12 Group A has 2 teams; its structure needs 3.",
+          "U12 Group B has 1 teams; its structure needs 3.",
+          "structures.json, U13: Group A is in the first stage, so the draw fills every place in it.",
+          "structures.json: U14 is not an age group in teams.csv.",
+        ]),
+      );
+    });
+  });
 });

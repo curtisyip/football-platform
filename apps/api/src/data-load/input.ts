@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_SHOOT_OUT_RULES } from "@football/engine";
 import {
+  DEFAULT_SHOOT_OUT_RULES,
+  structureProblems,
+  type CompetitionStructure,
+} from "@football/engine";
+import {
+  competitionStructureSchema,
   tournamentRulesSchema,
   type AgeGroupFormatId,
   type Decider,
@@ -19,6 +24,7 @@ import { parseCsv, type CsvRow } from "./csv.js";
 export interface TeamRow {
   line: number;
   ageGroup: string;
+  /** The pool's name: a letter, or with a structure the code of a first-stage group. */
   pool: string;
   club: string;
   team: string;
@@ -30,10 +36,18 @@ export interface TeamRow {
 
 export type MatchStage = "POOL" | "CUP" | "PLATE";
 
+/**
+ * With a structure: the group, single match or stage a row belongs to, by code (decision
+ * 0012). A stage suits matches the organiser names alike ("Placing games").
+ */
+export type MatchTarget = { kind: "group" | "match" | "stage"; code: string; name: string };
+
 export interface MatchRow {
   line: number;
   ageGroup: string;
   stage: MatchStage;
+  /** Set for an age group with a structure; `stage` is then only a broad hint. */
+  target: MatchTarget | null;
   /** The organiser's own name for the match, if given, to identify it in the report. */
   label: string;
   home: string;
@@ -52,11 +66,14 @@ export interface MatchRow {
     | null;
 }
 
-/** "Pool A" to "Pool D", or "Final" for the final placings. */
+/** A pool or group's table, or "Final" for the final placings. */
 export interface ReferenceRow {
   line: number;
   ageGroup: string;
+  /** "Final", or the table's name as the report shows it ("Pool A", "Cup Group"). */
   table: string;
+  /** The pool's name (a letter, or a group code); null for the final placings. */
+  pool: string | null;
   position: number;
   team: string;
 }
@@ -66,6 +83,8 @@ export interface LoadInput {
   matches: MatchRow[];
   reference: ReferenceRow[];
   rules: TournamentRulesValues | null;
+  /** Age groups played to their own structure (structures.json; decision 0012), by name key. */
+  structures: Map<string, CompetitionStructure>;
 }
 
 export class InputError extends Error {
@@ -92,11 +111,18 @@ export function readInput(dir: string): LoadInput {
   const teamsCsv = file("teams.csv", true);
   const matchesCsv = file("matches.csv", false);
   const referenceCsv = file("reference.csv", false);
+  const structures = readStructures(dir, problems);
 
-  const teams = teamsCsv ? readTeams(teamsCsv, problems) : [];
-  const matches = matchesCsv ? readMatches(matchesCsv, problems) : [];
-  const reference = referenceCsv ? readReference(referenceCsv, problems) : [];
-  checkTeams(teams, problems);
+  const teams = teamsCsv ? readTeams(teamsCsv, structures, problems) : [];
+  const matches = matchesCsv ? readMatches(matchesCsv, structures, problems) : [];
+  const reference = referenceCsv ? readReference(referenceCsv, structures, problems) : [];
+  checkTeams(teams, structures, problems);
+  const ageGroups = new Set(teams.map((t) => nameKey(t.ageGroup)));
+  for (const [key, structure] of structures) {
+    if (!ageGroups.has(key)) {
+      problems.push(`structures.json: ${structure.name} is not an age group in teams.csv.`);
+    }
+  }
   checkMatchTeams(teams, matches, reference, problems);
 
   let rules: TournamentRulesValues | null = null;
@@ -118,7 +144,99 @@ export function readInput(dir: string): LoadInput {
   }
 
   if (problems.length > 0) throw new InputError(problems);
-  return { teams, matches, reference, rules };
+  return {
+    teams,
+    matches,
+    reference,
+    rules,
+    structures: new Map([...structures].map(([k, v]) => [k, v.structure])),
+  };
+}
+
+/** structures.json, read and checked: the age group's name, and its structure. */
+type Structures = Map<string, { name: string; structure: CompetitionStructure }>;
+
+/**
+ * structures.json (optional): each age group's own stages, keyed by its name, in the shape
+ * the organiser app saves (decision 0012 §6). Teams come from the draw, so a slot names a
+ * group position or a match result, never a team.
+ */
+function readStructures(dir: string, problems: string[]): Structures {
+  const structures: Structures = new Map();
+  const path = join(dir, "structures.json");
+  if (!existsSync(path)) return structures;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    problems.push(`structures.json is not valid JSON: ${(error as Error).message}`);
+    return structures;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    problems.push("structures.json: give an object of age group names to structures.");
+    return structures;
+  }
+  for (const [name, value] of Object.entries(raw)) {
+    const at = `structures.json, ${name}`;
+    const parsed = competitionStructureSchema.safeParse(value);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+      problems.push(`${at}: ${issues.join(" ")}`);
+      continue;
+    }
+    const structure = parsed.data as CompetitionStructure;
+    const errors = structureProblems(structure);
+    for (const g of structure.stages[0]?.groups ?? []) {
+      if (g.slots.some((s) => s.kind !== "draw")) {
+        errors.push(`${g.name} is in the first stage, so the draw fills every place in it.`);
+      }
+    }
+    const slots = structure.stages.flatMap((s) => [
+      ...s.groups.flatMap((g) => g.slots),
+      ...s.matches.flatMap((m) => [m.home, m.away]),
+    ]);
+    if (slots.some((s) => s.kind === "team")) {
+      errors.push("A slot names a team; use a group position or a match result instead.");
+    }
+    if (errors.length > 0) problems.push(...errors.map((e) => `${at}: ${e}`));
+    else structures.set(nameKey(name), { name, structure });
+  }
+  return structures;
+}
+
+/** "Group A", "Pool a" or "a" all name the group coded A; so do its name and code as given. */
+function groupKeys(text: string): string[] {
+  const key = nameKey(text);
+  return [key, key.replace(/^(pool|group)\s+/, "")];
+}
+
+/** The first-stage group a team row's pool names, by code or name. */
+function drawGroup(structure: CompetitionStructure, text: string) {
+  const keys = groupKeys(text);
+  return (structure.stages[0]?.groups ?? []).find(
+    (g) => keys.includes(nameKey(g.code)) || keys.includes(nameKey(g.name)),
+  );
+}
+
+/** Any group of the structure, by code or name. */
+function anyGroup(structure: CompetitionStructure, text: string) {
+  const keys = groupKeys(text);
+  return structure.stages
+    .flatMap((s) => s.groups)
+    .find((g) => keys.includes(nameKey(g.code)) || keys.includes(nameKey(g.name)));
+}
+
+/** A row's group, single match or stage, by code, name or label, in that order. */
+function matchTarget(structure: CompetitionStructure, text: string): MatchTarget | null {
+  const group = anyGroup(structure, text);
+  if (group) return { kind: "group", code: group.code, name: group.name };
+  const key = nameKey(text);
+  const match = structure.stages
+    .flatMap((s) => s.matches)
+    .find((m) => nameKey(m.code) === key || nameKey(m.label) === key);
+  if (match) return { kind: "match", code: match.code, name: match.label };
+  const stage = structure.stages.find((s) => nameKey(s.code) === key || nameKey(s.name) === key);
+  return stage ? { kind: "stage", code: stage.code, name: stage.name } : null;
 }
 
 type Csv = { header: string[]; rows: CsvRow[] };
@@ -132,7 +250,7 @@ function requireColumns(name: string, csv: Csv, columns: string[], problems: str
   return true;
 }
 
-function readTeams(csv: Csv, problems: string[]): TeamRow[] {
+function readTeams(csv: Csv, structures: Structures, problems: string[]): TeamRow[] {
   if (!requireColumns("teams.csv", csv, ["age_group", "pool", "club", "team"], problems)) return [];
   return csv.rows.flatMap((row) => {
     const v = row.values;
@@ -141,8 +259,18 @@ function readTeams(csv: Csv, problems: string[]): TeamRow[] {
     for (const column of ["age_group", "pool", "club", "team"]) {
       if (!v[column]) errors.push(`${at}: ${column} is empty.`);
     }
-    const pool = (v.pool ?? "").replace(/^pool\s+/i, "").toUpperCase();
-    if (v.pool && !/^[A-D]$/.test(pool)) errors.push(`${at}: pool "${v.pool}" is not A to D.`);
+    const structure = structures.get(nameKey(v.age_group ?? ""))?.structure;
+    let pool = (v.pool ?? "").replace(/^pool\s+/i, "").toUpperCase();
+    if (structure) {
+      const group = drawGroup(structure, v.pool ?? "");
+      if (group) pool = group.code;
+      else if (v.pool) {
+        const names = (structure.stages[0]?.groups ?? []).map((g) => g.name).join(", ");
+        errors.push(`${at}: pool "${v.pool}" is not a first-stage group (${names}).`);
+      }
+    } else if (v.pool && !/^[A-D]$/.test(pool)) {
+      errors.push(`${at}: pool "${v.pool}" is not A to D.`);
+    }
     const seed = v.seed ? Number(v.seed) : null;
     if (seed !== null && (!Number.isInteger(seed) || seed < 1)) {
       errors.push(`${at}: seed "${v.seed}" is not a whole number from 1.`);
@@ -185,7 +313,7 @@ const DECIDERS: Record<string, Decider> = {
   pens: "PENALTIES",
 };
 
-function readMatches(csv: Csv, problems: string[]): MatchRow[] {
+function readMatches(csv: Csv, structures: Structures, problems: string[]): MatchRow[] {
   const required = ["age_group", "stage", "home", "away"];
   if (!requireColumns("matches.csv", csv, required, problems)) return [];
   return csv.rows.flatMap((row): MatchRow[] => {
@@ -194,16 +322,32 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
     const errors: string[] = [];
     for (const column of required) if (!v[column]) errors.push(`${at}: ${column} is empty.`);
     const stageText = (v.stage ?? "").toLowerCase();
+    const structure = structures.get(nameKey(v.age_group ?? ""))?.structure;
+    // With a structure, the stage column names the row's group or single match (decision 0012).
+    const target = structure && v.stage ? matchTarget(structure, v.stage) : null;
     // "final" is the one knockout of one group then a final (decision 0011), held as the Cup.
-    const stage: MatchStage | null = stageText.startsWith("pool")
-      ? "POOL"
-      : stageText.startsWith("cup") || stageText === "final"
-        ? "CUP"
-        : stageText.startsWith("plate")
+    const stage: MatchStage | null = target
+      ? target.kind === "group"
+        ? "POOL"
+        : target.code.startsWith("PLATE-")
           ? "PLATE"
-          : null;
-    if (v.stage && !stage)
-      errors.push(`${at}: stage "${v.stage}" is not pool, cup, plate or final.`);
+          : "CUP"
+      : structure
+        ? null
+        : stageText.startsWith("pool")
+          ? "POOL"
+          : stageText.startsWith("cup") || stageText === "final"
+            ? "CUP"
+            : stageText.startsWith("plate")
+              ? "PLATE"
+              : null;
+    if (v.stage && !stage) {
+      errors.push(
+        structure
+          ? `${at}: stage "${v.stage}" is not a group, match or stage of ${v.age_group}'s structure.`
+          : `${at}: stage "${v.stage}" is not pool, cup, plate or final.`,
+      );
+    }
 
     let result: MatchRow["result"] = null;
     const forfeit = (v.forfeit ?? "").toLowerCase();
@@ -247,6 +391,7 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
         line: row.line,
         ageGroup: v.age_group ?? "",
         stage,
+        target,
         label: v.label || v.match || "",
         home: v.home ?? "",
         away: v.away ?? "",
@@ -256,7 +401,7 @@ function readMatches(csv: Csv, problems: string[]): MatchRow[] {
   });
 }
 
-function readReference(csv: Csv, problems: string[]): ReferenceRow[] {
+function readReference(csv: Csv, structures: Structures, problems: string[]): ReferenceRow[] {
   const required = ["age_group", "table", "position", "team"];
   if (!requireColumns("reference.csv", csv, required, problems)) return [];
   return csv.rows.flatMap((row) => {
@@ -269,13 +414,30 @@ function readReference(csv: Csv, problems: string[]): ReferenceRow[] {
       errors.push(`${at}: position "${v.position}" is not a whole number from 1.`);
     }
     const tableText = v.table ?? "";
-    const pool = tableText.replace(/^pool\s+/i, "").toUpperCase();
-    const table = /^final/i.test(tableText) ? "Final" : /^[A-D]$/.test(pool) ? `Pool ${pool}` : "";
-    if (tableText && !table)
-      errors.push(`${at}: table "${tableText}" is not Pool A to D or Final.`);
+    const structure = structures.get(nameKey(v.age_group ?? ""))?.structure;
+    const letter = tableText.replace(/^pool\s+/i, "").toUpperCase();
+    const group = structure && !/^final/i.test(tableText) ? anyGroup(structure, tableText) : null;
+    const [table, pool] = /^final/i.test(tableText)
+      ? ["Final", null]
+      : structure
+        ? group
+          ? [group.name, group.code]
+          : ["", null]
+        : /^[A-D]$/.test(letter)
+          ? [`Pool ${letter}`, letter]
+          : ["", null];
+    if (tableText && !table) {
+      errors.push(
+        structure
+          ? `${at}: table "${tableText}" is not a group of ${v.age_group}'s structure, or Final.`
+          : `${at}: table "${tableText}" is not Pool A to D or Final.`,
+      );
+    }
     problems.push(...errors);
     if (errors.length > 0) return [];
-    return [{ line: row.line, ageGroup: v.age_group ?? "", table, position, team: v.team ?? "" }];
+    return [
+      { line: row.line, ageGroup: v.age_group ?? "", table, pool, position, team: v.team ?? "" },
+    ];
   });
 }
 
@@ -290,8 +452,11 @@ export function formatFor(teams: readonly TeamRow[], ageGroup: string): AgeGroup
     : "POOLS_4X4_CUP8_PLATE8";
 }
 
-/** Each age group fits its format: 16 teams in 4 pools of 4, or 3 to 16 in one group. */
-function checkTeams(teams: TeamRow[], problems: string[]): void {
+/**
+ * Each age group fits its format: 16 teams in 4 pools of 4, or 3 to 16 in one group; or,
+ * with a structure, each first-stage group's size.
+ */
+function checkTeams(teams: TeamRow[], structures: Structures, problems: string[]): void {
   const byAgeGroup = new Map<string, TeamRow[]>();
   for (const t of teams) {
     const key = nameKey(t.ageGroup);
@@ -306,6 +471,16 @@ function checkTeams(teams: TeamRow[], problems: string[]): void {
         problems.push(`teams.csv line ${t.line}: ${t.team} is already on line ${earlier}.`);
       }
       seen.set(nameKey(t.team), t.line);
+    }
+    const structure = structures.get(nameKey(name ?? ""))?.structure;
+    if (structure) {
+      for (const g of structure.stages[0]?.groups ?? []) {
+        const count = rows.filter((t) => t.pool === g.code).length;
+        if (count !== g.size) {
+          problems.push(`${name} ${g.name} has ${count} teams; its structure needs ${g.size}.`);
+        }
+      }
+      continue;
     }
     if (formatFor(rows, name ?? "") === "GROUP_ROUND_ROBIN_FINAL") {
       if (rows.length < 3 || rows.length > 16) {

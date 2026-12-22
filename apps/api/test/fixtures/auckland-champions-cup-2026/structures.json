@@ -1,0 +1,114 @@
+{
+  "8th Grade Mixed": {
+    "stages": [
+      {
+        "code": "GROUPS",
+        "name": "Group play",
+        "groups": [
+          {
+            "code": "A",
+            "name": "Group A",
+            "size": 6,
+            "rounds": 1,
+            "slots": [
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              },
+              {
+                "kind": "draw"
+              }
+            ]
+          }
+        ],
+        "matches": []
+      },
+      {
+        "code": "FINAL",
+        "name": "Cup Final",
+        "groups": [],
+        "matches": [
+          {
+            "code": "CUP-F",
+            "label": "Cup Final",
+            "home": {
+              "kind": "position",
+              "group": "A",
+              "position": 1
+            },
+            "away": {
+              "kind": "position",
+              "group": "A",
+              "position": 2
+            },
+            "drawAllowed": false
+          }
+        ]
+      },
+      {
+        "code": "PLACING",
+        "name": "Placing games",
+        "groups": [],
+        "matches": [
+          {
+            "code": "P3",
+            "label": "3rd v 4th",
+            "home": {
+              "kind": "position",
+              "group": "A",
+              "position": 3
+            },
+            "away": {
+              "kind": "position",
+              "group": "A",
+              "position": 4
+            },
+            "drawAllowed": false
+          },
+          {
+            "code": "P5",
+            "label": "5th v 6th",
+            "home": {
+              "kind": "position",
+              "group": "A",
+              "position": 5
+            },
+            "away": {
+              "kind": "position",
+              "group": "A",
+              "position": 6
+            },
+            "drawAllowed": false
+          }
+        ]
+      }
+    ],
+    "placings": [
+      {
+        "position": 1,
+        "source": {
+          "kind": "winner",
+          "match": "CUP-F"
+        }
+      },
+      {
+        "position": 2,
+        "source": {
+          "kind": "loser",
+          "match": "CUP-F"
+        }
+      }
+    ]
+  }
+}

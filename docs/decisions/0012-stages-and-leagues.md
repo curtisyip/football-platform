@@ -82,3 +82,18 @@ Each phase ends with a merged PR and everything runnable.
   - Problems are listed in plain words as the organiser goes, and saving is refused until there are none.
   - "Use the format" goes back to the format's structure.
 - The draw, pools and fixtures screens show each group's own name, and the pools section holds each group of a custom structure to its size.
+
+## Notes from building step 5
+
+- **The data load reads `structures.json`.** It is optional, maps an age group's name to its structure (the shape the builder saves), and is set before teams go into groups.
+  - With a structure, `pool` names a first-stage group.
+  - `stage` names a group, a single match or a whole stage, by code, name or label.
+  - `table` names any group, or `Final`.
+  - Slots may not name a team: teams come from the draw.
+- Rows are applied in passes, and a tie the reference decides counts as progress. So a group fed by earlier groups is matched once those groups end, and a rematch (the same two teams in Group A and again in the Cup group) is told apart by the row's group.
+- **Golden tests from two real 2026 events**, 8th Grade Mixed in each, from their published results:
+  - **Cambridge Cup:** two groups of 4; the top two of each make the Cup group, the rest the Plate group; each ends in a final between its top two.
+  - **Auckland Champions Cup:** one group of 6, the Cup Final between 1st and 2nd, and placing games 3rd v 4th and 5th v 6th.
+  - Every published table and Cup Final result matches. Both use the default tiebreaker order (goal difference before head-to-head). In Auckland, that order is what puts Hibiscus Coast above Kerikeri, who beat them.
+- **Final placings:** neither event publishes an overall ranking beyond the Cup Final, so the structures give placings 1 and 2 only. The rest are not guessed.
+
