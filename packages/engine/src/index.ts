@@ -11,3 +11,4 @@ export * from "./standings.js";
 export * from "./brackets.js";
 export * from "./stages.js";
 export * from "./draw.js";
+export * from "./schedule.js";
