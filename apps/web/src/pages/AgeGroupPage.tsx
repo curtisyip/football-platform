@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { DrawSection } from "@/components/DrawSection";
+import { ExportsSection } from "@/components/ExportsSection";
 import { FixturesSection } from "@/components/FixturesSection";
 import { MatchDaysSection } from "@/components/MatchDaysSection";
 import { PoolsSection } from "@/components/PoolsSection";
@@ -88,6 +89,7 @@ export function AgeGroupPage() {
       <MatchDaysSection ageGroup={a} change={change} />
       <FixturesSection ageGroup={a} />
       <TeamsSection ageGroup={a} change={change} />
+      {locked && <ExportsSection tournamentId={tournamentId} ageGroupId={a.id} />}
     </main>
   );
 }

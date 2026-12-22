@@ -5,6 +5,7 @@ import { AgeGroupPage } from "./pages/AgeGroupPage";
 import { DeskPage } from "./pages/DeskPage";
 import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PrintPage } from "./pages/PrintPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { SignInPage } from "./pages/SignInPage";
 import { TournamentPage } from "./pages/TournamentPage";
@@ -15,6 +16,11 @@ export const routes = [
   {
     element: <RequireSignIn />,
     children: [
+      // Printed pages have no app navigation (K1).
+      {
+        path: "/tournaments/:tournamentId/age-groups/:ageGroupId/print",
+        element: <PrintPage />,
+      },
       {
         element: <AppLayout />,
         children: [

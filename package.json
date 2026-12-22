@@ -14,6 +14,7 @@
     "build": "pnpm -r --if-present build",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --parallel --filter \"./apps/*\" dev",
     "check:cache": "bash scripts/check-local-cache.sh",
+    "check:restore": "bash scripts/check-restore.sh",
     "e2e": "pnpm --filter @football/e2e e2e"
   },
   "devDependencies": {
