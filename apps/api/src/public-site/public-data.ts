@@ -1,4 +1,4 @@
-import type { AgeGroupBracket, DeskFixture, PoolStandings } from "@football/schemas";
+import type { AgeGroupBracket, DeskFixture, PoolStandings, PublicInfo } from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 import { standingsRules } from "../results/access.js";
 import {
@@ -67,6 +67,9 @@ export interface PublicTournament {
   /** Tournament-wide notices not cleared, newest first: a banner on every page (I3). */
   notices: { id: string; text: string; createdAt: Date }[];
   ageGroups: PublicAgeGroup[];
+  /** The home page's hero, About, key dates and contact (decision 0017). */
+  info: PublicInfo;
+  venues: { id: string; name: string; address: string | null; pitches: number }[];
 }
 
 /** Loaded tournaments by id, with the newest audit entry they were loaded at. */
@@ -125,6 +128,10 @@ async function loadTournament(
   const t = await db.tournament.findUnique({
     where: { id: tournamentId },
     include: {
+      venues: {
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, address: true, _count: { select: { pitches: true } } },
+      },
       ageGroups: {
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         include: {
@@ -246,5 +253,19 @@ async function loadTournament(
       select: { id: true, text: true, createdAt: true },
     }),
     ageGroups,
+    info: {
+      heroImageUrl: t.heroImageUrl,
+      heroVideoUrl: t.heroVideoUrl,
+      about: t.about,
+      keyDates: t.keyDates,
+      contactName: t.contactName,
+      contactEmail: t.contactEmail,
+    },
+    venues: t.venues.map((v) => ({
+      id: v.id,
+      name: v.name,
+      address: v.address,
+      pitches: v._count.pitches,
+    })),
   };
 }

@@ -18,6 +18,14 @@ const detail = (deskVolunteers: unknown[]) => ({
   access: "organiser",
   venues: [],
   ageGroups: [],
+  publicInfo: {
+    heroImageUrl: null,
+    heroVideoUrl: null,
+    about: null,
+    keyDates: null,
+    contactName: null,
+    contactEmail: null,
+  },
   rules: {
     points: { win: 3, draw: 1, loss: 0 },
     tiebreakers: ["h2h-points"],

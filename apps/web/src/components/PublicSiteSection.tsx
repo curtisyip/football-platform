@@ -1,0 +1,156 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  publicInfoSchema,
+  type PublicInfo,
+  type PublicInfoInput,
+  type TournamentDetail,
+} from "@football/schemas";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Field } from "@/components/form/Field";
+import { FormError } from "@/components/form/FormError";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useTournamentChange } from "@/lib/tournaments";
+
+const textareaClass = "rounded-lg border border-input bg-background p-2 text-base md:text-sm";
+
+/**
+ * What the public home page shows about the tournament (decision 0017): a hero photo and
+ * a wide-screen video (links to files the organiser hosts), About text, key dates and an
+ * adult organiser contact. All optional.
+ */
+export function PublicSiteSection({ tournament }: { tournament: TournamentDetail }) {
+  const [editing, setEditing] = useState(false);
+  const info = tournament.publicInfo;
+  const filled = Object.values(info).some((v) => v !== null);
+  return (
+    <section aria-labelledby="public-site-heading" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="public-site-heading" className="text-lg font-semibold">
+          Public site
+        </h2>
+        {!editing && (
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            Edit public site
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <PublicSiteForm tournamentId={tournament.id} info={info} onDone={() => setEditing(false)} />
+      ) : filled ? (
+        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
+          <dt className="text-muted-foreground">Hero photo</dt>
+          <dd className="break-all">{info.heroImageUrl ?? "None: a drawn banner"}</dd>
+          <dt className="text-muted-foreground">Video (wide screens)</dt>
+          <dd className="break-all">{info.heroVideoUrl ?? "None"}</dd>
+          <dt className="text-muted-foreground">About</dt>
+          <dd>
+            {info.about
+              ? `${info.about.slice(0, 120)}${info.about.length > 120 ? "…" : ""}`
+              : "None"}
+          </dd>
+          <dt className="text-muted-foreground">Key dates</dt>
+          <dd>{info.keyDates ? `${info.keyDates.split("\n").length} lines` : "None"}</dd>
+          <dt className="text-muted-foreground">Contact</dt>
+          <dd>{[info.contactName, info.contactEmail].filter(Boolean).join(", ") || "None"}</dd>
+        </dl>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Add a hero photo, About text, key dates and a contact for the public home page.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function PublicSiteForm(props: { tournamentId: string; info: PublicInfo; onDone: () => void }) {
+  const change = useTournamentChange(props.tournamentId);
+  const form = useForm<PublicInfoInput, unknown, PublicInfo>({
+    resolver: zodResolver(publicInfoSchema),
+    defaultValues: {
+      heroImageUrl: props.info.heroImageUrl ?? "",
+      heroVideoUrl: props.info.heroVideoUrl ?? "",
+      about: props.info.about ?? "",
+      keyDates: props.info.keyDates ?? "",
+      contactName: props.info.contactName ?? "",
+      contactEmail: props.info.contactEmail ?? "",
+    },
+  });
+  const { errors } = form.formState;
+  return (
+    <form
+      noValidate
+      onSubmit={(e) =>
+        void form.handleSubmit((body) =>
+          change.mutate({ kind: "publicInfo", body }, { onSuccess: props.onDone }),
+        )(e)
+      }
+      className="flex flex-col gap-4 rounded-lg border p-4"
+    >
+      <FormError error={change.error} />
+      <Field id="heroImageUrl" label="Hero photo link" error={errors.heroImageUrl?.message}>
+        {(aria) => (
+          <Input type="url" placeholder="https://" {...aria} {...form.register("heroImageUrl")} />
+        )}
+      </Field>
+      <p className="-mt-2 text-sm text-muted-foreground">
+        A link to a photo you host and have the rights to. Keep it under about 200 KB so the page
+        stays fast on phones.
+      </p>
+      <Field
+        id="heroVideoUrl"
+        label="Video link (wide screens only)"
+        error={errors.heroVideoUrl?.message}
+      >
+        {(aria) => (
+          <Input
+            type="url"
+            placeholder="https://…/video.mp4"
+            {...aria}
+            {...form.register("heroVideoUrl")}
+          />
+        )}
+      </Field>
+      <p className="-mt-2 text-sm text-muted-foreground">
+        A muted MP4 that loops behind the title on computers. Phones and people who turn off motion
+        see the photo instead.
+      </p>
+      <Field id="about" label="About" error={errors.about?.message}>
+        {(aria) => (
+          <textarea rows={5} className={textareaClass} {...aria} {...form.register("about")} />
+        )}
+      </Field>
+      <Field id="keyDates" label="Key dates (one per line)" error={errors.keyDates?.message}>
+        {(aria) => (
+          <textarea
+            rows={4}
+            placeholder="Sat 16 Jan: Pool matches"
+            className={textareaClass}
+            {...aria}
+            {...form.register("keyDates")}
+          />
+        )}
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id="contactName" label="Contact name" error={errors.contactName?.message}>
+          {(aria) => <Input {...aria} {...form.register("contactName")} />}
+        </Field>
+        <Field id="contactEmail" label="Contact email" error={errors.contactEmail?.message}>
+          {(aria) => <Input type="email" {...aria} {...form.register("contactEmail")} />}
+        </Field>
+      </div>
+      <p className="-mt-2 text-sm text-muted-foreground">
+        Shown publicly. An adult organiser only, ideally a shared tournament address.
+      </p>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={change.isPending}>
+          {change.isPending ? "Saving…" : "Save public site"}
+        </Button>
+        <Button type="button" variant="outline" onClick={props.onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

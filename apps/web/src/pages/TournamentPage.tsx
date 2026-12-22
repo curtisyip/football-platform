@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AgeGroupsSection } from "@/components/AgeGroupsSection";
 import { DeskVolunteersSection } from "@/components/DeskVolunteersSection";
+import { PublicSiteSection } from "@/components/PublicSiteSection";
 import { RulesSection } from "@/components/RulesSection";
 import { TournamentDetailsForm } from "@/components/TournamentDetailsForm";
 import { VenuesSection } from "@/components/VenuesSection";
@@ -103,6 +104,7 @@ export function TournamentPage() {
       <VenuesSection tournament={t} />
       <RulesSection tournament={t} />
       <DeskVolunteersSection tournament={t} />
+      <PublicSiteSection tournament={t} />
     </main>
   );
 }

@@ -90,6 +90,15 @@ model Tournament {
   /// Quarter-final pairings as pool positions, two per match (E5; decision 0008 §2) [CONFIRM].
   cupSeeding         String[] @default(["A1", "B2", "C1", "D2", "B1", "A2", "D1", "C2"]) @map("cup_seeding")
   plateSeeding       String[] @default(["A3", "B4", "C3", "D4", "B3", "A4", "D3", "C4"]) @map("plate_seeding")
+  /// The public home page (decision 0017): links to a hero photo and a wide-screen video
+  /// the organiser hosts (https only), About text, key dates (one per line), and an adult
+  /// organiser contact. All optional.
+  heroImageUrl       String?  @map("hero_image_url")
+  heroVideoUrl       String?  @map("hero_video_url")
+  about              String?
+  keyDates           String?  @map("key_dates")
+  contactName        String?  @map("contact_name")
+  contactEmail       String?  @map("contact_email")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

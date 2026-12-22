@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tournamentDetailsInputSchema, venueInputSchema } from "./tournaments.js";
+import { publicInfoSchema, tournamentDetailsInputSchema, venueInputSchema } from "./tournaments.js";
 
 const valid = { name: " Elite Cup ", startDate: "2027-01-16", endDate: "2027-01-17" };
 
@@ -46,5 +46,43 @@ describe("venueInputSchema", () => {
       address: null,
     });
     expect(venueInputSchema.parse({ name: "Park" })).toEqual({ name: "Park", address: null });
+  });
+});
+
+describe("publicInfoSchema (decision 0017)", () => {
+  it("turns blanks into null and keeps https links", () => {
+    expect(
+      publicInfoSchema.parse({
+        heroImageUrl: " https://example.nz/hero.jpg ",
+        heroVideoUrl: "",
+        about: "  ",
+        keyDates: "16 Jan: pools",
+        contactName: "Sam Organiser",
+        contactEmail: "",
+      }),
+    ).toEqual({
+      heroImageUrl: "https://example.nz/hero.jpg",
+      heroVideoUrl: null,
+      about: null,
+      keyDates: "16 Jan: pools",
+      contactName: "Sam Organiser",
+      contactEmail: null,
+    });
+  });
+
+  it("refuses links that are not https, or carry quotes or spaces", () => {
+    for (const heroImageUrl of [
+      "http://example.nz/a.jpg",
+      "javascript:alert(1)",
+      'https://x.nz/a.jpg" onload="x',
+      "https://x.nz/a b.jpg",
+    ]) {
+      expect(publicInfoSchema.safeParse({ heroImageUrl }).success).toBe(false);
+    }
+  });
+
+  it("refuses a bad email and a two-line contact name", () => {
+    expect(publicInfoSchema.safeParse({ contactEmail: "not an email" }).success).toBe(false);
+    expect(publicInfoSchema.safeParse({ contactName: "A\nB" }).success).toBe(false);
   });
 });
