@@ -64,6 +64,8 @@ export interface PublicTournament {
   timeZone: string;
   /** When anything in the tournament last changed: its newest audit entry (J5, J9). */
   updatedAt: Date;
+  /** Tournament-wide notices not cleared, newest first: a banner on every page (I3). */
+  notices: { id: string; text: string; createdAt: Date }[];
   ageGroups: PublicAgeGroup[];
 }
 
@@ -195,6 +197,11 @@ export async function loadPublicTournament(
     endDate: t.endDate,
     timeZone: t.timeZone,
     updatedAt: last?.at ?? t.createdAt,
+    notices: await db.notice.findMany({
+      where: { tournamentId, fixtureId: null, clearedAt: null },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, text: true, createdAt: true },
+    }),
     ageGroups,
   };
 }

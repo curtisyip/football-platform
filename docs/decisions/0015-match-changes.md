@@ -1,6 +1,6 @@
 # 0015: Match changes, notices and bulk tools
 
-Status: accepted (part 1: statuses and changes). Date: 22 December 2026.
+Status: accepted (parts 1 and 2: statuses and changes, notices). Date: 22 December 2026.
 
 ## Context
 
@@ -29,8 +29,16 @@ Built in three parts: statuses and changes (this record's first part), notices, 
    - A team's next match skips cancelled matches; a postponed next match says so.
 6. A postponed or cancelled match counts as scheduled for the draw: unlocking and swaps are refused until it is reinstated (decision 0005 §4).
 
+## Decision: notices
+
+7. **A notice is text on the public site, nothing else** (I2, I3). None is ever emailed, pushed or texted. It is about one match (shown under that match wherever it is listed, including the team pages) or about the whole tournament (a banner at the top of every public page). It stays until it is cleared. Cleared notices are kept and audited, never deleted.
+8. **Drafted with the change (I2).** Moving a placed or postponed match, or postponing, cancelling or reinstating a match, offers a notice with drafted text that the organiser edits, publishes or leaves out. During the tournament's days (today in its time zone is between the start and end dates) the notice is ticked by default; otherwise it starts unticked. The notice is saved in the same transaction as the change.
+9. Notices are written and cleared on the schedule page. A tournament-wide notice can be written at any time.
+10. Text is 1 to 500 characters after trimming, enforced by the schema and a database check.
+
 ## Consequences
 
 - Migration `20261222160000_match_changes`.
 - `POST /api/tournaments/:t/fixtures/:f/postpone`, `/cancel`, `/reinstate`.
 - Desk fixtures carry `lastChange` and the new statuses.
+- Migration `20261222170000_notices`. `GET`/`POST /api/tournaments/:t/notices`, `POST .../notices/:n/clear`. Placement and status changes take an optional `notice`. Desk fixtures carry their notices.

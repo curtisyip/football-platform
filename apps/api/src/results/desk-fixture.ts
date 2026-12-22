@@ -17,6 +17,7 @@ export const DESK_FIXTURE_INCLUDE = {
   },
   pitch: { select: { id: true, name: true, venue: { select: { name: true } } } },
   changes: { orderBy: { createdAt: "desc" }, take: 1 },
+  notices: { where: { clearedAt: null }, orderBy: { createdAt: "desc" } },
   pool: { select: { name: true } },
   homeTeam: { select: { id: true, name: true, status: true } },
   awayTeam: { select: { id: true, name: true, status: true } },
@@ -112,6 +113,11 @@ export function toDeskFixture(
           atLocal: toZoned(change.createdAt, tz),
         }
       : null,
+    notices: f.notices.map((n) => ({
+      text: n.text,
+      at: n.createdAt.toISOString(),
+      atLocal: toZoned(n.createdAt, tz),
+    })),
     resultVersion: f.resultVersion,
     result: f.result ? toResult(f.result) : null,
     flags: [

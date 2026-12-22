@@ -135,6 +135,14 @@ export const deskFixtureSchema = z.object({
   placement: placementSchema.nullable(),
   /** The latest reschedule, postponement, cancellation or reinstatement, if any. */
   lastChange: matchChangeSchema.nullable(),
+  /** Notices about this match on the public site, newest first (I3; decision 0015). */
+  notices: z.array(
+    z.object({
+      text: z.string(),
+      at: z.iso.datetime(),
+      atLocal: z.object({ date: z.iso.date(), time: z.string() }),
+    }),
+  ),
   resultVersion: z.number().int(),
   result: resultSchema.nullable(),
   /**

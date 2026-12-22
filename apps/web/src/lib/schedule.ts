@@ -1,7 +1,10 @@
 import {
+  noticeListSchema,
   placementResultSchema,
   scheduleViewSchema,
   type MatchPlacementInput,
+  type NoticeInput,
+  type ScheduleFixture,
   type ScheduleView,
 } from "@football/schemas";
 import { pitchLabel, scheduleConflicts, type ScheduleConflict } from "@football/engine";
@@ -34,28 +37,106 @@ export function usePlaceMatch(tournamentId: string) {
   });
 }
 
-/** Postpone (no new time yet), cancel or reinstate a match (I1; decision 0015). */
+export type MatchAction = "postpone" | "cancel" | "reinstate";
+
+/** Postpone (no new time yet), cancel or reinstate a match, with a notice (I1, I2). */
 export function useMatchState(tournamentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       fixtureId,
       action,
+      notice,
     }: {
       fixtureId: string;
-      action: "postpone" | "cancel" | "reinstate";
+      action: MatchAction;
+      notice?: string | undefined;
     }) =>
       sendJson(
         "POST",
         `/api/tournaments/${tournamentId}/fixtures/${fixtureId}/${action}`,
-        {},
+        notice ? { notice } : {},
         placementResultSchema,
       ),
     onSuccess: (result) => {
       queryClient.setQueryData(scheduleQuery(tournamentId).queryKey, result.schedule);
       void queryClient.invalidateQueries({ queryKey: ["tournaments", tournamentId, "desk"] });
+      void queryClient.invalidateQueries({ queryKey: noticesQuery(tournamentId).queryKey });
     },
   });
+}
+
+export const noticesQuery = (tournamentId: string) =>
+  queryOptions({
+    queryKey: ["tournaments", tournamentId, "notices"],
+    queryFn: () => getJson(`/api/tournaments/${tournamentId}/notices`, noticeListSchema),
+  });
+
+/** Publish a notice, or clear one (I3; decision 0015). */
+export function useNoticeChange(tournamentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      change: { kind: "create"; body: NoticeInput } | { kind: "clear"; noticeId: string },
+    ) =>
+      change.kind === "create"
+        ? sendJson(
+            "POST",
+            `/api/tournaments/${tournamentId}/notices`,
+            change.body,
+            noticeListSchema,
+          )
+        : sendJson(
+            "POST",
+            `/api/tournaments/${tournamentId}/notices/${change.noticeId}/clear`,
+            {},
+            noticeListSchema,
+          ),
+    onSuccess: (list) => {
+      queryClient.setQueryData(noticesQuery(tournamentId).queryKey, list);
+      void queryClient.invalidateQueries({ queryKey: scheduleQuery(tournamentId).queryKey });
+    },
+  });
+}
+
+/** Today in the tournament's time zone (YYYY-MM-DD). */
+export function todayIn(timeZone: string, now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+}
+
+/** A live day: today is one of the tournament's days, so notices are on by default (I2). */
+export function isLiveDay(view: ScheduleView, now = new Date()): boolean {
+  const today = todayIn(view.tournament.timeZone, now);
+  return today >= view.tournament.startDate && today <= view.tournament.endDate;
+}
+
+/** A first draft of a notice about a change to a match (I2); the organiser edits it. */
+export function draftNotice(
+  view: ScheduleView,
+  f: ScheduleFixture,
+  change: { kind: "move"; pitchId: string; date: string; time: string } | { kind: MatchAction },
+): string {
+  const match = `${f.ageGroupName} ${f.label} (${f.home.name} v ${f.away.name})`;
+  const severalVenues = new Set(view.pitches.map((p) => p.venueName)).size > 1;
+  const slot = (pitchId: string, date: string, time: string) => {
+    const p = view.pitches.find((x) => x.id === pitchId);
+    const pitch = p ? pitchLabel(p.venueName, p.name, severalVenues) : "?";
+    return `${formatMatchDay(date)} ${time} on ${pitch}`;
+  };
+  switch (change.kind) {
+    case "move": {
+      const was = f.placement
+        ? ` from ${slot(f.placement.pitchId, f.placement.date, f.placement.time)}`
+        : "";
+      return `${match} has moved${was} to ${slot(change.pitchId, change.date, change.time)}.`;
+    }
+    case "postpone":
+      return `${match} is postponed. A new time will follow.`;
+    case "cancel":
+      return `${match} is cancelled.`;
+    case "reinstate":
+      return `${match} will be played. Time to be confirmed.`;
+  }
 }
 
 /**

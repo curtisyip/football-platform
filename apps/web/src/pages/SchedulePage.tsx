@@ -4,17 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { FormError } from "@/components/form/FormError";
+import { NoticesSection } from "@/components/NoticesSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Warnings } from "@/components/Warnings";
 import { ApiError } from "@/lib/api";
 import { formatMatchDay } from "@/lib/match-days";
 import {
+  draftNotice,
+  isLiveDay,
   nextFreeTime,
   previewConflicts,
   scheduleQuery,
   useMatchState,
   usePlaceMatch,
+  type MatchAction,
 } from "@/lib/schedule";
 
 const selectClass =
@@ -143,6 +147,8 @@ export function SchedulePage() {
         </section>
       )}
 
+      <NoticesSection tournamentId={tournamentId} />
+
       <section aria-labelledby="unplaced-heading" className="flex flex-col gap-3">
         <h2 id="unplaced-heading" className="text-lg font-semibold">
           To place <span className="font-normal text-muted-foreground">({remaining})</span>
@@ -256,9 +262,7 @@ function MatchRow(props: {
             </span>
           )}
         </span>
-        {f.status === "cancelled" ? (
-          <StateButton view={props.view} fixtureId={f.id} action="reinstate" label="Reinstate" />
-        ) : (
+        {f.status === "cancelled" ? null : (
           <Button
             type="button"
             size="sm"
@@ -272,6 +276,9 @@ function MatchRow(props: {
       </div>
       {props.open && (
         <SlotPicker view={props.view} fixture={f} place={props.place} onDone={props.onDone} />
+      )}
+      {f.status === "cancelled" && (
+        <MatchActions view={props.view} fixture={f} actions={["reinstate"]} />
       )}
     </li>
   );
@@ -292,15 +299,33 @@ function SlotPicker(props: {
   const [time, setTime] = useState(
     fixture.placement?.time ?? nextFreeTime(view, firstPitch, firstDate, fixture.id),
   );
+  // Moving a placed or postponed match is a change the public should hear about (I2).
+  const reschedule = fixture.placement !== null || fixture.status === "postponed";
+  const notice = useNoticeDraft(
+    view,
+    draftNotice(view, fixture, { kind: "move", pitchId, date, time }),
+  );
   const ready = pitchId !== "" && /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time);
   const warnings = ready
     ? previewConflicts(view, { fixtureId: fixture.id, pitchId, date, time })
     : [];
   const id = (name: string) => `${name}-${fixture.id}`;
+  const actions: MatchAction[] =
+    fixture.result !== null
+      ? []
+      : fixture.status === "postponed"
+        ? ["reinstate", "cancel"]
+        : ["postpone", "cancel"];
 
   const save = () =>
     place.mutate(
-      { fixtureId: fixture.id, body: { placement: { pitchId, date, time } } },
+      {
+        fixtureId: fixture.id,
+        body: {
+          placement: { pitchId, date, time },
+          ...(reschedule && notice.text ? { notice: notice.text } : {}),
+        },
+      },
       { onSuccess: props.onDone },
     );
 
@@ -359,6 +384,7 @@ function SlotPicker(props: {
           ))}
         </ul>
       )}
+      {reschedule && <NoticeFields id={id("notice")} notice={notice} />}
       <FormError error={place.error} />
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" disabled={!ready || place.isPending} onClick={save}>
@@ -380,67 +406,165 @@ function SlotPicker(props: {
             Take off the schedule
           </Button>
         )}
-        {fixture.result === null && fixture.status !== "postponed" && (
-          <StateButton
-            view={view}
-            fixtureId={fixture.id}
-            action="postpone"
-            label="Postpone"
-            onDone={props.onDone}
-          />
-        )}
-        {fixture.status === "postponed" && (
-          <StateButton
-            view={view}
-            fixtureId={fixture.id}
-            action="reinstate"
-            label="No longer postponed"
-            onDone={props.onDone}
-          />
-        )}
-        {fixture.result === null && (
-          <StateButton
-            view={view}
-            fixtureId={fixture.id}
-            action="cancel"
-            label="Cancel match"
-            confirm="Cancel this match? It comes off the schedule. A knockout then waits until you record a forfeit or walkover at the desk."
-            onDone={props.onDone}
-          />
-        )}
       </div>
+      {actions.length > 0 && (
+        <MatchActions view={view} fixture={fixture} actions={actions} onDone={props.onDone} />
+      )}
     </div>
   );
 }
 
-/** Postpone, cancel or reinstate a match (I1; decision 0015). */
-function StateButton(props: {
+type NoticeDraft = ReturnType<typeof useNoticeDraft>;
+
+/**
+ * A notice drafted from the change (I2): on by default during the tournament's days, and
+ * editable. Until edited it follows the change (a new time, another pitch).
+ */
+function useNoticeDraft(view: ScheduleView, draft: string) {
+  const [on, setOn] = useState(() => isLiveDay(view));
+  const [edited, setEdited] = useState<string | null>(null);
+  const value = edited ?? draft;
+  return {
+    on,
+    setOn,
+    value,
+    setValue: setEdited,
+    text: on ? value.trim() || undefined : undefined,
+  };
+}
+
+function NoticeFields({ id, notice }: { id: string; notice: NoticeDraft }) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={notice.on}
+          onChange={(e) => notice.setOn(e.target.checked)}
+        />
+        Publish a notice on the public site
+      </label>
+      {notice.on && (
+        <>
+          <label htmlFor={id} className="sr-only">
+            Notice
+          </label>
+          <textarea
+            id={id}
+            rows={2}
+            maxLength={500}
+            className="rounded-lg border border-input bg-background p-2 text-base md:text-sm"
+            value={notice.value}
+            onChange={(e) => notice.setValue(e.target.value)}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+const ACTION_TEXT: Record<MatchAction, { button: string; confirm: string; explain: string }> = {
+  postpone: {
+    button: "Postpone",
+    confirm: "Postpone the match",
+    explain: "It comes off the schedule and stays in To place until it has a new time.",
+  },
+  cancel: {
+    button: "Cancel match",
+    confirm: "Cancel the match",
+    explain:
+      "It comes off the schedule. A knockout then waits until you record a forfeit or walkover at the desk.",
+  },
+  reinstate: {
+    button: "Reinstate",
+    confirm: "Reinstate the match",
+    explain: "It goes back to To place, without a time.",
+  },
+};
+
+/** Postpone, cancel or reinstate a match, with a notice (I1, I2; decision 0015). */
+function MatchActions(props: {
   view: ScheduleView;
-  fixtureId: string;
-  action: "postpone" | "cancel" | "reinstate";
-  label: string;
-  confirm?: string;
+  fixture: ScheduleFixture;
+  actions: MatchAction[];
   onDone?: () => void;
 }) {
-  const change = useMatchState(props.view.tournament.id);
+  const { view, fixture } = props;
+  const change = useMatchState(view.tournament.id);
+  const [pending, setPending] = useState<MatchAction | null>(null);
   return (
-    <span className="flex flex-col gap-1">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={change.isPending}
-        onClick={() => {
-          if (props.confirm && !window.confirm(props.confirm)) return;
-          change.mutate(
-            { fixtureId: props.fixtureId, action: props.action },
-            { onSuccess: () => props.onDone?.() },
-          );
-        }}
-      >
-        {props.label}
-      </Button>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {props.actions.map((a) => (
+          <Button
+            key={a}
+            type="button"
+            size="sm"
+            variant={pending === a ? "secondary" : "outline"}
+            onClick={() => {
+              change.reset();
+              setPending(pending === a ? null : a);
+            }}
+          >
+            {ACTION_TEXT[a].button}
+          </Button>
+        ))}
+      </div>
+      {pending && (
+        <ActionConfirm
+          key={pending}
+          view={view}
+          fixture={fixture}
+          action={pending}
+          change={change}
+          onBack={() => setPending(null)}
+          onDone={() => {
+            setPending(null);
+            props.onDone?.();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ActionConfirm(props: {
+  view: ScheduleView;
+  fixture: ScheduleFixture;
+  action: MatchAction;
+  change: ReturnType<typeof useMatchState>;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const { view, fixture, action, change } = props;
+  const notice = useNoticeDraft(view, draftNotice(view, fixture, { kind: action }));
+  return (
+    <div
+      role="group"
+      aria-label={ACTION_TEXT[action].confirm}
+      className="flex flex-col gap-2 rounded-lg border bg-background p-2"
+    >
+      <p className="text-sm">{ACTION_TEXT[action].explain}</p>
+      <NoticeFields id={`notice-${action}-${fixture.id}`} notice={notice} />
       <FormError error={change.error} />
-    </span>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={change.isPending}
+          onClick={() =>
+            change.mutate(
+              { fixtureId: fixture.id, action, notice: notice.text },
+              { onSuccess: props.onDone },
+            )
+          }
+        >
+          {ACTION_TEXT[action].confirm}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={props.onBack}>
+          Back
+        </Button>
+      </div>
+    </div>
   );
 }
