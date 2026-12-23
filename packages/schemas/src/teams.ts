@@ -91,6 +91,8 @@ export const warningSchema = z.object({
     "pitch-clash",
     "rest-gap",
     "before-feeder",
+    // A referee appointment whose match changed in an unlock and relock, or a swap (R2).
+    "referee-appointment-dropped",
   ]),
   message: z.string(),
 });

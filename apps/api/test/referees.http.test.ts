@@ -1,5 +1,8 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
+  ageGroupChangeResultSchema,
+  ageGroupDetailSchema,
+  lockPreviewSchema,
   myMatchListSchema,
   refereeAccountResultSchema,
   refereeBoardSchema,
@@ -23,6 +26,7 @@ let tournamentId: string;
 let day: string;
 let poolA: [string, string]; // the two Pool A round 1 matches
 let poolB: string;
+let ageGroupUrl: (name: string) => string;
 const userIds: string[] = [];
 const refereeEmails: string[] = [];
 
@@ -61,6 +65,7 @@ beforeAll(async () => {
   organiser = seeded.agent;
   tournamentId = seeded.tournament.id;
   day = seeded.tournament.startDate;
+  ageGroupUrl = seeded.ageGroupUrl;
   userIds.push(seeded.userId);
   await organiser
     .post(`${seeded.ageGroupUrl("U10")}/draw/lock`)
@@ -257,5 +262,63 @@ describe("referees (R1 to R3)", () => {
       .set(SAME_ORIGIN)
       .expect(200);
     await signInWith(own.email, reset.body.password as string);
+  });
+
+  it("keep matches that come back the same through a swap, an unlock and a relock", async () => {
+    const u11 = ageGroupUrl("U11");
+    const post = (path: string, body?: object) =>
+      organiser.post(`${u11}${path}`).set(SAME_ORIGIN).send(body);
+    await post("/draw/lock").expect(200);
+    const detail = ageGroupDetailSchema.parse((await organiser.get(u11).expect(200)).body);
+    const pool = (name: string) => detail.pools.find((p) => p.name === name)!.id;
+    const inPool = (name: string) => detail.teams.filter((t) => t.poolId === pool(name));
+    const [x] = inPool("A");
+    const [y] = inPool("B");
+    const matches = (await board()).matches.filter((m) => m.ageGroupName === "U11");
+    const plays = (m: (typeof matches)[number], name: string) =>
+      m.home.name === name || m.away.name === name;
+    const poolA = matches.filter((m) => m.label.startsWith("Pool A,"));
+    const withX = poolA.find((m) => plays(m, x!.name))!;
+    const withoutX = poolA.find((m) => !plays(m, x!.name))!;
+    const poolC = matches.find((m) => m.label.startsWith("Pool C,"))!;
+    const ref = await addReferee("Kept Referee");
+    for (const m of [withX, withoutX, poolC]) await appoint(m.fixtureId, ref.id).expect(200);
+
+    const preview = await post("/draw/swap-preview", { teamAId: x!.id, teamBId: y!.id }).expect(
+      200,
+    );
+    expect(preview.body.warnings).toContain("1 match loses its referee because its teams change.");
+    const swapped = ageGroupChangeResultSchema.parse(
+      (await post("/draw/swap", { teamAId: x!.id, teamBId: y!.id }).expect(200)).body,
+    );
+    expect(swapped.warnings).toContainEqual({
+      code: "referee-appointment-dropped",
+      message: `Kept Referee is no longer the referee for ${withX.label}: its teams changed.`,
+    });
+    const pairing = (m: (typeof matches)[number]) => `${m.label}|${m.home.name}|${m.away.name}`;
+    const appointed = async () =>
+      (await board()).matches
+        .filter((m) => m.ageGroupName === "U11" && m.refereeId === ref.id)
+        .map(pairing)
+        .sort();
+    expect(await appointed()).toEqual([pairing(withoutX), pairing(poolC)].sort());
+
+    await post("/draw/unlock").expect(200);
+    const prisma = app.get(PrismaService);
+    const unlock = await prisma.auditEntry.findFirst({
+      where: { tournamentId, action: "draw.unlock" },
+      orderBy: { seq: "desc" },
+    });
+    expect(unlock?.after).toMatchObject({ refereeAppointmentsHeld: 2 });
+    const lockPreview = lockPreviewSchema.parse(
+      (await organiser.get(`${u11}/draw/lock-preview`).expect(200)).body,
+    );
+    expect(lockPreview.warnings).toContain(
+      "2 referee appointments were kept from before the unlock. Matches with the same teams get their referee back; the others lose it.",
+    );
+    const relocked = ageGroupChangeResultSchema.parse((await post("/draw/lock").expect(200)).body);
+    expect(relocked.warnings.filter((w) => w.code === "referee-appointment-dropped")).toEqual([]);
+    expect(await appointed()).toEqual([pairing(withoutX), pairing(poolC)].sort());
+    expect(await prisma.heldRefereeAppointment.count({ where: { tournamentId } })).toBe(0);
   });
 });
