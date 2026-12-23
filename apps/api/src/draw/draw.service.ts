@@ -31,6 +31,7 @@ import {
   templateStructure,
 } from "./structure.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { holdAppointments, restoreAppointments } from "./referee-holds.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -78,10 +79,18 @@ export class DrawService {
     await this.ageGroups.getDetail(user, tournamentId, ageGroupId); // ownership (A3)
     const state = await loadDraw(this.prisma, ageGroupId);
     const problems = lockProblems(state);
+    const held = await this.prisma.heldRefereeAppointment.count({ where: { ageGroupId } });
     return {
       ready: problems.length === 0,
       problems,
-      warnings: sameClubWarnings(state),
+      warnings: [
+        ...sameClubWarnings(state),
+        ...(held > 0
+          ? [
+              `${held} referee ${held === 1 ? "appointment was" : "appointments were"} kept from before the unlock. Matches with the same teams get their referee back; the others lose it.`,
+            ]
+          : []),
+      ],
       fixtures:
         problems.length === 0
           ? describeFixtures(state.structure, drawGroups(state), state.teamNames)
@@ -111,6 +120,7 @@ export class DrawService {
       }
       const fixtures = generate({ ...state, fedPools });
       await tx.fixture.createMany({ data: fixtures });
+      const referees = await restoreAppointments(tx, ageGroupId);
       await tx.ageGroup.update({
         where: { id: ageGroupId },
         data: {
@@ -131,13 +141,22 @@ export class DrawService {
               pools: Object.fromEntries(
                 state.pools.map((p) => [p.name, p.teams.map((t) => t.name)]),
               ),
+              ...(referees.restored + referees.dropped.length > 0
+                ? {
+                    refereeAppointmentsRestored: referees.restored,
+                    refereeAppointmentsDropped: referees.dropped,
+                  }
+                : {}),
             },
           },
         ],
-        warnings: sameClubWarnings(state).map((message) => ({
-          code: "same-club-in-pool" as const,
-          message,
-        })),
+        warnings: [
+          ...sameClubWarnings(state).map((message) => ({
+            code: "same-club-in-pool" as const,
+            message,
+          })),
+          ...referees.warnings,
+        ],
       };
     });
   }
@@ -161,6 +180,8 @@ export class DrawService {
           "The draw cannot be unlocked because some matches have kicked off, have a match day or have a result.",
         );
       }
+      // Referees keep their matches until the next lock (R2; decision 0018 §6).
+      const held = await holdAppointments(tx, ageGroupId);
       await tx.fixture.deleteMany({ where: { ageGroupId } });
       // Teams withdrawn after lock kept their place; unlocked, they leave their pool as
       // a withdrawal before lock would (decision 0005 §5).
@@ -190,7 +211,12 @@ export class DrawService {
             entityType: "age-group",
             entityId: ageGroupId,
             before: { locked: true, fixtures: fixtures.length },
-            after: { locked: false, fixtures: 0, withdrawnTeamsRemovedFromPools: freed.count },
+            after: {
+              locked: false,
+              fixtures: 0,
+              withdrawnTeamsRemovedFromPools: freed.count,
+              ...(held > 0 ? { refereeAppointmentsHeld: held } : {}),
+            },
           },
         ],
       };
@@ -322,11 +348,18 @@ export class DrawService {
           { teamEntryId: b.id, ageGroupId, poolId: a.poolId, position: a.position },
         ],
       });
+      let referees: Awaited<ReturnType<typeof restoreAppointments>> = {
+        restored: 0,
+        dropped: [],
+        warnings: [],
+      };
       if (plan.locked) {
+        await holdAppointments(tx, ageGroupId, [a.poolId, b.poolId]);
         await tx.fixture.deleteMany({
           where: { ageGroupId, poolId: { in: [a.poolId, b.poolId] } },
         });
         await tx.fixture.createMany({ data: plan.newFixtures });
+        referees = await restoreAppointments(tx, ageGroupId);
       }
       return {
         entries: [
@@ -343,13 +376,16 @@ export class DrawService {
               [b.name]: { pool: a.poolName, position: a.position },
               fixturesRemoved: plan.preview.removed.length,
               fixturesAdded: plan.preview.added.length,
+              ...(referees.dropped.length > 0
+                ? { refereeAppointmentsDropped: referees.dropped }
+                : {}),
             },
           },
         ],
-        warnings: plan.preview.warnings.map((message) => ({
-          code: "same-club-in-pool" as const,
-          message,
-        })),
+        warnings: [
+          ...plan.sameClub.map((message) => ({ code: "same-club-in-pool" as const, message })),
+          ...referees.warnings,
+        ],
       };
     });
   }
@@ -549,9 +585,16 @@ async function planSwap(tx: Tx, ageGroupId: string, input: SwapInput) {
   const existing = locked
     ? await tx.fixture.findMany({
         where: { ageGroupId, poolId: { in: [...affected] } },
-        select: { id: true },
+        select: { id: true, code: true, homeTeamId: true, awayTeamId: true, referee: true },
       })
     : [];
+  // Appointed matches that will not come back the same lose their referee (R2).
+  const kept = new Map(newFixtures.map((f) => [f.code, f]));
+  const refereesLost = existing.filter((f) => {
+    if (!f.referee) return false;
+    const next = kept.get(f.code);
+    return !next || next.homeTeamId !== f.homeTeamId || next.awayTeamId !== f.awayTeamId;
+  }).length;
   const usage = await fixtureUsage(
     tx,
     existing.map((f) => f.id),
@@ -572,7 +615,14 @@ async function planSwap(tx: Tx, ageGroupId: string, input: SwapInput) {
     ),
     scheduledAffected: usage.scheduled,
     resultsAffected: usage.results,
-    warnings: affectedWarnings,
+    warnings: [
+      ...affectedWarnings,
+      ...(refereesLost > 0
+        ? [
+            `${refereesLost} ${refereesLost === 1 ? "match loses its referee" : "matches lose their referee"} because ${refereesLost === 1 ? "its teams change" : "their teams change"}.`,
+          ]
+        : []),
+    ],
   };
-  return { a, b, locked, newFixtures, preview };
+  return { a, b, locked, newFixtures, preview, sameClub: affectedWarnings };
 }

@@ -147,7 +147,7 @@ function LockedDraw({
             onClick={() => {
               if (
                 window.confirm(
-                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, with the Cup and Plate, and teams can be placed freely again.`,
+                  `Unlock the ${ageGroup.name} draw? Its ${ageGroup.fixtures.length} fixtures will be deleted, with the Cup and Plate, and teams can be placed freely again. Referees keep the matches that come back the same when you lock it again.`,
                 )
               ) {
                 change.mutate({ kind: "unlock" });

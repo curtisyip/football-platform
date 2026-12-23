@@ -52,6 +52,7 @@ The owner chose:
    - The organiser adds referees to a tournament and appoints one referee to each match.
    - A **warning, not a block:** one referee appointed to two matches whose times overlap, using the tournament's match length. The pure check is in the engine.
    - Removing a referee from a tournament also removes their appointments there. The audit records which ones.
+   - Unlocking a draw deletes its fixtures, so their appointments are held (`held_referee_appointments`) until the next lock. A held appointment returns to the new match with the same code and the same teams or sources. Otherwise it is dropped with a warning. A swap after lock does the same for the two pools' matches. The swap and lock previews say how many appointments are affected.
    - The referee's home page lists their appointed matches in every tournament, in kick-off order: tournament, age group, match label, teams or their placeholders, date, time, pitch and venue, and the match state.
    - Referees are adults. Their names are not shown publicly.
 7. **Not built:**
