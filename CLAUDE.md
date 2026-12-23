@@ -6,7 +6,7 @@ Guidance for AI-assisted development on this repository. Read this first, then `
 
 A web-based youth football tournament and league platform for New Zealand. Non-profit hobby project, also a vehicle for learning a real-world NestJS and React stack. The MVP goal is one real tournament completed successfully, proven first by a **shadow run** alongside Cup Manager for the Auckland International Youth Elite Cup (U9 to U12).
 
-The long-term vision (player identity, clubs, seasons, discovery) is **not** in scope. Leagues are in scope only as fixtures and tables over weeks (decision 0012). Do not build toward it beyond the cheap protections listed below.
+The long-term vision (player identity, clubs, seasons, discovery) is **not** in scope. Leagues are in scope only as fixtures and tables over weeks (decision 0012). Team managers with player squads (name, birth date, shirt number, passport details) and referees with match appointments are in scope (decision 0018, the owner's choice). Do not build toward the rest beyond the cheap protections listed below.
 
 ## MVP scope and milestones
 
@@ -16,7 +16,7 @@ The long-term vision (player identity, clubs, seasons, discovery) is **not** in 
 
 Competitions (decision 0012): each age group is a sequence of **stages**. A stage holds round-robin groups of any size and/or single matches; each slot's source is a team, a position in an earlier group, or the winner or loser of an earlier match. The two formats of decision 0011 (**4 pools of 4, then Cup and Plate**; **one group, then a final**) are templates of this structure. Leagues use the same stages, played on match days over weeks. Copy real events' structures through the data load and verify them against published results; never guess a format. Target events: the Elite Cup (shadow run), Cambridge Cup, Auckland Champions Cup and the Academy Premier League.
 
-Do **not** build, even if convenient: players or rosters, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons, promotion and relegation, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
+Do **not** build, even if convenient: player fields beyond decision 0018, passport or other file uploads, statistics, club accounts, online registration, magic-link login, payments, any email or push/SMS to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons, promotion and relegation, discovery, CSV import screen, club merge, drag-and-drop scheduling, audit log viewer, generated PDF, app-level backup/restore, "my team" shortcut, automatic polling, outcome-rule engine for cancelled matches, revert-as-a-unit for bulk changes. See section 9 of the requirements. If a task seems to need one of these, stop and ask.
 
 Cheap protections to keep: every team belongs to a club entity; every tournament belongs to an organiser; entries and matches carry statuses; all changes are audit-logged; saves are idempotent.
 
@@ -66,7 +66,7 @@ football-platform/
 8. **Audit everything** that changes state: who, what, when, before and after. The log is written in full; there is no viewer screen yet.
 9. **Public site resilience.** The API renders public pages as HTML with short cache lifetimes. Link-preview metadata (Open Graph tags and an image) is included as best effort; a working WhatsApp preview card is not an MVP requirement (J2). If the app or database is down, the CDN serves the last cached copy of each page, with a correct "last updated" time. Confirm this on the chosen host in the hosting spike at the start of Phase 6; if it does not work, publish rendered snapshots to object storage on every change instead. No websockets; no polling in the MVP.
 10. **Desk saves.** Every score save carries an idempotency key, shows saved or failed, retries automatically on a short drop, and keeps a failed entry on screen for manual retry. Never lose an entered score silently. There is no offline queue; the fallback is a printed match sheet entered in a batch.
-11. **Privacy.** Collect only adults' contact details. No children's data in the MVP. Do not add player fields, even optional ones.
+11. **Privacy.** Collect only adults' contact details, and for players only what decision 0018 lists: full name, birth date, shirt number, passport number and expiry. Only names and shirt numbers are public; birth dates and passport details never leave the organiser app and are audited as "changed", never by value. Do not add other player fields, even optional ones, without asking.
 12. **Keep it boring.** Prefer simple, conventional solutions. Add dependencies and infrastructure only when a requirement demands them.
 
 ## Testing

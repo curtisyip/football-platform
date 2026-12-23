@@ -13,7 +13,7 @@ A plain-language description of the concepts, how they relate, and the rules att
 
 ## 2. Concepts
 
-M1 = Milestone 1 (shadow-ready), M2 = Milestone 2 (live-ready).
+M1 = Milestone 1 (shadow-ready), M2 = Milestone 2 (live-ready), M3 = after milestone 2, the owner's additions (decision 0018).
 
 ### Ownership and access
 
@@ -38,7 +38,9 @@ M1 = Milestone 1 (shadow-ready), M2 = Milestone 2 (live-ready).
 | Concept | What it is | Milestone |
 |---|---|---|
 | **Club** | A named entity that teams belong to. Created from the club name on entry; duplicate names produce a warning. Holds nothing else yet. | M1 |
-| **Team entry** | A team entered into one age group, belonging to one club. Has a status (confirmed, withdrawn), an optional seed, and an adult contact (name, email, phone). No players. | M1 |
+| **Team entry** | A team entered into one age group, belonging to one club. Has a status (confirmed, withdrawn), an optional seed, and an adult contact (name, email, phone). | M1 |
+| **Team manager** | An account that manages one or more team entries' squads (decision 0018). | M3 |
+| **Player** | A child in a team's squad: full name, birth date, shirt number (unique in the team), passport number and expiry, and whether the organiser checked the passport. Only the name and shirt number are public. | M3 |
 | **Pool placement** | Which pool a team entry sits in, and its position in the draw. Loaded by script or placed by hand in M1; produced by the seeded draw in M2. | M1 |
 | **Draw lock** | The point after which pool membership is fixed and fixtures exist. Changes after lock require a previewed, confirmed action. | M1 |
 
@@ -54,6 +56,7 @@ M1 = Milestone 1 (shadow-ready), M2 = Milestone 2 (live-ready).
 | **Match status** | Where a fixture is in its life: scheduled, in progress, finished, not played. In M2 also postponed and cancelled. | M1 |
 | **Match change** | A record of a reschedule, postponement or cancellation, with old and new values and when it happened. | M2 |
 | **Bulk operation** | A group of match changes made by one action (shift a range, move a pitch), with one combined notice. | M2 |
+| **Referee appointment** | The referee (an account with access to the tournament) appointed to a fixture; at most one per fixture (decision 0018). | M3 |
 | **Notice** | A message shown on the public site: tied to the whole tournament, a match, or a bulk operation. Has a timestamp and can be cleared. | M2 |
 
 ### Rules and trust
@@ -125,7 +128,7 @@ A placeholder such as "Winner of Cup QF2" resolves only when that fixture has a 
 
 ## 7. Deliberately left out
 
-- **Players, rosters and statistics.** Nothing in the model needs to change when they arrive later; a future *player registration* would attach to a team entry.
+- **Player statistics and cross-tournament player identity.** Squads are per team entry (decision 0018); nothing links a player across tournaments.
 - **Club accounts and permissions.** A club is only a name for now; later accounts attach to it.
 - **Registration workflow** (submitted, waitlisted, rejected). Team entry carries only confirmed and withdrawn.
 - **Competition-wide history across tournaments.** Each tournament is self-contained; the club entity is the only thing a future cross-tournament view would build on.

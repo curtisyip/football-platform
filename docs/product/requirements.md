@@ -6,9 +6,9 @@ Status: draft, derived from `product-brief.md`. Rules marked **[CONFIRM]** depen
 
 Deliver a web-based tournament management tool, proven first by a **shadow run** of the Auckland International Youth Elite Cup (U9 to U12) alongside Cup Manager, then by a live tournament.
 
-**In scope:** organiser accounts (email and password), manual team entry, pool placement and seeded draw, pool fixtures, Cup/Plate brackets with resolving placeholders, manual match placement with conflict warnings, central score desk, configurable standings, match status changes with a small bulk tool and notices, mobile-first public site with team pages, CSV export, audit log.
+**In scope:** organiser accounts (email and password), manual team entry, pool placement and seeded draw, pool fixtures, Cup/Plate brackets with resolving placeholders, manual match placement with conflict warnings, central score desk, configurable standings, match status changes with a small bulk tool and notices, mobile-first public site with team pages, CSV export, audit log; team managers with player squads and referees with match appointments (decision 0018).
 
-**Out of scope:** players, rosters, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons (carry-over, promotion and relegation), discovery/matchmaking, magic-link login, CSV import UI.
+**Out of scope:** player fields beyond decision 0018, file uploads, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons (carry-over, promotion and relegation), discovery/matchmaking, magic-link login, CSV import UI.
 
 ## 1a. Milestones
 
@@ -36,6 +36,8 @@ IDs marked *(Deferred)* are intentionally not in either milestone.
 |---|---|
 | Organiser | Everything within their tournaments |
 | Desk volunteer | Enter and correct scores, view schedule. No setup, draw or schedule changes |
+| Team manager | Add, edit and remove the players of the teams they manage (P1 to P4). Nothing else |
+| Referee | See the matches they are appointed to (R1 to R3). Nothing else |
 | Public (no account) | Read public pages only |
 
 Permissions are checked per action in the service layer, not in the UI.
@@ -46,6 +48,7 @@ Permissions are checked per action in the service layer, not in the UI.
 
 - **A1** As an organiser or desk volunteer, I sign in with email and password (standard library, hashed passwords). Accounts are created by hand by the developer or organiser. *(Magic-link login is deferred to online registration.)*
 - **A2** *(Milestone 1.)* The organiser creates desk volunteer accounts by hand. In the shadow run the developer or organiser enters replayed scores. *(Invitation email flow deferred.)*
+- **A4** The organiser creates team manager and referee accounts in the app, gets a one-time password to pass on, and can make a new one for accounts that only work in their tournaments (decision 0018).
 - **A3** Every tournament belongs to one organiser; a user cannot read or edit another organiser's tournament. *Test:* cross-tenant access returns not found.
 
 ### B. Tournament setup
@@ -62,7 +65,7 @@ Permissions are checked per action in the service layer, not in the UI.
 - **C2** I can add, edit, and withdraw a team manually. Each team has a status (confirmed, withdrawn).
 - **C3** Every team belongs to a club entity, created from the club name, with a duplicate-name warning. Duplicates are corrected directly in the database for now. *(Merge action deferred.)*
 - **C4** I can edit a team after the draw. Changes that affect fixtures show their consequences before saving (see D4).
-- **C5** No player data is collected or stored.
+- **C5** Player data is limited to decision 0018: full name, birth date, shirt number, passport number and expiry, and whether the organiser checked the passport. Birth dates and passport details are never public.
 - **C6** A development seed script generates 4 age groups of 16 teams, including deliberately messy rows (similar club names, a missing seed, same-club teams). It is for development and tests only.
 - **C7** *(Milestone 1.)* The data load script loads the organiser's teams and pool placement, locks the draw so the generator creates fixtures, then matches the organiser's schedule and result rows to the generated fixtures (by age group, pool and team pair) and applies placements and results. Rows that match no generated fixture, and generated fixtures with no matching row, are reported as mismatches; this doubles as a check on fixture generation.
 
@@ -134,6 +137,19 @@ Permissions are checked per action in the service layer, not in the UI.
 - **K1** I can export schedule, results, and standings per age group as CSV, and view a print-friendly page that the browser can print or save as PDF. *(A generated PDF is deferred.)*
 - **K2** *(Deferred: rely on the automated database backups in N12, with a restore tested before the first live event.)*
 
+### P. Players (decision 0018)
+
+- **P1** A team manager or the organiser adds, edits and removes a team's players. Shirt numbers are unique in a team.
+- **P2** Only the organiser marks a player's passport as checked; changing the passport details clears it.
+- **P3** Warnings, never blocks: a missing or expiring passport, and a birth date before the age group's "born on or after" date **[CONFIRM]**.
+- **P4** The public team page lists the squad: full names and shirt numbers.
+
+### R. Referees (decision 0018)
+
+- **R1** The organiser adds referees to a tournament and removes them.
+- **R2** The organiser appoints one referee to each match, with a warning when a referee's matches overlap.
+- **R3** A referee sees their appointed matches: time, pitch, venue, teams and state.
+
 ### L. Audit
 
 - **L1** Draw changes, score entries and corrections, match status changes, bulk operations, and notices are logged with user, time, before and after values.
@@ -185,4 +201,4 @@ Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, 
 
 ## 9. Deferred
 
-Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts and player records, seasons, promotion and relegation, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts, player records beyond decision 0018, seasons, promotion and relegation, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
