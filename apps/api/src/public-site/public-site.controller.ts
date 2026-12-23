@@ -12,7 +12,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { Public } from "../auth/public.decorator.js";
-import { SITE_CSS, SITE_CSS_PATH } from "./assets.js";
+import { SITE_CSS, SITE_CSS_PATH, SITE_JS, SITE_JS_PATH } from "./assets.js";
 import { PublicPageExceptionFilter } from "./public-page-exception.filter.js";
 import {
   PUBLIC_PAGE_CACHE_CONTROL,
@@ -81,6 +81,15 @@ export class PublicSiteController {
   stylesheet(@Param("file") file: string): string {
     if (`/static/css/${file}` !== SITE_CSS_PATH) throw new NotFoundException("Page not found.");
     return SITE_CSS;
+  }
+
+  /** The site script (decision 0019), named by its hash like the stylesheet. */
+  @Get("static/js/:file")
+  @Header("Content-Type", "text/javascript; charset=utf-8")
+  @Header("Cache-Control", "public, max-age=31536000, immutable")
+  script(@Param("file") file: string): string {
+    if (`/static/js/${file}` !== SITE_JS_PATH) throw new NotFoundException("Page not found.");
+    return SITE_JS;
   }
 
   @Get("spike/team")

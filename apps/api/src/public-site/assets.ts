@@ -302,6 +302,21 @@ ol.placings li:nth-child(3) .pos{background:#e9b98f;color:#4a2508}
 details{margin-top:.35rem}
 details summary{cursor:pointer;font-weight:700;color:var(--brand);min-height:44px;display:flex;align-items:center}
 details ul.links{margin-top:.5rem}
+.follow{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;margin-top:1rem;padding:.45rem 1.15rem;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.03em;text-transform:uppercase;cursor:pointer}
+.follow::before{content:"☆";font-size:1.1em}
+.follow[aria-pressed="true"]{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.5)}
+.follow[aria-pressed="true"]::before{content:"★";color:var(--accent)}
+.match.mine{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.games tr.mine td{background:rgba(255,255,255,.08)}
+.games tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
+body.mine-only .games tr:not(.mine){display:none}
+@media(max-width:47.99rem){.games tr.mine{background:rgba(255,255,255,.08);box-shadow:inset 4px 0 0 var(--accent)}.games tr.mine td,.games tr.mine td:first-child{background:none;box-shadow:none}}
+.mine-only-label{flex-direction:row!important;align-items:center;gap:.5rem!important;align-self:center;min-height:44px;font-size:.85rem!important}
+.mine-only-label input{width:1.2rem;height:1.2rem;accent-color:var(--brand)}
+ul.myteams{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+ul.myteams a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;padding:.45rem 1rem;border-radius:999px;background:var(--deep);color:#fff;font-family:var(--display);font-weight:800;letter-spacing:.02em;text-transform:uppercase;text-decoration:none}
+ul.myteams a::before{content:"★";color:var(--accent)}
+[hidden]{display:none!important}
 `;
 
 export const SITE_CSS_PATH = `/static/css/site-${createHash("sha256").update(SITE_CSS).digest("hex").slice(0, 12)}.css`;
@@ -311,3 +326,82 @@ export function themeStyle(name: ThemeName): string {
   const t = THEMES[name] ?? THEMES.forest;
   return `:root{--deep:${t.deep};--darker:${t.darker};--brand:${t.brand};--soft:${t.soft};--accent:${t.accent};--accent-ink:${t.accentInk}}`;
 }
+
+/**
+ * The public site's one script (decision 0019), an enhancement only: every page works
+ * without it. "Follow my teams" keeps the followed teams in this browser's localStorage,
+ * per tournament, and never sends them anywhere. It highlights their matches, shows them
+ * on the home page, and filters the matches table to them.
+ */
+export const SITE_JS = `(function () {
+  "use strict";
+  var host = document.querySelector("[data-t]");
+  if (!host) return;
+  var t = host.getAttribute("data-t");
+  var key = "follow:" + t;
+  function load() {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(v)
+        ? v.filter(function (x) { return x && typeof x.id === "string" && typeof x.name === "string"; })
+        : [];
+    } catch (e) { return []; }
+  }
+  function save(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+  function ids() { return load().map(function (x) { return x.id; }); }
+  function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  function paint() {
+    var list = load(), mine = ids();
+    each("[data-teams]", function (el) {
+      var on = el.getAttribute("data-teams").split(" ").some(function (i) { return i && mine.indexOf(i) >= 0; });
+      el.classList.toggle("mine", on);
+    });
+    each("[data-follow]", function (b) {
+      var on = mine.indexOf(b.getAttribute("data-follow")) >= 0;
+      b.hidden = false;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.textContent = on ? "Following" : "Follow this team";
+    });
+    var box = document.getElementById("my-teams");
+    if (box) {
+      box.hidden = list.length === 0;
+      var ul = box.querySelector("ul");
+      ul.textContent = "";
+      list.forEach(function (x) {
+        var li = document.createElement("li"), a = document.createElement("a");
+        a.href = "/t/" + t + "/team/" + x.id;
+        a.textContent = x.name;
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+    }
+    var only = document.getElementById("mine-only");
+    if (only) {
+      only.parentNode.hidden = mine.length === 0;
+      if (mine.length === 0) only.checked = false;
+      document.body.classList.toggle("mine-only", only.checked);
+      each(".games", function (g) {
+        var sec = g.parentNode;
+        sec.hidden = only.checked && !g.querySelector("tr.mine");
+      });
+    }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-follow]");
+    if (!b) return;
+    var id = b.getAttribute("data-follow"), list = load(), i = ids().indexOf(id);
+    if (i >= 0) list.splice(i, 1);
+    else list.push({ id: id, name: b.getAttribute("data-name") || "" });
+    save(list);
+    paint();
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "mine-only") paint();
+  });
+  window.addEventListener("storage", function (e) { if (e.key === key) paint(); });
+  window.footballPaint = paint;
+  paint();
+})();
+`;
+
+export const SITE_JS_PATH = `/static/js/site-${createHash("sha256").update(SITE_JS).digest("hex").slice(0, 12)}.js`;

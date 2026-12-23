@@ -76,7 +76,17 @@ describe("public pages (J1, J7)", () => {
     expect(res.text).toContain('<meta name="robots" content="noindex">');
     expect(res.text).toMatch(/Last updated <time datetime="[^"]+">[^<]+NZ[DS]T<\/time>/);
     expect(res.text).toContain(`<a class="refresh" href="${T()}">Refresh</a>`);
-    expect(res.text).not.toContain("<script");
+    // One deferred script, an enhancement for "follow my teams" (decision 0019); pages work without it.
+    expect(res.text.match(/<script/g)).toHaveLength(1);
+    const js = /<script src="(\/static\/js\/site-[0-9a-f]{12}\.js)" defer><\/script>/.exec(
+      res.text,
+    )?.[1];
+    expect(js).toBeDefined();
+    const script = await get(js!);
+    expect(script.headers["content-type"]).toMatch(/^text\/javascript/);
+    expect(script.headers["cache-control"]).toContain("immutable");
+    expect(script.text).toContain("localStorage");
+    await request(app.getHttpServer()).get("/static/js/site-000000000000.js").expect(404);
     // One shared stylesheet, named by its hash and kept for a year (decision 0019).
     const sheet = /<link rel="stylesheet" href="(\/static\/css\/site-[0-9a-f]{12}\.css)">/.exec(
       res.text,

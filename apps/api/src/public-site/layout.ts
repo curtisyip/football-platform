@@ -1,5 +1,5 @@
 import type { ThemeName } from "@football/schemas";
-import { SITE_CSS_PATH, themeStyle } from "./assets.js";
+import { SITE_CSS_PATH, SITE_JS_PATH, themeStyle } from "./assets.js";
 import { html, SafeHtml } from "./html.js";
 
 export interface PageMeta {
@@ -15,6 +15,8 @@ export interface PageMeta {
   noindex?: boolean;
   /** The tournament's colour theme (J11); the default green when not given. */
   theme?: ThemeName;
+  /** The site script (decision 0019): tournament pages only, never the spike. */
+  script?: boolean;
 }
 
 /**
@@ -45,6 +47,7 @@ ${meta.noindex ? html`<meta name="robots" content="noindex">` : ""}
 <link rel="preload" href="/static/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${SITE_CSS_PATH}">
 <style>${new SafeHtml(themeStyle(meta.theme ?? "forest"))}</style>
+${meta.script ? html`<script src="${SITE_JS_PATH}" defer></script>` : ""}
 </head>
 <body>
 ${body}

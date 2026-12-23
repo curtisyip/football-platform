@@ -80,7 +80,7 @@ function row(t: PublicTournament, { a, f }: Listed): SafeHtml {
       : "v";
   const note = resultNote(f);
   const moved = movedNote(f);
-  return html`<tr${f.status === "in-progress" ? html` class="live"` : ""}><td class="no">${a.name}-${String(f.sequence)}</td><td class="tm">${f.placement?.time ?? ""}</td><td class="pi">${pitchName(f) ?? ""}</td><td class="lb">${a.name} · ${f.label}${note ? html`<small>${note}</small>` : ""}${moved ? html`<small>${moved}</small>` : ""}</td>${team("HOME")}<td class="sc"><a href="${paths.match(t.id, f.id)}" aria-label="${a.name} ${f.label}, ${f.home.name} v ${f.away.name}">${score}</a></td>${team("AWAY")}</tr>`;
+  return html`<tr data-teams="${f.home.id ?? ""} ${f.away.id ?? ""}"${f.status === "in-progress" ? html` class="live"` : ""}><td class="no">${a.name}-${String(f.sequence)}</td><td class="tm">${f.placement?.time ?? ""}</td><td class="pi">${pitchName(f) ?? ""}</td><td class="lb">${a.name} · ${f.label}${note ? html`<small>${note}</small>` : ""}${moved ? html`<small>${moved}</small>` : ""}</td>${team("HOME")}<td class="sc"><a href="${paths.match(t.id, f.id)}" aria-label="${a.name} ${f.label}, ${f.home.name} v ${f.away.name}">${score}</a></td>${team("AWAY")}</tr>`;
 }
 
 /**
@@ -124,6 +124,7 @@ export function renderFixturesPage(
 <label>Day<select name="day">${option("", "All days", filters.day)}${days.map((d) => option(d || "none", d ? formatMatchDay(d) : "Date to be confirmed", filters.day))}</select></label>
 <label>Age group<select name="ageGroup">${option("", "All age groups", filters.ageGroup)}${t.ageGroups.filter((a) => a.locked).map((a) => option(a.id, a.name, filters.ageGroup))}</select></label>
 ${pitches.length > 0 ? html`<label>Pitch<select name="pitch">${option("", "All pitches", filters.pitch)}${pitches.map(([id, name]) => option(id, name, filters.pitch))}</select></label>` : ""}
+<label class="mine-only-label" hidden><input type="checkbox" id="mine-only"> My teams only</label>
 <button type="submit">Show</button>${filtered ? html` <a class="clear" href="${paths.fixtures(t.id)}">Show all</a>` : ""}
 </form>`;
 

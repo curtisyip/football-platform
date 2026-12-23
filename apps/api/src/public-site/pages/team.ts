@@ -99,7 +99,9 @@ export function renderTeamPage(
     ? `Next: ${next.label} ${opponentOf(next, team.id)}.`
     : `${team.name} at ${t.name}.`;
   const played = inPlayOrder([...poolMatches, ...knockouts]).filter((f) => f.result !== null);
-  const head = html`${bigCrest(t, team.id)}${record(played, team.id)}`;
+  // Shown by the site script only (decision 0019): following lives in this browser.
+  const follow = html`<button type="button" class="follow" data-follow="${team.id}" data-name="${team.name}" aria-pressed="false" hidden>Follow this team</button>`;
+  const head = html`${bigCrest(t, team.id)}${record(played, team.id)}<div>${follow}</div>`;
   const body = html`<div class="narrow"><p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">${pool.name}</a>` : ""}</p>
 ${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has withdrawn from the tournament.</p>` : ""}
 ${nextCard}

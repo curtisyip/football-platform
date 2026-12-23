@@ -41,7 +41,7 @@ export function shell(
   const parents = (page.crumbs ?? []).slice(0, -1);
   const notices = noticesBlock(t);
   const photo = t.info.heroImageUrl;
-  const header = html`<header class="site"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
+  const header = html`<header class="site" data-t="${t.id}"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
     (a) =>
       html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
   )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;
@@ -77,6 +77,7 @@ ${info.contactName || info.contactEmail ? html`<div><h2>Contact</h2>${info.conta
       siteName: t.name,
       noindex: true,
       theme: t.info.theme,
+      script: true,
     },
     html`${header}
 ${main}
@@ -252,7 +253,7 @@ export function matchItem(
     tags.push(html`<span class="tag${f.result ? " done" : ""}">${f.placement.time}</span>`);
   }
   const moved = movedNote(f);
-  return html`<li class="match" aria-label="${label}: ${f.home.name} v ${f.away.name}">${
+  return html`<li class="match" data-teams="${f.home.id ?? ""} ${f.away.id ?? ""}" aria-label="${label}: ${f.home.name} v ${f.away.name}">${
     tags.length > 0 ? html`<div class="tags">${tags}</div>` : ""
   }${side("HOME")}${side("AWAY")}${note ? html`<div class="note">${note}</div>` : ""}${
     moved ? html`<div class="note">${moved}</div>` : ""
