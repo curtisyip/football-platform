@@ -329,9 +329,16 @@ export function themeStyle(name: ThemeName): string {
 
 /**
  * The public site's one script (decision 0019), an enhancement only: every page works
- * without it. "Follow my teams" keeps the followed teams in this browser's localStorage,
- * per tournament, and never sends them anywhere. It highlights their matches, shows them
- * on the home page, and filters the matches table to them.
+ * without it.
+ *
+ * "Follow my teams" (J4) keeps the followed teams in this browser's localStorage, per
+ * tournament, and never sends them anywhere. It highlights their matches, shows them on
+ * the home page, and filters the matches table to them.
+ *
+ * Live refresh (J9): while the page is visible, every 30 seconds it asks the tiny,
+ * CDN-cached /version. When that has moved on, it fetches the page again and swaps in
+ * everything below the header, keeping the scroll position. It waits while someone is
+ * typing or has a list open, and tries again on the next check.
  */
 export const SITE_JS = `(function () {
   "use strict";
@@ -399,7 +406,49 @@ export const SITE_JS = `(function () {
     if (e.target && e.target.id === "mine-only") paint();
   });
   window.addEventListener("storage", function (e) { if (e.key === key) paint(); });
-  window.footballPaint = paint;
+
+  var shown = host.getAttribute("data-v"), busy = false;
+  function settled() {
+    var a = document.activeElement;
+    return !document.querySelector("details[open]") &&
+      !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox");
+  }
+  function swap(text) {
+    if (!text || !settled()) return;
+    var doc = new DOMParser().parseFromString(text, "text/html");
+    var next = doc.querySelector("[data-t]");
+    if (!next || next.getAttribute("data-t") !== t) return;
+    var v = next.getAttribute("data-v");
+    if (!v || v === shown) return;
+    var only = document.getElementById("mine-only"), was = !!(only && only.checked);
+    var y = window.scrollY, body = document.body;
+    Array.prototype.slice.call(body.children).forEach(function (c) { if (c !== host) body.removeChild(c); });
+    Array.prototype.slice.call(doc.body.children).forEach(function (c) {
+      if (!c.hasAttribute("data-t")) body.appendChild(document.importNode(c, true));
+    });
+    shown = v;
+    host.setAttribute("data-v", v);
+    var again = document.getElementById("mine-only");
+    if (again && was) again.checked = true;
+    window.scrollTo(0, y);
+    paint();
+  }
+  function check() {
+    if (busy || document.hidden || !window.fetch || !window.DOMParser) return;
+    busy = true;
+    fetch("/t/" + t + "/version", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.version === shown) return null;
+        return fetch(location.href, { headers: { Accept: "text/html" } })
+          .then(function (r) { return r.ok ? r.text() : null; })
+          .then(swap);
+      })
+      .catch(function () {})
+      .then(function () { busy = false; });
+  }
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
   paint();
 })();
 `;

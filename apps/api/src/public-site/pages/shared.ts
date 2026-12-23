@@ -41,7 +41,7 @@ export function shell(
   const parents = (page.crumbs ?? []).slice(0, -1);
   const notices = noticesBlock(t);
   const photo = t.info.heroImageUrl;
-  const header = html`<header class="site" data-t="${t.id}"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
+  const header = html`<header class="site" data-t="${t.id}" data-v="${t.version}"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
     (a) =>
       html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
   )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;

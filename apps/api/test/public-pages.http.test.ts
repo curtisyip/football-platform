@@ -133,6 +133,23 @@ describe("public pages (J1, J7)", () => {
     expect(cup.text).toContain("<h1>U10 Cup</h1>");
   });
 
+  it("tell open pages when anything changed, through a tiny CDN-cached check (J9)", async () => {
+    const before = await get(`${T()}/version`);
+    expect(before.headers["content-type"]).toMatch(/^application\/json/);
+    expect(before.headers["cdn-cache-control"]).toBe(
+      "max-age=15, stale-while-revalidate=15, stale-if-error=86400",
+    );
+    const { version } = before.body as { version: string };
+    expect((await get(T())).text).toContain(`data-v="${version}"`);
+
+    const f = (await desk()).find((x) => x.ageGroupName === "U10" && !x.result) as DeskFixture;
+    await save(f, 1, 0);
+    const after = (await get(`${T()}/version`)).body as { version: string };
+    expect(after.version).not.toBe(version);
+    expect((await get(T())).text).toContain(`data-v="${after.version}"`);
+    await get("/t/00000000-0000-4000-8000-000000000000/version", 404);
+  });
+
   it("show a pool's matches and results as they are entered (N6)", async () => {
     const poolA = (await desk()).filter((f) => f.ageGroupName === "U10" && f.poolName === "A");
     const first = poolA[0] as DeskFixture;

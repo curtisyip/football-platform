@@ -73,6 +73,8 @@ export interface PublicTournament {
   timeZone: string;
   /** When anything in the tournament last changed: its newest audit entry (J5, J9). */
   updatedAt: Date;
+  /** The newest audit entry's number, for the live refresh check (J9; decision 0019). */
+  version: string;
   /** Tournament-wide notices not cleared, newest first: a banner on every page (I3). */
   notices: { id: string; text: string; createdAt: Date }[];
   ageGroups: PublicAgeGroup[];
@@ -126,7 +128,9 @@ export async function loadPublicTournament(
   const hit = loaded.get(tournamentId);
   if (hit && hit.key === key && now - hit.at < MAX_AGE_MS) return hit.value;
 
-  const value = loadTournament(db, tournamentId, last?.at ?? null);
+  const value = loadTournament(db, tournamentId, last?.at ?? null).then((t) =>
+    t ? { ...t, version: key } : null,
+  );
   loaded.delete(tournamentId);
   loaded.set(tournamentId, { key, at: now, value });
   // Oldest first: a Map keeps insertion order.
@@ -138,6 +142,20 @@ export async function loadPublicTournament(
   return value;
 }
 
+/**
+ * The tournament's version for the live refresh check (J9; decision 0019): its newest
+ * audit entry's number, the same key the loaded copy is kept by. One indexed query. Null
+ * when there is no such tournament.
+ */
+export async function publicVersion(db: Db, tournamentId: string): Promise<string | null> {
+  const last = await db.auditEntry.findFirst({
+    where: { tournamentId },
+    orderBy: { seq: "desc" },
+    select: { seq: true },
+  });
+  return last ? String(last.seq) : null;
+}
+
 /** Forget every loaded tournament (tests). */
 export function forgetLoadedTournaments(): void {
   loaded.clear();
@@ -147,7 +165,7 @@ async function loadTournament(
   db: Db,
   tournamentId: string,
   lastChange: Date | null,
-): Promise<PublicTournament | null> {
+): Promise<Omit<PublicTournament, "version"> | null> {
   const t = await db.tournament.findUnique({
     where: { id: tournamentId },
     include: {
