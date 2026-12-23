@@ -16,9 +16,14 @@ export function TournamentsPage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Tournaments</h1>
         {isOrganiser && (
-          <Link to="/tournaments/new" className={buttonVariants()}>
-            New tournament
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/clubs" className={buttonVariants({ variant: "outline" })}>
+              Club logos
+            </Link>
+            <Link to="/tournaments/new" className={buttonVariants()}>
+              New tournament
+            </Link>
+          </div>
         )}
       </div>
       {tournaments.isPending && <p role="status">Loading…</p>}

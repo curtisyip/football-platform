@@ -39,7 +39,7 @@ const team = (n: number, name: string, club: string, extra: object = {}) => ({
   ...extra,
 });
 
-const CLUBS = [{ id: uuid(900), name: "Ponsonby AFC", teamCount: 1 }];
+const CLUBS = [{ id: uuid(900), name: "Ponsonby AFC", teamCount: 1, logoUrl: null }];
 
 afterEach(() => vi.unstubAllGlobals());
 

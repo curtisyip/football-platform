@@ -16,7 +16,8 @@ import type {
 } from "@football/schemas";
 import { readStructure } from "../draw/structure.js";
 import { AgeGroupsService } from "../age-groups/age-groups.service.js";
-import type { AuditRecord } from "../audit/audit.service.js";
+import { AuditService, type AuditRecord } from "../audit/audit.service.js";
+import { assertOrganiser } from "../auth/roles.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
@@ -38,6 +39,7 @@ export class TeamsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ageGroups: AgeGroupsService,
+    private readonly audit: AuditService,
   ) {}
 
   async listClubs(user: CurrentUser): Promise<ClubListItem[]> {
@@ -46,7 +48,49 @@ export class TeamsService {
       orderBy: { name: "asc" },
       include: { _count: { select: { teamEntries: { where: { status: "CONFIRMED" } } } } },
     });
-    return clubs.map((c) => ({ id: c.id, name: c.name, teamCount: c._count.teamEntries }));
+    return clubs.map((c) => ({
+      id: c.id,
+      name: c.name,
+      teamCount: c._count.teamEntries,
+      logoUrl: c.logoUrl,
+    }));
+  }
+
+  /**
+   * Sets or clears a club's logo link (J12; decision 0019). Audited once for each of the
+   * organiser's tournaments the club has teams in, so those public sites refresh and show
+   * the change as their "last updated"; once with no tournament if it has none.
+   */
+  async setClubLogo(
+    user: CurrentUser,
+    clubId: string,
+    logoUrl: string | null,
+  ): Promise<ClubListItem[]> {
+    assertOrganiser(user);
+    await this.prisma.$transaction(async (tx) => {
+      const club = await tx.club.findFirst({ where: { id: clubId, organiserId: user.id } });
+      if (!club) throw new NotFoundException("Club not found.");
+      if (club.logoUrl === logoUrl) return;
+      await tx.club.update({ where: { id: clubId }, data: { logoUrl } });
+      const tournaments = await tx.ageGroup.findMany({
+        where: { teamEntries: { some: { clubId } } },
+        distinct: ["tournamentId"],
+        select: { tournamentId: true },
+      });
+      const ids = tournaments.length > 0 ? tournaments.map((t) => t.tournamentId) : [undefined];
+      for (const tournamentId of ids) {
+        await this.audit.record(tx, {
+          actor: { userId: user.id },
+          ...(tournamentId ? { tournamentId } : {}),
+          action: "club.logo",
+          entityType: "club",
+          entityId: clubId,
+          before: { name: club.name, logoUrl: club.logoUrl },
+          after: { name: club.name, logoUrl },
+        });
+      }
+    });
+    return this.listClubs(user);
   }
 
   add(

@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 import {
+  clubLogoInputSchema,
   placementInputSchema,
   teamInputSchema,
   type AgeGroupChangeResult,
   type ClubListItem,
+  type ClubLogoInput,
   type CurrentUser,
   type PlacementInput,
   type TeamDetails,
@@ -86,5 +88,15 @@ export class ClubsController {
   @Get()
   list(@SignedInUser() user: CurrentUser): Promise<ClubListItem[]> {
     return this.teams.listClubs(user);
+  }
+
+  /** A club's logo link, shown on the public site (J12; decision 0019). */
+  @Put(":clubId/logo")
+  setLogo(
+    @SignedInUser() user: CurrentUser,
+    @Param("clubId", id) clubId: string,
+    @Body(new ZodValidationPipe(clubLogoInputSchema)) input: ClubLogoInput,
+  ): Promise<ClubListItem[]> {
+    return this.teams.setClubLogo(user, clubId, input.logoUrl);
   }
 }
