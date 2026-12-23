@@ -14,6 +14,8 @@ import type { Prisma } from "../generated/prisma/client.js";
 import {
   AGE_GROUPS,
   DEV_DESK,
+  DEV_MANAGER,
+  DEV_PLAYERS,
   DEV_ORGANISER,
   LOCKED_AGE_GROUPS,
   PLACED_AGE_GROUPS,
@@ -34,7 +36,8 @@ export interface SeedOptions {
   password?: string;
   /**
    * Lock the draw of LOCKED_AGE_GROUPS, creating their fixtures, enter invented results
-   * and give the dev desk account access. Off unless asked.
+   * give the dev desk account access, and give the dev team manager
+   * the first U9 team with invented players. Off unless asked.
    */
   lockDraws?: boolean;
 }
@@ -88,6 +91,7 @@ export class DevSeedService {
     let fixtureCount = 0;
     let resultCount = 0;
     const desk = options.lockDraws ? await this.deskAccount() : null;
+    const manager = options.lockDraws ? await this.managerAccount() : null;
 
     const tournamentId = await this.prisma.$transaction(
       async (tx) => {
@@ -283,6 +287,40 @@ export class DevSeedService {
             resultCount += 1;
           }
         }
+        if (manager) {
+          const team = await tx.teamEntry.findFirstOrThrow({
+            where: { ageGroup: { tournamentId: tid, name: "U9" } },
+            orderBy: { name: "asc" },
+          });
+          await tx.teamManager.create({ data: { teamEntryId: team.id, userId: manager.id } });
+          await record({
+            tournamentId: tid,
+            action: "team-manager.grant",
+            entityType: "team",
+            entityId: team.id,
+            after: { userId: manager.id },
+          });
+          for (const p of DEV_PLAYERS) {
+            const player = await tx.player.create({
+              data: {
+                teamEntryId: team.id,
+                fullName: p.fullName,
+                birthDate: new Date(`${p.birthDate}T00:00:00Z`),
+                shirtNumber: p.shirtNumber,
+                passportNumber: p.passportNumber,
+                passportExpiry: p.passportExpiry ? new Date(`${p.passportExpiry}T00:00:00Z`) : null,
+              },
+            });
+            await record({
+              tournamentId: tid,
+              action: "player.create",
+              entityType: "player",
+              entityId: player.id,
+              after: { teamId: team.id, ...p, passportChecked: false },
+              personalFields: ["fullName", "birthDate", "passportNumber", "passportExpiry"],
+            });
+          }
+        }
         if (desk) {
           await tx.deskAccess.create({ data: { tournamentId: tid, userId: desk.id } });
           await record({
@@ -308,6 +346,17 @@ export class DevSeedService {
       results: resultCount,
       warnings,
     };
+  }
+
+  /** The dev team manager account, created the first time (decision 0018). */
+  private async managerAccount() {
+    const existing = await this.prisma.user.findUnique({ where: { email: DEV_MANAGER.email } });
+    if (existing) return existing;
+    const created = await this.accounts.create(
+      { ...DEV_MANAGER, role: "TEAM_MANAGER" },
+      SEED_ACTOR,
+    );
+    return this.prisma.user.findUniqueOrThrow({ where: { id: created.id } });
   }
 
   /** The dev desk account, created the first time (A2). */

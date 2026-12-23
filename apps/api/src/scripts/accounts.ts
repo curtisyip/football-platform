@@ -23,7 +23,7 @@ import { DatabaseModule } from "../database/database.module.js";
 class AccountsScriptModule {}
 
 const USAGE = `Usage:
-  accounts create --email <email> --name <name> --role organiser|desk
+  accounts create --email <email> --name <name> --role organiser|desk|team_manager|referee
   accounts set-password --email <email>`;
 
 async function main(): Promise<void> {
@@ -41,7 +41,8 @@ async function main(): Promise<void> {
   if (command === "create") {
     if (!values.name || !values.role) throw new UsageError(USAGE);
     const parsed = userRoleSchema.safeParse(values.role.toUpperCase());
-    if (!parsed.success) throw new UsageError("--role must be organiser or desk.");
+    if (!parsed.success)
+      throw new UsageError("--role must be organiser, desk, team_manager or referee.");
     role = parsed.data;
   }
 

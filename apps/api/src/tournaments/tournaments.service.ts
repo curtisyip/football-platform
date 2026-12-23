@@ -88,6 +88,7 @@ export class TournamentsService {
         teamCap: a.teamCap,
         format: a.format,
         standingsPublic: a.standingsPublic,
+        bornOnOrAfter: a.bornOnOrAfter ? toIsoDate(a.bornOnOrAfter) : null,
         teamCount: a._count.teamEntries,
         drawLocked: a.drawLockedAt !== null,
         pools: a.pools.map((p) => ({ id: p.id, name: p.name })),

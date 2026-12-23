@@ -202,6 +202,7 @@ describe("age groups (B2, B4)", () => {
     teamCap: 16,
     format: "POOLS_4X4_CUP8_PLATE8",
     standingsPublic: true,
+    bornOnOrAfter: null,
     teamCount: 0,
     drawLocked: false,
     pools: ["A", "B", "C", "D"].map((name, i) => ({
@@ -236,6 +237,7 @@ describe("age groups (B2, B4)", () => {
       name: "U10",
       teamCap: 16,
       standingsPublic: true,
+      bornOnOrAfter: null,
       format: "POOLS_4X4_CUP8_PLATE8",
     });
   });
@@ -272,6 +274,7 @@ describe("age groups (B2, B4)", () => {
       name: "Elite Group D",
       teamCap: 10,
       standingsPublic: true,
+      bornOnOrAfter: null,
       format: "GROUP_ROUND_ROBIN_FINAL",
     });
   });

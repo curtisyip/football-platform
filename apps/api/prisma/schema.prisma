@@ -19,6 +19,8 @@ datasource db {
 enum UserRole {
   ORGANISER
   DESK
+  TEAM_MANAGER // decision 0018
+  REFEREE // decision 0018
 
   @@map("user_role")
 }
@@ -35,11 +37,13 @@ model User {
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions     Session[]
-  tournaments  Tournament[]
-  clubs        Club[]
-  auditEntries AuditEntry[]
-  deskAccess   DeskAccess[] @relation("deskUser")
+  sessions         Session[]
+  tournaments      Tournament[]
+  clubs            Club[]
+  auditEntries     AuditEntry[]
+  deskAccess       DeskAccess[]  @relation("deskUser")
+  managedTeams     TeamManager[]
+  checkedPassports Player[]      @relation("passportCheckedBy")
 
   @@map("users")
 }
@@ -164,6 +168,8 @@ model AgeGroup {
   structure       Json?
   /// The organiser set the structure (kept on unlock); otherwise it came from the format.
   customStructure Boolean        @default(false) @map("custom_structure")
+  /// Players born before this date get a warning (P3; decision 0018) [CONFIRM]. Optional.
+  bornOnOrAfter   DateTime?      @map("born_on_or_after") @db.Date
   sortOrder       Int            @default(0) @map("sort_order")
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -217,7 +223,7 @@ enum TeamStatus {
   @@map("team_status")
 }
 
-// No player data, ever (C5, CLAUDE.md rule 11). The contact is one adult.
+// The contact is one adult. Players are limited to decision 0018 (C5, rule 11).
 model TeamEntry {
   id           String     @id @default(uuid(7)) @db.Uuid
   ageGroupId   String     @map("age_group_id") @db.Uuid
@@ -237,11 +243,51 @@ model TeamEntry {
   placement    PoolPlacement?
   homeFixtures Fixture[]      @relation("homeTeam")
   awayFixtures Fixture[]      @relation("awayTeam")
+  managers     TeamManager[]
+  players      Player[]
 
   @@unique([ageGroupId, name])
   @@unique([ageGroupId, id]) // target of PoolPlacement's same-age-group foreign key
   @@index([clubId])
   @@map("team_entries")
+}
+
+/// A team manager's access to one team's squad (A4, P1; decision 0018).
+model TeamManager {
+  teamEntryId String   @map("team_entry_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  grantedAt   DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  teamEntry TeamEntry @relation(fields: [teamEntryId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamEntryId, userId])
+  @@index([userId])
+  @@map("team_managers")
+}
+
+/// A child in a team's squad (P1 to P4; decision 0018). Only the name and shirt number are
+/// public; the birth date and passport details never leave the organiser app (rule 11).
+model Player {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  teamEntryId         String    @map("team_entry_id") @db.Uuid
+  fullName            String    @map("full_name")
+  birthDate           DateTime  @map("birth_date") @db.Date
+  /// 0 to 99, unique in the team (database check and index); optional.
+  shirtNumber         Int?      @map("shirt_number")
+  passportNumber      String?   @map("passport_number")
+  passportExpiry      DateTime? @map("passport_expiry") @db.Date
+  /// Set by the organiser only; cleared when the passport details change (P2).
+  passportCheckedAt   DateTime? @map("passport_checked_at") @db.Timestamptz(3)
+  passportCheckedById String?   @map("passport_checked_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  teamEntry         TeamEntry @relation(fields: [teamEntryId], references: [id], onDelete: Cascade)
+  passportCheckedBy User?     @relation("passportCheckedBy", fields: [passportCheckedById], references: [id], onDelete: SetNull)
+
+  @@unique([teamEntryId, shirtNumber])
+  @@map("players")
 }
 
 // Which pool a team sits in (D3, D6). The composite foreign keys make the database

@@ -82,7 +82,15 @@ ${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has wi
 ${nextCard}
 ${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t.id, f))}</ul>` : ""}
 ${position}
-${path}`;
+${path}
+${
+  team.squad.length > 0
+    ? html`<h2>Squad</h2><ul class="squad">${team.squad.map(
+        (p) =>
+          html`<li><span class="no">${p.shirtNumber === null ? "" : String(p.shirtNumber)}</span>${p.name}</li>`,
+      )}</ul>`
+    : ""
+}`;
   return shell(ctx, t, {
     title: team.name,
     description,

@@ -1,9 +1,10 @@
 import type { AgeGroupDetail, Team } from "@football/schemas";
 import { useState } from "react";
+import { Link } from "react-router";
 import { FormError } from "@/components/form/FormError";
 import { TeamForm } from "@/components/TeamForm";
 import { Warnings } from "@/components/Warnings";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { useAgeGroupChange } from "@/lib/age-groups";
 
 type Change = ReturnType<typeof useAgeGroupChange>;
@@ -94,7 +95,7 @@ function TeamRow(props: {
   const { team } = props;
   const withdrawn = team.status === "WITHDRAWN";
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className={withdrawn ? "text-muted-foreground" : undefined}>
         <p className="font-medium">
           {team.name}
@@ -103,7 +104,14 @@ function TeamRow(props: {
         </p>
         <p className="text-sm text-muted-foreground">{team.club.name}</p>
       </div>
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
+        <Link
+          to={`/teams/${team.id}`}
+          aria-label={`Players and managers of ${team.name}`}
+          className={buttonVariants({ variant: "ghost" })}
+        >
+          Players
+        </Link>
         <Button variant="ghost" aria-label={`Edit ${team.name}`} onClick={props.onEdit}>
           Edit
         </Button>

@@ -23,6 +23,38 @@ export const DEV_DESK = {
   password: DEV_ORGANISER.password,
 };
 
+/** Manages the first U9 team's squad (decision 0018). Invented, like every seeded row. */
+export const DEV_MANAGER = {
+  email: "manager@example.test",
+  name: "Dev Manager",
+  password: DEV_ORGANISER.password,
+};
+
+/** Invented players for that squad: no real child's details, ever. */
+export const DEV_PLAYERS = [
+  {
+    fullName: "Ari Example",
+    birthDate: "2018-02-14",
+    shirtNumber: 1,
+    passportNumber: "DEV001",
+    passportExpiry: "2030-12-31",
+  },
+  {
+    fullName: "Bo Sample",
+    birthDate: "2018-07-01",
+    shirtNumber: 7,
+    passportNumber: null,
+    passportExpiry: null,
+  },
+  {
+    fullName: "Cam Placeholder",
+    birthDate: "2017-11-30",
+    shirtNumber: 10,
+    passportNumber: "DEV003",
+    passportExpiry: "2027-01-01",
+  },
+] as const;
+
 /**
  * Invented results the seed script enters (G3), so the desk and standings have something
  * to show: every U9 match (Pool D all 1-1, a tie for the organiser to decide), and U10's
