@@ -3,6 +3,7 @@ import {
   ageGroupChangeResultSchema,
   ageGroupDetailSchema,
   lockPreviewSchema,
+  matchSheetListSchema,
   myMatchListSchema,
   refereeAccountResultSchema,
   refereeBoardSchema,
@@ -320,5 +321,42 @@ describe("referees (R1 to R3)", () => {
     expect(relocked.warnings.filter((w) => w.code === "referee-appointment-dropped")).toEqual([]);
     expect(await appointed()).toEqual([pairing(withoutX), pairing(poolC)].sort());
     expect(await prisma.heldRefereeAppointment.count({ where: { tournamentId } })).toBe(0);
+  });
+
+  it("print match sheets (R4) with both squads, for the organiser and for the referee", async () => {
+    const sid = await addReferee("Sheet Referee");
+    await appoint(poolB, sid.id).expect(200);
+    const match = (await board()).matches.find((m) => m.fixtureId === poolB)!;
+    await organiser
+      .post(`/api/teams/${match.home.id}/players`)
+      .set(SAME_ORIGIN)
+      .send({ fullName: "Sheet Player", birthDate: "2016-05-05", shirtNumber: 9 })
+      .expect(201);
+
+    const sheets = async (agent: Agent, url: string) =>
+      matchSheetListSchema.parse((await agent.get(url).expect(200)).body);
+    const mine = await sheets(organiser, `${base()}/match-sheets?refereeId=${sid.id}`);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      fixtureId: poolB,
+      refereeName: "Sheet Referee",
+      knockout: false,
+      placement: expect.objectContaining({ time: "10:00" }),
+      home: { id: match.home.id, squad: [{ shirtNumber: 9, fullName: "Sheet Player" }] },
+      away: { squad: [] },
+    });
+    // Only public squad fields: no birth dates.
+    expect(JSON.stringify(mine)).not.toContain("2016-05-05");
+
+    const u10Id = ageGroupUrl("U10").split("/").pop()!;
+    const u10 = await sheets(organiser, `${base()}/match-sheets?ageGroupId=${u10Id}`);
+    expect(u10.length).toBeGreaterThan(1);
+    expect(u10.every((sheet) => sheet.ageGroupName === "U10")).toBe(true);
+    expect(u10.some((sheet) => sheet.knockout)).toBe(true);
+    await organiser.get(`${base()}/match-sheets?refereeId=nope`).expect(400);
+
+    const referee = await signInWith(sid.email, sid.password!);
+    expect(await sheets(referee, "/api/my/match-sheets")).toEqual(mine);
+    await referee.get(`${base()}/match-sheets`).expect(404);
   });
 });

@@ -149,6 +149,7 @@ Permissions are checked per action in the service layer, not in the UI.
 - **R1** The organiser adds referees to a tournament and removes them.
 - **R2** The organiser appoints one referee to each match, with a warning when a referee's matches overlap.
 - **R3** A referee sees their appointed matches: time, pitch, venue, teams and state.
+- **R4** Printable match sheets, one match per page: the match, its referee, score boxes (and penalties in a knockout), both squads by shirt number with columns for goals and cards, and lines to sign. The organiser prints all of them, one age group's or one referee's; a referee prints their own. The browser prints them (K1); there is no generated PDF.
 
 ### L. Audit
 

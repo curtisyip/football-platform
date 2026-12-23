@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { FormError } from "@/components/form/FormError";
 import { OneTimePassword } from "@/components/OneTimePassword";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
 import { formatDateRange } from "@/lib/format";
@@ -47,7 +47,15 @@ export function RefereesPage() {
       <Link to={`/tournaments/${tournamentId}`} className="text-sm underline underline-offset-4">
         {b.tournament.name}
       </Link>
-      <h1 className="text-2xl font-semibold">Referees</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Referees</h1>
+        <Link
+          to={`/tournaments/${tournamentId}/match-sheets`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Print match sheets
+        </Link>
+      </div>
       <RefereesSection board={b} />
       <AppointmentsSection board={b} />
     </main>

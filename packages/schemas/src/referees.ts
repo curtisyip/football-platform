@@ -51,3 +51,31 @@ export const myMatchSchema = refereeMatchSchema.extend({
 });
 export const myMatchListSchema = z.array(myMatchSchema);
 export type MyMatch = z.infer<typeof myMatchSchema>;
+
+/**
+ * A printable match sheet (R4, K1; decision 0018 §6): the match, its referee and both
+ * squads by shirt number. Squads hold only what is public (names and shirt numbers).
+ */
+export const sheetPlayerSchema = z.object({
+  shirtNumber: z.number().int().nullable(),
+  fullName: z.string(),
+});
+const sheetTeamSchema = fixtureTeamSchema.extend({ squad: z.array(sheetPlayerSchema) });
+export const matchSheetSchema = refereeMatchSchema.extend({
+  tournament: z.object({ id: idSchema, name: z.string() }),
+  ageGroupId: idSchema,
+  /** A knockout match can be decided on penalties: the sheet has boxes for them. */
+  knockout: z.boolean(),
+  refereeName: z.string().nullable(),
+  home: sheetTeamSchema,
+  away: sheetTeamSchema,
+});
+export const matchSheetListSchema = z.array(matchSheetSchema);
+export type MatchSheet = z.infer<typeof matchSheetSchema>;
+
+/** Which sheets the organiser prints: all, one age group's, or one referee's. */
+export const matchSheetQuerySchema = z.object({
+  ageGroupId: idSchema.optional(),
+  refereeId: idSchema.optional(),
+});
+export type MatchSheetQuery = z.infer<typeof matchSheetQuerySchema>;

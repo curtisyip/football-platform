@@ -4,6 +4,8 @@ import type {
   AccountInput,
   CurrentUser,
   DeskFixture,
+  MatchSheet,
+  MatchSheetQuery,
   MyMatch,
   NewPasswordResult,
   RefereeAccountResult,
@@ -234,7 +236,99 @@ export class RefereesService {
     );
     return inKickOffOrder(lists.flat());
   }
+
+  /**
+   * Printable sheets for the organiser's matches (R4, K1): every match not cancelled, or
+   * one age group's, or one referee's appointments, in kick-off order.
+   */
+  async sheets(
+    user: CurrentUser,
+    tournamentId: string,
+    query: MatchSheetQuery,
+  ): Promise<MatchSheet[]> {
+    const t = await owned(this.prisma, user, tournamentId);
+    const [appointments, { fixtures }] = await Promise.all([
+      this.prisma.refereeAppointment.findMany({
+        where: { tournamentId },
+        select: {
+          fixtureId: true,
+          userId: true,
+          access: { select: { user: { select: { name: true } } } },
+        },
+      }),
+      tournamentFixtures(this.prisma, tournamentId, standingsRules(t)),
+    ]);
+    const referee = new Map(appointments.map((a) => [a.fixtureId, a]));
+    const chosen = fixtures.filter(
+      (f) =>
+        f.status !== "cancelled" &&
+        (!query.ageGroupId || f.ageGroupId === query.ageGroupId) &&
+        (!query.refereeId || referee.get(f.id)?.userId === query.refereeId),
+    );
+    const names = new Map(appointments.map((a) => [a.fixtureId, a.access.user.name]));
+    return this.toSheets({ id: t.id, name: t.name }, inKickOffOrder(chosen), names);
+  }
+
+  /** A referee's own sheets: every appointed match not cancelled, soonest first (R4). */
+  async mySheets(user: CurrentUser): Promise<MatchSheet[]> {
+    const appointments = await this.prisma.refereeAppointment.findMany({
+      where: { userId: user.id },
+      select: {
+        fixtureId: true,
+        tournamentId: true,
+        access: { select: { user: { select: { name: true } } } },
+      },
+    });
+    const names = new Map(appointments.map((a) => [a.fixtureId, a.access.user.name]));
+    const tournamentIds = [...new Set(appointments.map((a) => a.tournamentId))];
+    const lists = await Promise.all(
+      tournamentIds.map(async (tournamentId) => {
+        const t = await this.prisma.tournament.findUniqueOrThrow({ where: { id: tournamentId } });
+        const { fixtures } = await tournamentFixtures(this.prisma, tournamentId, standingsRules(t));
+        const mine = fixtures.filter((f) => names.has(f.id) && f.status !== "cancelled");
+        return this.toSheets({ id: t.id, name: t.name }, mine, names);
+      }),
+    );
+    return inKickOffOrder(lists.flat());
+  }
+
+  private async toSheets(
+    tournament: { id: string; name: string },
+    fixtures: readonly DeskFixture[],
+    refereeNames: Map<string, string>,
+  ): Promise<MatchSheet[]> {
+    const teamIds = [
+      ...new Set(fixtures.flatMap((f) => [f.home.id, f.away.id]).filter((x) => x !== null)),
+    ];
+    const players =
+      teamIds.length === 0
+        ? []
+        : await this.prisma.player.findMany({
+            where: { teamEntryId: { in: teamIds } },
+            select: { teamEntryId: true, shirtNumber: true, fullName: true },
+            orderBy: [...SQUAD_ORDER],
+          });
+    const squad = (teamId: string | null) =>
+      players
+        .filter((p) => p.teamEntryId === teamId)
+        .map((p) => ({ shirtNumber: p.shirtNumber, fullName: p.fullName }));
+    return fixtures.map((f) => ({
+      ...toMatch(f),
+      tournament,
+      ageGroupId: f.ageGroupId,
+      knockout: f.stage !== "POOL",
+      refereeName: refereeNames.get(f.id) ?? null,
+      home: { ...f.home, squad: squad(f.home.id) },
+      away: { ...f.away, squad: squad(f.away.id) },
+    }));
+  }
 }
+
+/** Players in shirt order, as the public team page shows them (rule 11). */
+const SQUAD_ORDER = [
+  { shirtNumber: { sort: "asc", nulls: "last" } },
+  { fullName: "asc" },
+] as const satisfies Prisma.PlayerOrderByWithRelationInput[];
 
 async function owned(db: Tx, user: CurrentUser, tournamentId: string) {
   const t = await db.tournament.findFirst({ where: { id: tournamentId, organiserId: user.id } });

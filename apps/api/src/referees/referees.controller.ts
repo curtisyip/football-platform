@@ -1,10 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from "@nestjs/common";
 import {
   accountInputSchema,
   appointInputSchema,
+  matchSheetQuerySchema,
   type AccountInput,
   type AppointInput,
   type CurrentUser,
+  type MatchSheet,
+  type MatchSheetQuery,
   type MyMatch,
   type NewPasswordResult,
   type RefereeAccountResult,
@@ -18,11 +21,22 @@ import { RefereesService } from "./referees.service.js";
 const id = new IdParamPipe();
 const account = new ZodValidationPipe(accountInputSchema);
 const appoint = new ZodValidationPipe(appointInputSchema);
+const sheetQuery = new ZodValidationPipe(matchSheetQuerySchema);
 
 /** A tournament's referees and appointments (R1, R2; decision 0018 §6). Organiser only. */
 @Controller("tournaments/:tournamentId")
 export class RefereesController {
   constructor(private readonly referees: RefereesService) {}
+
+  /** Printable match sheets (R4, K1): all, one age group's or one referee's. */
+  @Get("match-sheets")
+  sheets(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+    @Query(sheetQuery) query: MatchSheetQuery,
+  ): Promise<MatchSheet[]> {
+    return this.referees.sheets(user, tournamentId, query);
+  }
 
   @Get("referees")
   board(
@@ -79,5 +93,16 @@ export class MyMatchesController {
   @Get()
   list(@SignedInUser() user: CurrentUser): Promise<MyMatch[]> {
     return this.referees.myMatches(user);
+  }
+}
+
+/** A referee's printable sheets for their own matches (R4). */
+@Controller("my/match-sheets")
+export class MySheetsController {
+  constructor(private readonly referees: RefereesService) {}
+
+  @Get()
+  list(@SignedInUser() user: CurrentUser): Promise<MatchSheet[]> {
+    return this.referees.mySheets(user);
   }
 }
