@@ -168,6 +168,7 @@ ${info.contactEmail ? html`<a class="btn primary" href="mailto:${info.contactEma
     body: html`${stats}
 ${t.notices.length === 0 ? "" : html`<div class="wrap">${noticesBlock(t)}</div>`}
 ${about}
+<section class="band" id="my-teams" aria-labelledby="my-teams-h" hidden><div class="wrap">${sectionHead("my-teams-h", "Followed in this browser", "My teams")}<ul class="myteams"></ul></div></section>
 ${groups}
 ${matches}
 ${venues}
