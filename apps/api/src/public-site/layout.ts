@@ -107,9 +107,11 @@ ul.matches{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
 .notices{margin:.75rem 0}
 .match .notice{font-size:.85rem;margin:.5rem 0 0}
 .badge{display:inline-block;background:#fdf1d6;color:#5c4200;border-radius:999px;padding:0 .5rem;font-size:.78rem;font-weight:700}
-ol.placings{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:1rem;overflow:hidden;box-shadow:var(--shadow)}
-ol.placings li{display:flex;align-items:center;gap:.85rem;padding:.6rem 1rem;font-weight:600}
-ol.placings li+li{border-top:1px solid #edf1ee}
+ol.placings,ul.squad{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:1rem;overflow:hidden;box-shadow:var(--shadow)}
+ol.placings li,ul.squad li{display:flex;align-items:center;gap:.85rem;padding:.6rem 1rem;font-weight:600}
+ol.placings li+li,ul.squad li+li{border-top:1px solid #edf1ee}
+ul.squad .no{min-width:2.2rem;text-align:center;font-weight:800;font-size:.85rem;color:#fff;background:var(--brand);border-radius:.4rem;padding:.15rem 0}
+ul.squad .no:empty{background:#eef2ef}
 ol.placings .pos{min-width:2.6rem;text-align:center;font-weight:800;font-size:.85rem;color:var(--muted);background:#eef2ef;border-radius:999px;padding:.2rem 0}
 ol.placings li:nth-child(1) .pos{background:#f6d365;color:#4a3700}
 ol.placings li:nth-child(2) .pos{background:#dfe4e8;color:#30383f}

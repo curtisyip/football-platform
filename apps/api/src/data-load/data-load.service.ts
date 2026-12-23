@@ -114,6 +114,7 @@ export class DataLoadService {
         name,
         teamCap: Math.max(16, teams),
         standingsPublic: true,
+        bornOnOrAfter: null,
         format: formatFor(input.teams, name),
       });
       reports.push(await this.loadAgeGroup(user, tournament, name, input, warnings));

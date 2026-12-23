@@ -23,7 +23,7 @@ export const signInRequestSchema = z.object({
 });
 export type SignInRequest = z.infer<typeof signInRequestSchema>;
 
-export const userRoleSchema = z.enum(["ORGANISER", "DESK"]);
+export const userRoleSchema = z.enum(["ORGANISER", "DESK", "TEAM_MANAGER", "REFEREE"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 /** The signed-in user, from POST /api/auth/sign-in and GET /api/auth/me. */

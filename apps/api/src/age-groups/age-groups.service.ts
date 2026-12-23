@@ -12,7 +12,7 @@ import {
   type Warning,
 } from "@football/schemas";
 import { AuditService, type AuditRecord } from "../audit/audit.service.js";
-import { isUniqueViolation } from "../common/prisma-errors.js";
+import { fromIsoDate, isUniqueViolation, toIsoDate } from "../common/prisma-errors.js";
 import { structureOf, templateStructure } from "../draw/structure.js";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -178,7 +178,7 @@ export class AgeGroupsService {
       const ageGroup = await tx.ageGroup.create({
         data: {
           tournamentId,
-          ...input,
+          ...toRow(input),
           sortOrder: (last._max.sortOrder ?? -1) + 1,
           pools: {
             create: format.poolNames.map((name, index) => ({ name, sortOrder: index })),
@@ -208,7 +208,7 @@ export class AgeGroupsService {
           `This age group already has ${teams} teams, so the cap cannot be below ${teams}.`,
         );
       }
-      const after = await tx.ageGroup.update({ where: { id: ageGroupId }, data: input });
+      const after = await tx.ageGroup.update({ where: { id: ageGroupId }, data: toRow(input) });
       return {
         action: "age-group.update",
         entityType: "age-group",
@@ -251,8 +251,27 @@ function duplicate(name: string): string {
   return `An age group named "${name}" already exists.`;
 }
 
-function audited(a: { name: string; teamCap: number; format: string; standingsPublic: boolean }) {
-  return { name: a.name, teamCap: a.teamCap, format: a.format, standingsPublic: a.standingsPublic };
+function toRow<T extends AgeGroupDetails>(input: T) {
+  return {
+    ...input,
+    bornOnOrAfter: input.bornOnOrAfter ? fromIsoDate(input.bornOnOrAfter) : null,
+  };
+}
+
+function audited(a: {
+  name: string;
+  teamCap: number;
+  format: string;
+  standingsPublic: boolean;
+  bornOnOrAfter: Date | null;
+}) {
+  return {
+    name: a.name,
+    teamCap: a.teamCap,
+    format: a.format,
+    standingsPublic: a.standingsPublic,
+    bornOnOrAfter: a.bornOnOrAfter ? toIsoDate(a.bornOnOrAfter) : null,
+  };
 }
 
 /** The rounds and matches to date together, with the day their fixtures share (decision 0012 §7). */

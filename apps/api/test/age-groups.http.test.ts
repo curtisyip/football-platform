@@ -82,6 +82,7 @@ describe("age groups (B2, B4)", () => {
         teamCap: 16,
         format: "POOLS_4X4_CUP8_PLATE8",
         standingsPublic: true,
+        bornOnOrAfter: null,
         teamCount: 0,
         drawLocked: false,
         pools: ["A", "B", "C", "D"].map((name) => ({ id: expect.any(String), name })),
@@ -95,6 +96,7 @@ describe("age groups (B2, B4)", () => {
       teamCap: 16,
       format: "POOLS_4X4_CUP8_PLATE8",
       standingsPublic: true,
+      bornOnOrAfter: null,
       pools: ["A", "B", "C", "D"],
     });
   });

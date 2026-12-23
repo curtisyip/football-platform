@@ -20,6 +20,8 @@ export interface PublicTeam {
   withdrawn: boolean;
   poolId: string | null;
   position: number | null;
+  /** The squad (P4; decision 0018): full names and shirt numbers only, never birth dates or passports. */
+  squad: { name: string; shirtNumber: number | null }[];
 }
 
 export interface PublicPool {
@@ -144,6 +146,10 @@ async function loadTournament(
               status: true,
               club: { select: { name: true } },
               placement: { select: { poolId: true, position: true } },
+              players: {
+                orderBy: [{ shirtNumber: { sort: "asc", nulls: "last" } }, { fullName: "asc" }],
+                select: { fullName: true, shirtNumber: true },
+              },
             },
           },
         },
@@ -165,6 +171,7 @@ async function loadTournament(
           withdrawn: e.status === "WITHDRAWN",
           poolId: e.placement?.poolId ?? null,
           position: e.placement?.position ?? null,
+          squad: e.players.map((p) => ({ name: p.fullName, shirtNumber: p.shirtNumber })),
         }));
       const base = {
         id: a.id,

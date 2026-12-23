@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, nameSchema } from "./common.js";
+import { idSchema, isoDateSchema, nameSchema } from "./common.js";
 
 /** Formats the API accepts. Each must have a definition in @football/engine's FORMATS. */
 export const ageGroupFormatSchema = z.enum(["POOLS_4X4_CUP8_PLATE8", "GROUP_ROUND_ROBIN_FINAL"]);
@@ -16,6 +16,11 @@ export const ageGroupInputSchema = z.object({
     .default(16),
   /** Whether standings are shown on the public site. Default: shown (B4 [CONFIRM]). */
   standingsPublic: z.boolean().default(true),
+  /** Players born before this date get a warning (P3; decision 0018) [CONFIRM]. Blank: none. */
+  bornOnOrAfter: z
+    .union([z.literal(""), z.null(), isoDateSchema])
+    .optional()
+    .transform((value) => value || null),
 });
 export type AgeGroupInput = z.input<typeof ageGroupInputSchema>;
 export type AgeGroupDetails = z.output<typeof ageGroupInputSchema>;
@@ -36,6 +41,7 @@ export const ageGroupSchema = z.object({
   teamCap: z.number().int(),
   format: ageGroupFormatSchema,
   standingsPublic: z.boolean(),
+  bornOnOrAfter: isoDateSchema.nullable(),
   teamCount: z.number().int(),
   drawLocked: z.boolean(),
   pools: z.array(poolSchema),
