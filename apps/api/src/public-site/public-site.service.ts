@@ -11,7 +11,7 @@ import {
   type MatchFilters,
 } from "./pages/matches.js";
 import { renderTournamentPage } from "./pages/tournament.js";
-import { loadPublicTournament, type PublicTournament } from "./public-data.js";
+import { loadPublicTournament, publicVersion, type PublicTournament } from "./public-data.js";
 import { renderSpikeTeamPage, type SpikeTeamPageData } from "./spike-team-page.js";
 
 const NOT_FOUND = "Page not found.";
@@ -105,6 +105,18 @@ export class PublicSiteService {
       }
       return null;
     });
+  }
+
+  /** The live refresh check (J9; decision 0019): `{ version }`, or 404 for no tournament. */
+  async version(tournamentId: string): Promise<{ version: string }> {
+    let version: string | null;
+    try {
+      version = await publicVersion(this.prisma, tournamentId);
+    } catch {
+      throw new ServiceUnavailableException("Public data is temporarily unavailable");
+    }
+    if (version === null) throw new NotFoundException(NOT_FOUND);
+    return { version };
   }
 
   /**

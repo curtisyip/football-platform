@@ -17,6 +17,7 @@ import { PublicPageExceptionFilter } from "./public-page-exception.filter.js";
 import {
   PUBLIC_PAGE_CACHE_CONTROL,
   PUBLIC_PAGE_CDN_CACHE_CONTROL,
+  PUBLIC_VERSION_CDN_CACHE_CONTROL,
 } from "./public-site.constants.js";
 import type { MatchFilters } from "./pages/matches.js";
 import { PublicSiteService } from "./public-site.service.js";
@@ -104,6 +105,14 @@ export class PublicSiteController {
   @PublicPage()
   tournament(@Param("tournamentId", id) t: string, @Req() req: Request): Promise<string> {
     return this.publicSite.tournamentPage(t, req.path);
+  }
+
+  /** The live refresh check (J9; decision 0019): tiny, and cached by the CDN for 15 s. */
+  @Get("t/:tournamentId/version")
+  @Header("Cache-Control", PUBLIC_PAGE_CACHE_CONTROL)
+  @Header("CDN-Cache-Control", PUBLIC_VERSION_CDN_CACHE_CONTROL)
+  version(@Param("tournamentId", id) t: string): Promise<{ version: string }> {
+    return this.publicSite.version(t);
   }
 
   @Get("t/:tournamentId/fixtures")

@@ -19,3 +19,10 @@ export const PUBLIC_PAGE_CDN_CACHE_CONTROL =
 
 /** Error responses must never be cached, so the CDN falls back to its last good copy. */
 export const PUBLIC_ERROR_CACHE_CONTROL = "no-store";
+
+/**
+ * The live refresh check (J9; decision 0019): every open page asks every 30 seconds, so
+ * the CDN answers for 15 seconds before asking the app again.
+ */
+export const PUBLIC_VERSION_CDN_CACHE_CONTROL =
+  "max-age=15, stale-while-revalidate=15, stale-if-error=86400";
