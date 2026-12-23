@@ -211,6 +211,8 @@ model Club {
   organiserId String   @map("organiser_id") @db.Uuid
   name        String
   nameKey     String   @map("name_key") // lower-cased, trimmed, single spaces
+  /// An https link to the club's logo, hosted elsewhere (J12; decision 0019).
+  logoUrl     String?  @map("logo_url")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

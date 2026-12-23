@@ -10,6 +10,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { PrintPage } from "./pages/PrintPage";
 import { RefereesPage } from "./pages/RefereesPage";
 import { SquadsOverviewPage } from "./pages/SquadsOverviewPage";
+import { ClubsPage } from "./pages/ClubsPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { SignInPage } from "./pages/SignInPage";
 import { SquadPage } from "./pages/SquadPage";
@@ -33,6 +34,7 @@ export const routes = [
           { path: "/", element: <HomePage /> },
           { path: "/teams/:teamId", element: <SquadPage /> },
           { path: "/tournaments/new", element: <NewTournamentPage /> },
+          { path: "/clubs", element: <ClubsPage /> },
           { path: "/tournaments/:tournamentId", element: <TournamentPage /> },
           { path: "/tournaments/:tournamentId/desk", element: <DeskPage /> },
           { path: "/tournaments/:tournamentId/schedule", element: <SchedulePage /> },

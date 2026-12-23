@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { httpsLinkSchema } from "./tournaments.js";
 import { ageGroupFormatSchema, poolSchema } from "./age-groups.js";
 import { idSchema, nameSchema, optionalTextSchema } from "./common.js";
 import { fixtureSchema } from "./draw.js";
@@ -105,8 +106,14 @@ export const ageGroupChangeResultSchema = z.object({
 });
 export type AgeGroupChangeResult = z.infer<typeof ageGroupChangeResultSchema>;
 
-/** The organiser's clubs, for suggestions when typing a club name. */
-export const clubListSchema = z.array(clubSchema.extend({ teamCount: z.number().int() }));
+/** The organiser's clubs, for suggestions when typing a club name, with each logo link. */
+export const clubListSchema = z.array(
+  clubSchema.extend({ teamCount: z.number().int(), logoUrl: z.string().nullable() }),
+);
+
+/** A club's logo: an https link to an image the club hosts, or blank for none (J12; decision 0019). */
+export const clubLogoInputSchema = z.object({ logoUrl: httpsLinkSchema });
+export type ClubLogoInput = z.output<typeof clubLogoInputSchema>;
 export type ClubListItem = z.infer<typeof clubListSchema>[number];
 
 /** Put a team in a pool, or take it out with null (D3, D6). */

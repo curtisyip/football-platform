@@ -165,7 +165,7 @@ async function loadTournament(
               id: true,
               name: true,
               status: true,
-              club: { select: { name: true } },
+              club: { select: { name: true, logoUrl: true } },
               placement: { select: { poolId: true, position: true } },
               players: {
                 orderBy: [{ shirtNumber: { sort: "asc", nulls: "last" } }, { fullName: "asc" }],
@@ -293,7 +293,7 @@ async function loadTournament(
     crests: new Map(
       t.ageGroups.flatMap((a) =>
         a.teamEntries.map(
-          (e) => [e.id, { initials: initials(e.club.name), logoUrl: null }] as const,
+          (e) => [e.id, { initials: initials(e.club.name), logoUrl: e.club.logoUrl }] as const,
         ),
       ),
     ),

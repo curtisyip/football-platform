@@ -38,7 +38,7 @@ export type TournamentDetailsInput = z.input<typeof tournamentDetailsInputSchema
 export type TournamentDetails = z.output<typeof tournamentDetailsInputSchema>;
 
 /** An https link to a file the organiser hosts, or blank for none. */
-const httpsLinkSchema = z
+export const httpsLinkSchema = z
   .string()
   .trim()
   .max(500, "Use at most 500 characters.")
