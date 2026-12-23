@@ -177,6 +177,14 @@ describe("dev seed (C6)", () => {
       include: { user: true },
     });
     expect(desk.map((d) => [d.user.email, d.user.role])).toEqual([["desk@example.test", "DESK"]]);
+    // The dev team manager looks after the first U9 team's invented squad (decision 0018).
+    const managed = await prisma.teamManager.findMany({
+      where: { teamEntry: { ageGroup: { tournamentId: locked.tournamentId } } },
+      include: { user: true, teamEntry: { include: { _count: { select: { players: true } } } } },
+    });
+    expect(managed.map((m) => [m.user.email, m.user.role, m.teamEntry._count.players])).toEqual([
+      ["manager@example.test", "TEAM_MANAGER", 3],
+    ]);
 
     // U9 Pool D is all draws: complete, with a four-way tie for the organiser (H2).
     const agent = request.agent(app.getHttpServer());

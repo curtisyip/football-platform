@@ -3,13 +3,14 @@ import { AppLayout } from "./components/AppLayout";
 import { RequireSignIn } from "./components/RequireSignIn";
 import { AgeGroupPage } from "./pages/AgeGroupPage";
 import { DeskPage } from "./pages/DeskPage";
+import { HomePage } from "./pages/HomePage";
 import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PrintPage } from "./pages/PrintPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { SignInPage } from "./pages/SignInPage";
+import { SquadPage } from "./pages/SquadPage";
 import { TournamentPage } from "./pages/TournamentPage";
-import { TournamentsPage } from "./pages/TournamentsPage";
 
 export const routes = [
   { path: "/sign-in", element: <SignInPage /> },
@@ -24,7 +25,8 @@ export const routes = [
       {
         element: <AppLayout />,
         children: [
-          { path: "/", element: <TournamentsPage /> },
+          { path: "/", element: <HomePage /> },
+          { path: "/teams/:teamId", element: <SquadPage /> },
           { path: "/tournaments/new", element: <NewTournamentPage /> },
           { path: "/tournaments/:tournamentId", element: <TournamentPage /> },
           { path: "/tournaments/:tournamentId/desk", element: <DeskPage /> },

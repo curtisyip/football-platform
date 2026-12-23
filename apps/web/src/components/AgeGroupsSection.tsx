@@ -14,6 +14,7 @@ import { Field } from "@/components/form/Field";
 import { FormError } from "@/components/form/FormError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatDateRange } from "@/lib/format";
 import { useTournamentChange } from "@/lib/tournaments";
 
 /** Age groups with their cap, pools and public standings setting (B2, B4). */
@@ -60,6 +61,7 @@ export function AgeGroupsSection({ tournament }: { tournament: TournamentDetail 
                   name: ageGroup.name,
                   teamCap: ageGroup.teamCap,
                   standingsPublic: ageGroup.standingsPublic,
+                  bornOnOrAfter: ageGroup.bornOnOrAfter ?? "",
                   format: ageGroup.format,
                 }}
                 submitLabel="Save age group"
@@ -114,6 +116,8 @@ function AgeGroupRow(props: {
             {ageGroup.teamCount} of {ageGroup.teamCap} teams · Pools{" "}
             {ageGroup.pools.map((p) => p.name).join(", ")} · Standings{" "}
             {ageGroup.standingsPublic ? "shown publicly" : "hidden from the public"}
+            {ageGroup.bornOnOrAfter &&
+              ` · Born on or after ${formatDateRange(ageGroup.bornOnOrAfter, ageGroup.bornOnOrAfter)}`}
           </p>
           <p className="text-sm text-muted-foreground">{getFormat(ageGroup.format).label}</p>
         </div>
@@ -149,6 +153,7 @@ function AgeGroupForm(props: {
       name: "",
       teamCap: 16,
       standingsPublic: true,
+      bornOnOrAfter: "",
       format: "POOLS_4X4_CUP8_PLATE8",
     },
   });
@@ -187,6 +192,15 @@ function AgeGroupForm(props: {
           ))}
         </fieldset>
       )}
+      <Field
+        id={`${p}-born`}
+        label="Players born on or after (optional, for passport checks)"
+        error={errors.bornOnOrAfter?.message}
+      >
+        {(aria) => (
+          <Input type="date" className="max-w-48" {...aria} {...form.register("bornOnOrAfter")} />
+        )}
+      </Field>
       <label className="flex min-h-11 items-center gap-3 md:min-h-8">
         <input type="checkbox" className="size-5" {...form.register("standingsPublic")} />
         Show standings on the public site
