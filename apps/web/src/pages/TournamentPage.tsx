@@ -85,6 +85,12 @@ export function TournamentPage() {
             >
               Schedule
             </Link>
+            <Link
+              to={`/tournaments/${t.id}/referees`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Referees
+            </Link>
             {/* Rendered by the API, not the organiser app: a plain link (decision 0009). */}
             <a
               href={`/t/${t.id}`}

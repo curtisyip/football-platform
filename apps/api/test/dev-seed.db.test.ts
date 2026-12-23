@@ -185,6 +185,15 @@ describe("dev seed (C6)", () => {
     expect(managed.map((m) => [m.user.email, m.user.role, m.teamEntry._count.players])).toEqual([
       ["manager@example.test", "TEAM_MANAGER", 3],
     ]);
+    const appointed = await prisma.refereeAppointment.findMany({
+      where: { tournamentId: locked.tournamentId },
+      include: { access: { include: { user: true } } },
+    });
+    expect(appointed.map((a) => a.access.user.email)).toEqual([
+      "referee@example.test",
+      "referee@example.test",
+      "referee@example.test",
+    ]);
 
     // U9 Pool D is all draws: complete, with a four-way tie for the organiser (H2).
     const agent = request.agent(app.getHttpServer());

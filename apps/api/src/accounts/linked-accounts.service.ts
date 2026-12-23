@@ -101,6 +101,7 @@ export class LinkedAccountsService {
               },
             },
           },
+          { refereeAccess: { some: { tournament: { organiserId: { not: organiserId } } } } },
         ],
       },
       select: { id: true },

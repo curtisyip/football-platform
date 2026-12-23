@@ -10,6 +10,7 @@ import { SchedulingModule } from "./scheduling/scheduling.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { ResultsModule } from "./results/results.module.js";
 import { PublicSiteModule } from "./public-site/public-site.module.js";
+import { RefereesModule } from "./referees/referees.module.js";
 import { SquadsModule } from "./squads/squads.module.js";
 import { TeamsModule } from "./teams/teams.module.js";
 import { TournamentsModule } from "./tournaments/tournaments.module.js";
@@ -26,6 +27,7 @@ import { TournamentsModule } from "./tournaments/tournaments.module.js";
     AgeGroupsModule,
     TeamsModule,
     SquadsModule,
+    RefereesModule,
     DrawModule,
     SchedulingModule,
     ExportsModule,

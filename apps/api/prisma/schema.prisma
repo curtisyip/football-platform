@@ -41,9 +41,10 @@ model User {
   tournaments      Tournament[]
   clubs            Club[]
   auditEntries     AuditEntry[]
-  deskAccess       DeskAccess[]  @relation("deskUser")
+  deskAccess       DeskAccess[]    @relation("deskUser")
   managedTeams     TeamManager[]
-  checkedPassports Player[]      @relation("passportCheckedBy")
+  refereeAccess    RefereeAccess[]
+  checkedPassports Player[]        @relation("passportCheckedBy")
 
   @@map("users")
 }
@@ -106,12 +107,13 @@ model Tournament {
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organiser    User         @relation(fields: [organiserId], references: [id])
+  organiser    User            @relation(fields: [organiserId], references: [id])
   venues       Venue[]
   ageGroups    AgeGroup[]
   auditEntries AuditEntry[]
   deskAccess   DeskAccess[]
   notices      Notice[]
+  referees     RefereeAccess[]
 
   @@index([organiserId])
   @@map("tournaments")
@@ -356,15 +358,16 @@ model Fixture {
   resultVersion Int        @default(0) @map("result_version")
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  ageGroup AgeGroup      @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
-  pool     Pool?         @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
-  homeTeam TeamEntry?    @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
-  awayTeam TeamEntry?    @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
-  pitch    Pitch?        @relation(fields: [pitchId], references: [id], onDelete: Restrict)
+  ageGroup AgeGroup            @relation(fields: [ageGroupId], references: [id], onDelete: Cascade)
+  pool     Pool?               @relation(fields: [ageGroupId, poolId], references: [ageGroupId, id], onDelete: Cascade)
+  homeTeam TeamEntry?          @relation("homeTeam", fields: [ageGroupId, homeTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  awayTeam TeamEntry?          @relation("awayTeam", fields: [ageGroupId, awayTeamId], references: [ageGroupId, id], onDelete: NoAction)
+  pitch    Pitch?              @relation(fields: [pitchId], references: [id], onDelete: Restrict)
   result   Result?
   saves    ScoreSave[]
   changes  MatchChange[]
   notices  Notice[]
+  referee  RefereeAppointment?
 
   @@unique([ageGroupId, sequence])
   @@unique([ageGroupId, code])
@@ -535,6 +538,36 @@ model DeskAccess {
   @@id([tournamentId, userId])
   @@index([userId])
   @@map("desk_access")
+}
+
+/// A referee's access to one tournament (R1; decision 0018 §6).
+model RefereeAccess {
+  tournamentId String   @map("tournament_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  grantedAt    DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  tournament   Tournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments RefereeAppointment[]
+
+  @@id([tournamentId, userId])
+  @@index([userId])
+  @@map("referee_access")
+}
+
+/// The referee appointed to a match: at most one (R2). Removing the referee's access to
+/// the tournament removes their appointments there (composite foreign key).
+model RefereeAppointment {
+  fixtureId    String   @id @map("fixture_id") @db.Uuid
+  tournamentId String   @map("tournament_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  appointedAt  DateTime @default(now()) @map("appointed_at") @db.Timestamptz(3)
+
+  fixture Fixture       @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  access  RefereeAccess @relation(fields: [tournamentId, userId], references: [tournamentId, userId], onDelete: Cascade)
+
+  @@index([tournamentId, userId])
+  @@map("referee_appointments")
 }
 
 /// The organiser's order for teams level after every tiebreaker (H2; decision 0007 §6).

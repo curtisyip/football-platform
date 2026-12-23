@@ -22,7 +22,11 @@ export function AppLayout() {
             className="inline-flex min-h-11 items-center gap-2.5 font-extrabold focus-visible:rounded focus-visible:outline-3 focus-visible:outline-[var(--gold)]"
           >
             <BallMark />
-            {me.data?.role === "TEAM_MANAGER" ? "Team manager" : "Tournament organiser"}
+            {me.data?.role === "TEAM_MANAGER"
+              ? "Team manager"
+              : me.data?.role === "REFEREE"
+                ? "Referee"
+                : "Tournament organiser"}
           </Link>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-white/75 sm:inline">{me.data?.name}</span>

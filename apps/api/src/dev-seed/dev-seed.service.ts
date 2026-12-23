@@ -15,6 +15,7 @@ import {
   AGE_GROUPS,
   DEV_DESK,
   DEV_MANAGER,
+  DEV_REFEREE,
   DEV_PLAYERS,
   DEV_ORGANISER,
   LOCKED_AGE_GROUPS,
@@ -37,7 +38,7 @@ export interface SeedOptions {
   /**
    * Lock the draw of LOCKED_AGE_GROUPS, creating their fixtures, enter invented results
    * give the dev desk account access, and give the dev team manager
-   * the first U9 team with invented players. Off unless asked.
+   * the first U9 team with invented players, and the dev referee three U10 matches. Off unless asked.
    */
   lockDraws?: boolean;
 }
@@ -91,7 +92,8 @@ export class DevSeedService {
     let fixtureCount = 0;
     let resultCount = 0;
     const desk = options.lockDraws ? await this.deskAccount() : null;
-    const manager = options.lockDraws ? await this.managerAccount() : null;
+    const manager = options.lockDraws ? await this.seedAccount(DEV_MANAGER, "TEAM_MANAGER") : null;
+    const referee = options.lockDraws ? await this.seedAccount(DEV_REFEREE, "REFEREE") : null;
 
     const tournamentId = await this.prisma.$transaction(
       async (tx) => {
@@ -321,6 +323,34 @@ export class DevSeedService {
             });
           }
         }
+        if (referee) {
+          await tx.refereeAccess.create({ data: { tournamentId: tid, userId: referee.id } });
+          await record({
+            tournamentId: tid,
+            action: "referee.grant",
+            entityType: "user",
+            entityId: referee.id,
+            after: {},
+          });
+          const matches = await tx.fixture.findMany({
+            where: { ageGroup: { tournamentId: tid, name: "U10" } },
+            orderBy: { sequence: "asc" },
+            take: 3,
+          });
+          for (const f of matches) {
+            await tx.refereeAppointment.create({
+              data: { fixtureId: f.id, tournamentId: tid, userId: referee.id },
+            });
+            await record({
+              tournamentId: tid,
+              action: "referee.appoint",
+              entityType: "fixture",
+              entityId: f.id,
+              before: { refereeId: null, label: f.label },
+              after: { refereeId: referee.id, label: f.label },
+            });
+          }
+        }
         if (desk) {
           await tx.deskAccess.create({ data: { tournamentId: tid, userId: desk.id } });
           await record({
@@ -348,14 +378,14 @@ export class DevSeedService {
     };
   }
 
-  /** The dev team manager account, created the first time (decision 0018). */
-  private async managerAccount() {
-    const existing = await this.prisma.user.findUnique({ where: { email: DEV_MANAGER.email } });
+  /** A dev team manager or referee account, created the first time (decision 0018). */
+  private async seedAccount(
+    account: { email: string; name: string; password: string },
+    role: "TEAM_MANAGER" | "REFEREE",
+  ) {
+    const existing = await this.prisma.user.findUnique({ where: { email: account.email } });
     if (existing) return existing;
-    const created = await this.accounts.create(
-      { ...DEV_MANAGER, role: "TEAM_MANAGER" },
-      SEED_ACTOR,
-    );
+    const created = await this.accounts.create({ ...account, role }, SEED_ACTOR);
     return this.prisma.user.findUniqueOrThrow({ where: { id: created.id } });
   }
 
