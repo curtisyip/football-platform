@@ -530,5 +530,6 @@ function toPublicInfo(row: Omit<PublicInfo, "theme"> & { theme: string }): Publi
     keyDates: row.keyDates,
     contactName: row.contactName,
     contactEmail: row.contactEmail,
+    showScorers: row.showScorers,
   };
 }

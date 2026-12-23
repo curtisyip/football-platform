@@ -72,6 +72,11 @@ export const publicInfoSchema = z.object({
     })
     .nullish()
     .transform((value) => (value ? value : null)),
+  /**
+   * Show goal scorers' names on the public site (J13; decision 0019). Off by default
+   * [CONFIRM]: children's names next to their goals are new public data.
+   */
+  showScorers: z.boolean().default(false),
 });
 export type PublicInfoInput = z.input<typeof publicInfoSchema>;
 export type PublicInfo = z.output<typeof publicInfoSchema>;

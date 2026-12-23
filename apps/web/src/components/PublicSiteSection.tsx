@@ -25,7 +25,7 @@ const textareaClass = "rounded-lg border border-input bg-card p-2 text-base md:t
 export function PublicSiteSection({ tournament }: { tournament: TournamentDetail }) {
   const [editing, setEditing] = useState(false);
   const info = tournament.publicInfo;
-  const { theme, ...details } = info;
+  const { theme, showScorers: _showScorers, ...details } = info;
   const filled = Object.values(details).some((v) => v !== null);
   return (
     <section aria-labelledby="public-site-heading" className="flex flex-col gap-3">
@@ -46,6 +46,9 @@ export function PublicSiteSection({ tournament }: { tournament: TournamentDetail
           <p className="flex items-center gap-2 text-sm">
             <Swatch name={theme} />
             Colours: {THEMES[theme].label}
+          </p>
+          <p className="text-sm">
+            Goal scorers: {info.showScorers ? "shown publicly by name" : "not shown publicly"}
           </p>
           {filled ? (
             <Details info={info} />
@@ -105,6 +108,7 @@ function PublicSiteForm(props: { tournamentId: string; info: PublicInfo; onDone:
       keyDates: props.info.keyDates ?? "",
       contactName: props.info.contactName ?? "",
       contactEmail: props.info.contactEmail ?? "",
+      showScorers: props.info.showScorers,
     },
   });
   const { errors } = form.formState;
@@ -188,6 +192,21 @@ function PublicSiteForm(props: { tournamentId: string; info: PublicInfo; onDone:
       <p className="-mt-2 text-sm text-muted-foreground">
         Shown publicly. An adult organiser only, ideally a shared tournament address.
       </p>
+      <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-5 accent-primary"
+          {...form.register("showScorers")}
+        />
+        <span>
+          <span className="block font-medium">Show goal scorers&apos; names publicly</span>
+          <span className="text-muted-foreground">
+            Children&apos;s names next to their goals, on match and team pages and the top scorers
+            list. Off: the public sees team statistics only, and scorers stay in this app. Check
+            that clubs and families have agreed first.
+          </span>
+        </span>
+      </label>
       <div className="flex gap-2">
         <Button type="submit" disabled={change.isPending}>
           {change.isPending ? "Saving…" : "Save public site"}

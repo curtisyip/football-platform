@@ -15,6 +15,7 @@ import type {
   ResultPreview,
   ResultSaveInput,
   ResultSaveResponse,
+  Side,
 } from "@football/schemas";
 import { AuditService } from "../audit/audit.service.js";
 import { isUniqueViolation } from "../common/prisma-errors.js";
@@ -35,6 +36,7 @@ import {
   type Scenario,
 } from "./age-group-state.js";
 import { loadDeskFixture, toDeskFixture, toResult } from "./desk-fixture.js";
+import { trimGoals } from "./goals.service.js";
 import { poolResultOf } from "./pool-standings.js";
 import { tournamentFixtures } from "./tournament-fixtures.js";
 
@@ -136,7 +138,14 @@ export class ResultsService {
           }
           version += 1;
           const recorded = planned.recordedTeams;
-          await this.apply(tx, fixtureId, user.id, planned.after, version, recorded);
+          const scorersCleared = await this.apply(
+            tx,
+            fixtureId,
+            user.id,
+            planned.after,
+            version,
+            recorded,
+          );
           await this.audit.record(tx, {
             actor: { userId: user.id },
             tournamentId,
@@ -149,6 +158,8 @@ export class ResultsService {
               version,
               label: fixture.label,
               ...(recorded ? { teams: recorded.map((id) => state.teamNames.get(id) ?? id) } : {}),
+              // J13: scorers that no longer fit the corrected score (decision 0019).
+              ...(scorersCleared.length > 0 ? { scorersCleared } : {}),
             },
           });
           for (const id of cascade.clearIds) {
@@ -330,8 +341,18 @@ export class ResultsService {
     result: Result | null,
     version: number,
     recordedTeams: readonly [string, string] | null,
-  ) {
+  ): Promise<Side[]> {
+    let cleared: Side[] = [];
     if (result) {
+      const old = await tx.result.findUnique({
+        where: { fixtureId },
+        select: { homeTeamId: true, awayTeamId: true },
+      });
+      const teamsChanged =
+        old !== null &&
+        (old.homeTeamId !== (recordedTeams?.[0] ?? null) ||
+          old.awayTeamId !== (recordedTeams?.[1] ?? null));
+      cleared = await trimGoals(tx, fixtureId, result, teamsChanged);
       const data = {
         ...result,
         homeTeamId: recordedTeams?.[0] ?? null,
@@ -347,6 +368,7 @@ export class ResultsService {
       await tx.result.delete({ where: { fixtureId } });
     }
     await tx.fixture.update({ where: { id: fixtureId }, data: { resultVersion: version } });
+    return cleared;
   }
 }
 

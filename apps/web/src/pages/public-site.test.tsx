@@ -11,6 +11,7 @@ const NONE = {
   keyDates: null,
   contactName: null,
   contactEmail: null,
+  showScorers: false,
 };
 const detail = (publicInfo: object = NONE) => ({
   id: ID,
@@ -61,6 +62,7 @@ describe("public site details (decision 0017)", () => {
       keyDates: "Sat 16 Jan: Pools",
       contactName: "Sam",
       contactEmail: "cup@example.nz",
+      showScorers: true,
     };
     const fetchMock = stubApi({
       "GET /api/auth/me": json(200, TEST_USER),
@@ -76,10 +78,15 @@ describe("public site details (decision 0017)", () => {
     await user.type(screen.getByLabelText("Key dates (one per line)"), saved.keyDates);
     await user.type(screen.getByLabelText("Contact name"), saved.contactName);
     await user.type(screen.getByLabelText("Contact email"), saved.contactEmail);
+    // J13: off by default; the organiser turns it on knowingly.
+    const scorers = screen.getByRole("checkbox", { name: /Show goal scorers/ });
+    expect(scorers).not.toBeChecked();
+    await user.click(scorers);
     await user.click(screen.getByRole("button", { name: "Save public site" }));
 
     expect(await within(region()).findByText(saved.heroImageUrl)).toBeInTheDocument();
     expect(within(region()).getByText("Colours: Navy and red")).toBeInTheDocument();
+    expect(within(region()).getByText("Goal scorers: shown publicly by name")).toBeInTheDocument();
     expect(sentBody(fetchMock, "PUT", `/api/tournaments/${ID}/public-info`)).toEqual(saved);
   });
 

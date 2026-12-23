@@ -68,6 +68,7 @@ describe("publicInfoSchema (decision 0017)", () => {
       keyDates: "16 Jan: pools",
       contactName: "Sam Organiser",
       contactEmail: null,
+      showScorers: false,
     });
   });
 
