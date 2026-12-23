@@ -124,3 +124,35 @@ export const managedTeamSchema = z.object({
 });
 export const managedTeamListSchema = z.array(managedTeamSchema);
 export type ManagedTeam = z.infer<typeof managedTeamSchema>;
+
+/**
+ * The organiser's squads overview for a tournament (P2, P3; decision 0018): every team's
+ * player count, passport checks and warnings, so nobody has to open each team to find them.
+ */
+export const squadOverviewTeamSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  clubName: z.string(),
+  status: teamStatusSchema,
+  players: z.number().int(),
+  managers: z.number().int(),
+  /** Players with a passport number the organiser has checked. */
+  passportsChecked: z.number().int(),
+  /** Players with a passport number not yet checked. */
+  passportsToCheck: z.number().int(),
+  warnings: z.array(squadWarningSchema),
+});
+export type SquadOverviewTeam = z.infer<typeof squadOverviewTeamSchema>;
+
+export const squadOverviewSchema = z.object({
+  tournament: z.object({ id: idSchema, name: z.string() }),
+  ageGroups: z.array(
+    z.object({
+      id: idSchema,
+      name: z.string(),
+      bornOnOrAfter: isoDateSchema.nullable(),
+      teams: z.array(squadOverviewTeamSchema),
+    }),
+  ),
+});
+export type SquadOverview = z.infer<typeof squadOverviewSchema>;

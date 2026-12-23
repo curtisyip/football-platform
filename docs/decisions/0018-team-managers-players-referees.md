@@ -41,6 +41,7 @@ The owner chose:
      - a passport that expires before the tournament ends, or is missing;
      - a player born before the age group's "born on or after" date, when the organiser has set one.
      - The organiser sets that date per age group **[CONFIRM]**, because age cut-offs differ by event.
+   - The organiser's **squads page** (`GET /api/tournaments/:id/squads`) shows, for every team in the tournament: player and manager counts, passports checked and still to check, and the warnings. It shows no birth dates or passport numbers of its own, only the warning messages the team page already shows.
 5. **Privacy (rule 11, as changed).**
    - Player details are children's personal data. Collect only these fields. Do not add others (no photos, addresses, schools, medical or parents' details) without asking.
    - **Public:** only the full name and shirt number, on the team page, as the owner chose. Every public page already carries `noindex`.

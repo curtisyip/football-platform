@@ -13,6 +13,7 @@ import type {
   PlayerDetails,
   Squad,
   SquadAccountResult,
+  SquadOverview,
 } from "@football/schemas";
 import {
   LinkedAccountsService,
@@ -87,6 +88,71 @@ export class SquadsService {
           a.ageGroupName.localeCompare(b.ageGroupName) ||
           a.name.localeCompare(b.name),
       );
+  }
+
+  /**
+   * Every team's squad state in one of the organiser's tournaments (P2, P3). Only the
+   * organiser sees it; anyone else gets "not found". Withdrawn teams are listed too.
+   */
+  async overview(user: CurrentUser, tournamentId: string): Promise<SquadOverview> {
+    const tournament = await this.prisma.tournament.findFirst({
+      where: { id: tournamentId, organiserId: user.id },
+      select: {
+        id: true,
+        name: true,
+        endDate: true,
+        ageGroups: {
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            bornOnOrAfter: true,
+            teamEntries: {
+              orderBy: { name: "asc" },
+              select: {
+                id: true,
+                name: true,
+                status: true,
+                club: { select: { name: true } },
+                _count: { select: { managers: true } },
+                players: {
+                  orderBy: [{ shirtNumber: { sort: "asc", nulls: "last" } }, { fullName: "asc" }],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!tournament) throw new NotFoundException("Tournament not found.");
+    const lastDay = toIsoDate(tournament.endDate);
+    return {
+      tournament: { id: tournament.id, name: tournament.name },
+      ageGroups: tournament.ageGroups.map((ag) => {
+        const bornOnOrAfter = dateKey(ag.bornOnOrAfter);
+        return {
+          id: ag.id,
+          name: ag.name,
+          bornOnOrAfter,
+          teams: ag.teamEntries.map((t) => {
+            const players = t.players.map(toPlayer);
+            const withPassport = players.filter((p) => p.passportNumber !== null);
+            const checked = withPassport.filter((p) => p.passportCheckedAt !== null).length;
+            return {
+              id: t.id,
+              name: t.name,
+              clubName: t.club.name,
+              status: t.status,
+              players: players.length,
+              managers: t._count.managers,
+              passportsChecked: checked,
+              passportsToCheck: withPassport.length - checked,
+              warnings: squadWarnings(players, { bornOnOrAfter, lastDay }),
+            };
+          }),
+        };
+      }),
+    };
   }
 
   async get(user: CurrentUser, teamId: string): Promise<Squad> {

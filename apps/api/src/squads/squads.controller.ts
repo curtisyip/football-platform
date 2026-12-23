@@ -10,6 +10,7 @@ import {
   type PassportCheckInput,
   type PlayerDetails,
   type Squad,
+  type SquadOverview,
   type SquadAccountResult,
 } from "@football/schemas";
 import { SignedInUser } from "../auth/request-user.js";
@@ -96,6 +97,20 @@ export class SquadsController {
     @Param("userId", id) userId: string,
   ): Promise<NewPasswordResult> {
     return this.squads.newManagerPassword(user, teamId, userId);
+  }
+}
+
+/** The organiser's squads overview for a tournament (P2, P3; decision 0018). */
+@Controller("tournaments/:tournamentId/squads")
+export class SquadOverviewController {
+  constructor(private readonly squads: SquadsService) {}
+
+  @Get()
+  get(
+    @SignedInUser() user: CurrentUser,
+    @Param("tournamentId", id) tournamentId: string,
+  ): Promise<SquadOverview> {
+    return this.squads.overview(user, tournamentId);
   }
 }
 
