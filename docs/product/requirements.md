@@ -8,7 +8,7 @@ Deliver a web-based tournament management tool, proven first by a **shadow run**
 
 **In scope:** organiser accounts (email and password), manual team entry, pool placement and seeded draw, pool fixtures, Cup/Plate brackets with resolving placeholders, manual match placement with conflict warnings, central score desk, configurable standings, match status changes with a small bulk tool and notices, mobile-first public site with team pages, CSV export, audit log; team managers with player squads and referees with match appointments (decision 0018).
 
-**Out of scope:** player fields beyond decision 0018, file uploads, statistics, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons (carry-over, promotion and relegation), discovery/matchmaking, magic-link login, CSV import UI.
+**Out of scope:** player fields beyond decision 0018, file uploads, statistics beyond decision 0019, club accounts, online registration, payments, push/SMS/email to parents, pitch-side score entry, offline desk mode, auto-scheduler, seasons (carry-over, promotion and relegation), discovery/matchmaking, magic-link login, CSV import UI.
 
 ## 1a. Milestones
 
@@ -125,12 +125,16 @@ Permissions are checked per action in the service layer, not in the UI.
 - **J1** Public pages: tournament home, age group, pool, bracket, fixtures by day and pitch, and a team page. No login.
 - **J2** Each team, pool and bracket has a stable, shareable URL. Pages include link-preview metadata (title, description, image) on a best-effort basis; a working preview card in WhatsApp or other apps is not an MVP acceptance requirement and is not tested in any spike or rehearsal.
 - **J3** A team page shows that team's next match first, then its pool fixtures, results, standings position, and bracket path including placeholders.
-- **J4** *(Deferred: parents use the stable team URL, which they can bookmark or pin in WhatsApp.)*
+- **J4** A parent can follow teams with a star; followed teams are saved in the browser only and shown first (decision 0019).
 - **J5** Every page shows a "last updated" time and any active notices.
 - **J6** Standings are hidden for age groups where B4 is off; scores are still shown.
 - **J7** Public pages are rendered as HTML by the API and served through a CDN, with short cache lifetimes, and are refreshed when the organiser saves a change.
 - **J8** If the application or database is unavailable, the CDN serves the last cached copy of each public page (serve-stale on origin error), with the correct "last updated" time. Confirm this works on the chosen host in the hosting spike at the start of Phase 6 (decision 0002); if it does not, publish a snapshot of rendered pages to object storage on every change as the fallback.
-- **J9** Each page shows a "last updated" time and a refresh control. *(Automatic polling every 30 to 60 seconds is deferred; it is cheap to add.)*
+- **J9** Each page shows a "last updated" time and a refresh control. With JavaScript, the page refreshes itself when the tournament changes, checked every 30 seconds while visible (decision 0019).
+- **J10** The public site follows the Cup Manager event sites' layouts: match cards, a games table with filters for day, age group and pitch, a match page, a results home with counters and progress by day, team search, and group tables (decision 0019).
+- **J11** The organiser picks a colour theme per tournament from preset themes that pass WCAG AA contrast.
+- **J12** The organiser may give a club a logo by pasting an https image link; clubs without one show their initials.
+- **J13** The desk may record each goal's scorer (a squad player, an own goal, or unknown), never more scorers than goals. The public site shows statistics and computed awards, and shows scorers by name only when the tournament's "show goal scorers publicly" setting is on (off by default **[CONFIRM]**).
 
 ### K. Export and fallback
 
@@ -202,4 +206,4 @@ Answered by the 2026 event and the organiser (decision 0011): tiebreaker order, 
 
 ## 9. Deferred
 
-Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, "my team" shortcut, automatic polling, generated API client, club accounts, player records beyond decision 0018, seasons, promotion and relegation, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
+Online registration (club admin and coach paths, open or invite code, manual or auto-accept with waitlist) and magic-link login, pitch-side score entry, per-club invitations, offline desk mode, notifications, payments, auto-scheduler, CSV import screen, club merge action, drag-and-drop scheduling, kick-off window warnings, outcome rules for cancelled knockout matches, revert-as-a-unit for bulk changes, other bulk operations, audit log viewer, generated PDF and app-level backup/restore, generated API client, club accounts, player records beyond decision 0018, seasons, promotion and relegation, discovery, guaranteed link-preview cards (J2 keeps the metadata as best effort).
