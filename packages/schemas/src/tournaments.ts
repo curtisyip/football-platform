@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_THEME, themeSchema } from "./themes.js";
 import { ageGroupSchema } from "./age-groups.js";
 import { idSchema, isoDateSchema, nameSchema, optionalTextSchema } from "./common.js";
 import { deskVolunteerSchema } from "./desk-access.js";
@@ -53,6 +54,8 @@ const httpsLinkSchema = z
  * dates (one per line) and an adult organiser contact. All optional.
  */
 export const publicInfoSchema = z.object({
+  /** The public site's colour theme (J11; decision 0019). */
+  theme: themeSchema.default(DEFAULT_THEME),
   heroImageUrl: httpsLinkSchema,
   heroVideoUrl: httpsLinkSchema,
   about: optionalTextSchema(2000),

@@ -98,6 +98,8 @@ model Tournament {
   /// The public home page (decision 0017): links to a hero photo and a wide-screen video
   /// the organiser hosts (https only), About text, key dates (one per line), and an adult
   /// organiser contact. All optional.
+  /// The public site's colour theme, a preset name from @football/schemas (J11; decision 0019).
+  theme              String   @default("forest")
   heroImageUrl       String?  @map("hero_image_url")
   heroVideoUrl       String?  @map("hero_video_url")
   about              String?

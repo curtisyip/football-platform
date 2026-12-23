@@ -15,6 +15,7 @@ import type {
   TournamentSummary,
   VenueDetails,
 } from "@football/schemas";
+import { DEFAULT_THEME, themeSchema } from "@football/schemas";
 import { AuditService } from "../audit/audit.service.js";
 import { assertOrganiser } from "../auth/roles.js";
 import { fromIsoDate, isUniqueViolation, toIsoDate } from "../common/prisma-errors.js";
@@ -520,8 +521,9 @@ function toRules(row: {
   };
 }
 
-function toPublicInfo(row: PublicInfo): PublicInfo {
+function toPublicInfo(row: Omit<PublicInfo, "theme"> & { theme: string }): PublicInfo {
   return {
+    theme: themeSchema.catch(DEFAULT_THEME).parse(row.theme),
     heroImageUrl: row.heroImageUrl,
     heroVideoUrl: row.heroVideoUrl,
     about: row.about,

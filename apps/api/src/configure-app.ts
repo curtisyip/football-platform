@@ -23,6 +23,8 @@ export function configureApp(
       { path: "spike/{*rest}", method: RequestMethod.GET },
       // The public site (J1; decision 0009).
       { path: "t/{*rest}", method: RequestMethod.GET },
+      // The public site's stylesheet, named by its hash (decision 0019).
+      { path: "static/css/{*rest}", method: RequestMethod.GET },
     ],
   });
   // Not /assets/: that is where the organiser app's build puts its files, and both are

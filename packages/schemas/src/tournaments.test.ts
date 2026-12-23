@@ -61,6 +61,7 @@ describe("publicInfoSchema (decision 0017)", () => {
         contactEmail: "",
       }),
     ).toEqual({
+      theme: "forest",
       heroImageUrl: "https://example.nz/hero.jpg",
       heroVideoUrl: null,
       about: null,

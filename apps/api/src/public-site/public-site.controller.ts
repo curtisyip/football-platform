@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { Public } from "../auth/public.decorator.js";
+import { SITE_CSS, SITE_CSS_PATH } from "./assets.js";
 import { PublicPageExceptionFilter } from "./public-page-exception.filter.js";
 import {
   PUBLIC_PAGE_CACHE_CONTROL,
@@ -54,6 +55,15 @@ const PublicPage = () =>
 @UseFilters(PublicPageExceptionFilter)
 export class PublicSiteController {
   constructor(private readonly publicSite: PublicSiteService) {}
+
+  /** The shared stylesheet (decision 0019): its path carries its hash, so it never changes. */
+  @Get("static/css/:file")
+  @Header("Content-Type", "text/css; charset=utf-8")
+  @Header("Cache-Control", "public, max-age=31536000, immutable")
+  stylesheet(@Param("file") file: string): string {
+    if (`/static/css/${file}` !== SITE_CSS_PATH) throw new NotFoundException("Page not found.");
+    return SITE_CSS;
+  }
 
   @Get("spike/team")
   @Header("Content-Type", "text/html; charset=utf-8")

@@ -2,7 +2,7 @@ import { pitchLabel } from "@football/engine";
 import type { DeskFixture, PoolStandings } from "@football/schemas";
 import { formatUpdatedAt } from "../format.js";
 import { html, type SafeHtml } from "../html.js";
-import { HOME_STYLES, renderPage } from "../layout.js";
+import { renderPage } from "../layout.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTournament } from "../public-data.js";
 
@@ -12,11 +12,12 @@ export interface PageContext {
 }
 
 /**
- * The frame of every public page (J5, J9): the site header with a link to each age group
- * and the matches, the content, and the footer with when it last changed and a refresh
- * link. The home page passes its hero and full-width sections (decision 0017); other
- * pages get a single column with breadcrumbs. No JavaScript (N2). Not indexed: these
- * pages are for people with the link, not for search engines (decision 0009 §4).
+ * The frame of every public page (J5, J9, J10): a white header with each age group and
+ * the matches, a dark page head with the title in a box (the tournament photo behind it
+ * when there is one), the content, and the footer with when it last changed and a refresh
+ * link. The home page passes its own hero instead of the page head (decision 0017).
+ * Core content needs no JavaScript (N2). Not indexed: these pages are for people with the
+ * link, not for search engines (decision 0009 §4).
  */
 export function shell(
   ctx: PageContext,
@@ -26,7 +27,12 @@ export function shell(
     description: string;
     crumbs?: { label: string; href: string }[];
     body: SafeHtml;
-    wide?: boolean;
+    /** Under the title in the page head, e.g. "Group play". */
+    subtitle?: string;
+    /** In the page head under the title: links, a team's record. */
+    head?: SafeHtml | "" | undefined;
+    /** Between the page head and the content: counters, progress. */
+    strip?: SafeHtml | "" | undefined;
     /** The home page: a hero above full-width sections, each with its own container. */
     hero?: SafeHtml;
   },
@@ -34,23 +40,24 @@ export function shell(
   const isHome = page.hero !== undefined;
   const parents = (page.crumbs ?? []).slice(0, -1);
   const notices = noticesBlock(t);
+  const photo = t.info.heroImageUrl;
   const header = html`<header class="site"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
     (a) =>
       html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
   )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;
+  const pagehead = html`<div class="pagehead${photo ? " has-media" : ""}"${photo ? html` style="background-image:url('${photo}')"` : ""}><div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="${paths.tournament(t.id)}">Home</a>${parents.map(
+    (c) => html`<span class="sep" aria-hidden="true">›</span><a href="${c.href}">${c.label}</a>`,
+  )}</nav>
+<div class="titlebox"><h1>${page.title}</h1>${page.subtitle ? html`<p class="sub">${page.subtitle}</p>` : ""}</div>
+${page.head ?? ""}</div></div>`;
   const main = isHome
     ? html`<main>${page.hero}
 ${page.body}</main>`
-    : html`<main class="page${page.wide ? " wide" : ""}">
-${
-  parents.length === 0
-    ? ""
-    : html`<nav class="crumbs" aria-label="Breadcrumb">${parents.map(
-        (c, i) => html`${i > 0 ? " › " : ""}<a href="${c.href}">${c.label}</a>`,
-      )}</nav>`
-}
-${notices}<h1>${page.title}</h1>
-${page.body}
+    : html`${pagehead}
+${page.strip ?? ""}
+<main class="page">
+${notices}${page.body}
 </main>`;
   const info = t.info;
   const footer = html`<footer class="site-foot"><div class="wrap foot-cols">
@@ -69,11 +76,11 @@ ${info.contactName || info.contactEmail ? html`<div><h2>Contact</h2>${info.conta
       imageHeight: 630,
       siteName: t.name,
       noindex: true,
+      theme: t.info.theme,
     },
     html`${header}
 ${main}
 ${footer}`,
-    isHome ? HOME_STYLES : undefined,
   );
 }
 
@@ -181,19 +188,31 @@ export function inPlayOrder(fixtures: readonly DeskFixture[]): DeskFixture[] {
 export const pitchName = (f: DeskFixture) =>
   f.placement ? pitchLabel(f.placement.venueName, f.placement.pitchName, false) : null;
 
-/** When and where, as a label prefix: "Sat 16 Jan 09:00 · Pitch 1", or the day alone. */
-function whenWhere(f: DeskFixture, withDay: boolean): string | null {
-  const day = withDay && f.matchDay ? formatMatchDay(f.matchDay) : null;
-  if (!f.placement) return day;
-  return `${day ? `${day} ` : ""}${f.placement.time} · ${pitchName(f)}`;
+/** A club's badge: its logo once it has one (decision 0019), otherwise its initials. */
+export function crest(t: PublicTournament, teamId: string | null): SafeHtml {
+  const c = teamId ? t.crests.get(teamId) : undefined;
+  if (c?.logoUrl) {
+    return html`<span class="crest"><img src="${c.logoUrl}" alt="" width="30" height="30" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
+  }
+  return html`<span class="crest" aria-hidden="true">${c?.initials ?? ""}</span>`;
+}
+
+/** "Sat 16 Jan · Pitch 1, Kauri Park" or the day alone; null when neither is known. */
+function where(f: DeskFixture, withDay: boolean): string | null {
+  const day = withDay ? (f.placement?.date ?? f.matchDay) : null;
+  const dayText = day ? formatMatchDay(day) : null;
+  if (!f.placement) return dayText;
+  const pitch = pitchName(f) ?? "";
+  return [dayText, pitch].filter(Boolean).join(" · ");
 }
 
 /**
- * A match: label (after its kick-off and pitch once placed, and its match day if it has
- * one and `withDay`), both sides (linked to team pages once known) and the score.
+ * A match card (J10; decision 0019): a tag with the kick-off time (ticked once played),
+ * both teams on dark rows with their badges, linked once known, the score at the right
+ * with the winner's highlighted, then the match label and where it is played.
  */
 export function matchItem(
-  tournamentId: string,
+  t: PublicTournament,
   f: DeskFixture,
   label = f.label,
   withDay = true,
@@ -202,16 +221,23 @@ export function matchItem(
   const side = (which: "HOME" | "AWAY") => {
     const team = which === "HOME" ? f.home : f.away;
     const goals = f.result ? (which === "HOME" ? f.result.homeGoals : f.result.awayGoals) : null;
-    const cls = winner === which ? "win" : "";
     const name =
       team.id === null
         ? html`<span class="ph">${team.name}</span>`
-        : html`<a href="${paths.team(tournamentId, team.id)}">${team.name}</a>`;
-    return html`<div class="side"><span class="${cls}">${name}</span><span class="${cls}">${goals ?? ""}</span></div>`;
+        : html`<a href="${paths.team(t.id, team.id)}">${team.name}</a>`;
+    return html`<div class="side${winner === which ? " win" : ""}">${crest(t, team.id)}<span class="nm">${name}</span><span class="sc">${goals === null ? "" : String(goals)}</span></div>`;
   };
   const note = resultNote(f);
-  const when = whenWhere(f, withDay);
-  const shown = when ? `${when} · ${label}` : label;
+  const place = where(f, withDay);
+  const penalties = f.result?.decidedBy === "PENALTIES";
+  const tags: SafeHtml[] = [];
+  if (f.status === "postponed") tags.push(html`<span class="tag warn">Postponed</span>`);
+  else if (f.status === "cancelled") tags.push(html`<span class="tag warn">Cancelled</span>`);
+  else if (f.status === "in-progress") tags.push(html`<span class="tag live">Live</span>`);
+  if (penalties) tags.push(html`<span class="tag">Penalties</span>`);
+  if (f.placement) {
+    tags.push(html`<span class="tag${f.result ? " done" : ""}">${f.placement.time}</span>`);
+  }
   // A rescheduled match shows its old time struck through and when it changed (I4).
   const change = f.lastChange;
   const moved =
@@ -221,41 +247,78 @@ export function matchItem(
           at: `${formatMatchDay(change.atLocal.date)} ${change.atLocal.time}`,
         }
       : null;
-  return html`<li class="match"><div class="label">${
-    moved ? html`<s>${moved.old}</s> ` : ""
-  }${shown}</div>${side("HOME")}${side("AWAY")}${
-    note ? html`<div class="note">${note}</div>` : ""
-  }${moved ? html`<div class="note">Time changed ${moved.at}</div>` : ""}${f.notices.map(
+  return html`<li class="match" aria-label="${label}: ${f.home.name} v ${f.away.name}">${
+    tags.length > 0 ? html`<div class="tags">${tags}</div>` : ""
+  }${side("HOME")}${side("AWAY")}${note ? html`<div class="note">${note}</div>` : ""}${
+    moved ? html`<div class="note"><s>${moved.old}</s> Time changed ${moved.at}</div>` : ""
+  }${f.notices.map(
     (n) =>
       html`<div class="notice"><strong>Notice</strong> <span class="muted">${formatMatchDay(n.atLocal.date)} ${n.atLocal.time}</span><br>${n.text}</div>`,
-  )}${
-    f.flags.includes("withdrawn-team") ? html`<span class="badge">Withdrawn team</span>` : ""
-  }</li>`;
+  )}<div class="meta"><span>${label}${
+    f.flags.includes("withdrawn-team") ? html` <span class="badge">Withdrawn team</span>` : ""
+  }</span>${place ? html`<span>${place}</span>` : ""}</div></li>`;
 }
 
 export function matchList(
-  tournamentId: string,
+  t: PublicTournament,
   fixtures: readonly DeskFixture[],
   label?: (f: DeskFixture) => string,
   withDay = true,
 ): SafeHtml {
   if (fixtures.length === 0) return html`<p class="muted">No matches.</p>`;
-  return html`<ul class="matches">${fixtures.map((f) => matchItem(tournamentId, f, label ? label(f) : f.label, withDay))}</ul>`;
+  return html`<ul class="matches">${fixtures.map((f) => matchItem(t, f, label ? label(f) : f.label, withDay))}</ul>`;
 }
 
-/** A pool's table (H1). Shown only where the age group's standings are public (J6). */
+/**
+ * A group's table (H1, J10): dark rows with each club's badge, W D L, goals and points
+ * highlighted. Shown only where the age group's standings are public (J6).
+ */
 export function standingsTable(
-  tournamentId: string,
+  t: PublicTournament,
   s: PoolStandings,
   highlight?: string,
+  /** Links the group's name, e.g. to its own page. */
+  href?: string,
 ): SafeHtml {
   return html`<div class="table"><table aria-label="${s.groupName} standings">
-<thead><tr><th>Pos</th><th>Team</th><th class="n">P</th><th class="n hide-sm">W</th><th class="n hide-sm">D</th><th class="n hide-sm">L</th><th class="n">GD</th><th class="n">Pts</th></tr></thead>
+<thead><tr><th class="pos" aria-label="Position"></th><th class="grp" colspan="2">${href ? html`<a href="${href}">${s.groupName}</a>` : s.groupName}</th><th class="n">P</th><th class="n hide-sm">W</th><th class="n hide-sm">D</th><th class="n hide-sm">L</th><th class="n hide-sm">Goals</th><th class="n">GD</th><th class="pts">Pts</th></tr></thead>
 <tbody>${s.rows.map(
     (r) =>
-      html`<tr${r.team.id === highlight ? html` class="me"` : ""}><td>${r.position}${r.tied ? "=" : ""}</td><td><a href="${paths.team(tournamentId, r.team.id)}">${r.team.name}</a>${r.withdrawn ? html` <span class="badge">Withdrawn</span>` : ""}</td><td class="n">${r.played}</td><td class="n hide-sm">${r.won}</td><td class="n hide-sm">${r.drawn}</td><td class="n hide-sm">${r.lost}</td><td class="n">${r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}</td><td class="n pts">${r.points}</td></tr>`,
+      html`<tr${r.team.id === highlight ? html` class="me"` : ""}><td class="pos">${r.position}${r.tied ? "=" : ""}</td><td style="padding:0;width:2.4rem">${crest(t, r.team.id)}</td><td class="tm"><a href="${paths.team(t.id, r.team.id)}">${r.team.name}</a>${r.withdrawn ? html` <span class="badge">Withdrawn</span>` : ""}</td><td class="n">${r.played}</td><td class="n hide-sm">${r.won}</td><td class="n hide-sm">${r.drawn}</td><td class="n hide-sm">${r.lost}</td><td class="n hide-sm">${r.goalsFor}–${r.goalsAgainst}</td><td class="n gd">${r.goalDifference > 0 ? `+${r.goalDifference}` : r.goalDifference}</td><td class="pts">${r.points}</td></tr>`,
   )}</tbody></table></div>
 ${s.complete ? "" : html`<p class="muted">Positions are provisional until every pool match has a result.</p>`}`;
+}
+
+/** Counters on a dark strip: "38 Teams", "110 Matches" (J10). */
+export function counters(items: { n: number; label: string }[]): SafeHtml {
+  return html`<section class="counters" aria-label="In figures"><ul>${items.map((x) => html`<li><strong>${String(x.n)}</strong><span>${x.label}</span></li>`)}</ul></section>`;
+}
+
+/**
+ * "18 of 24 matches finished", with a bar per match day filled as its matches get results
+ * (J10). Matches without a day share one bar at the end. Cancelled matches are not counted.
+ */
+export function progress(fixtures: readonly DeskFixture[]): SafeHtml | "" {
+  const counted = fixtures.filter((f) => f.status !== "cancelled");
+  if (counted.length === 0) return "";
+  const done = (f: DeskFixture) => f.result !== null || f.status === "not-played";
+  const byDay = new Map<string, DeskFixture[]>();
+  for (const f of counted) {
+    const day = f.placement?.date ?? f.matchDay ?? "";
+    byDay.set(day, [...(byDay.get(day) ?? []), f]);
+  }
+  const days = [...byDay].sort(([x], [y]) => (x || "~").localeCompare(y || "~"));
+  const finished = counted.filter(done).length;
+  return html`<section class="progress" aria-label="Progress"><div class="wrap"><h2>${String(finished)} of ${String(counted.length)}<span>matches finished</span></h2>
+<div class="days">${days.map(([day, list]) => {
+    const share = Math.round((list.filter(done).length / list.length) * 100);
+    const d = day ? new Date(`${day}T00:00:00Z`) : null;
+    return html`<div class="day" style="flex-grow:${String(list.length)}"><div class="bar"><i style="width:${String(share)}%"></i></div>${
+      d
+        ? html`<b>${String(d.getUTCDate())}</b><small>${MONTHS[d.getUTCMonth()] ?? ""}</small>`
+        : html`<small>Date to be set</small>`
+    }</div>`;
+  })}</div></div></section>`;
 }
 
 const ORDINAL = ["", "1st", "2nd", "3rd"];

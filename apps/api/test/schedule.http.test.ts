@@ -203,7 +203,8 @@ describe("public pages (J1, J3; decision 0014)", () => {
     expect(team.text).not.toContain("Time and pitch to be confirmed");
     const matches = await agent.get(`/t/${tournamentId}/fixtures`).expect(200);
     expect(matches.text).toContain("Kick-off times are New Zealand time.");
-    expect(matches.text).toContain("09:00 · Pitch 1 · Pool A, round 1");
+    expect(matches.text).toContain('<span class="tag">09:00</span>');
+    expect(matches.text).toContain("<span>Pool A, round 1</span><span>Pitch 1</span>");
     expect(matches.text).not.toContain("Times and pitches have not been published yet.");
   });
 });
