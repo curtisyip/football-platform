@@ -135,6 +135,12 @@ export class PublicSiteController {
     return this.publicSite.matchPage(t, matchId, req.path);
   }
 
+  @Get("t/:tournamentId/stats")
+  @PublicPage()
+  stats(@Param("tournamentId", id) t: string, @Req() req: Request): Promise<string> {
+    return this.publicSite.statsPage(t, req.path);
+  }
+
   @Get("t/:tournamentId/search")
   @PublicPage()
   search(

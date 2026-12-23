@@ -2,10 +2,12 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
   deskViewSchema,
   matchGoalsSchema,
+  tournamentDetailSchema,
   type DeskFixture,
   type TournamentDetail,
 } from "@football/schemas";
 import { randomUUID } from "node:crypto";
+import request from "supertest";
 import type { Agent } from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../src/database/prisma.service.js";
@@ -164,5 +166,51 @@ describe("goal scorers (J13)", () => {
     const other = await createTestUser(app);
     userIds.push(other.id);
     await (await signedInAgent(app, other.email)).get(url(f)).expect(404);
+  });
+});
+
+describe("public scorers, statistics and awards (J13)", () => {
+  const page = async (path: string) =>
+    (await request(app.getHttpServer()).get(path).expect(200)).text;
+
+  it("keep names off the public site until the setting is on", async () => {
+    const { team, f } = await squadMatch();
+    const ari = team.players[0];
+    await organiser
+      .put(url(f))
+      .set(SAME_ORIGIN)
+      .send({ goals: [{ side: "HOME", kind: "PLAYER", playerId: ari?.id }] })
+      .expect(200);
+    const T = `/t/${tournament.id}`;
+
+    // Off (the default): team statistics only, no names anywhere.
+    for (const path of [`${T}/m/${f.id}`, `${T}/stats`]) {
+      expect(await page(path)).not.toContain(ari?.fullName ?? "?");
+    }
+    // The squad is public by name (decision 0018); its goals are not.
+    expect(await page(`${T}/team/${team.id}`)).not.toContain("Goal scorers");
+    const off = await page(`${T}/stats`);
+    expect(off).toContain("Goal scorers are not shown on this site.");
+    expect(off).toContain("Most goals scored");
+    expect(off).not.toContain("Top scorer");
+
+    // On: the match page, the team page and the top scorers list.
+    const info = tournamentDetailSchema.parse(
+      (await organiser.get(`/api/tournaments/${tournament.id}`).expect(200)).body,
+    ).publicInfo;
+    await organiser
+      .put(`/api/tournaments/${tournament.id}/public-info`)
+      .set(SAME_ORIGIN)
+      .send({ ...info, showScorers: true })
+      .expect(200);
+    expect(await page(`${T}/m/${f.id}`)).toContain(`${ari?.fullName} (1)`);
+    expect(await page(`${T}/team/${team.id}`)).toContain("<h2>Goal scorers</h2>");
+    const on = await page(`${T}/stats`);
+    expect(on).toContain("Top scorer");
+    expect(on).toContain(`aria-label="U10 top scorers"`);
+    expect(on).toContain(ari?.fullName ?? "?");
+    expect(on).toContain("Leaders so far");
+    // Birth dates never reach the public site.
+    expect(on).not.toContain("2016-05-01");
   });
 });

@@ -83,6 +83,19 @@ export interface PublicTournament {
   venues: { id: string; name: string; address: string | null; pitches: number }[];
   /** Each team's club badge by team id: a logo link or the club's initials (decision 0019). */
   crests: Map<string, { initials: string; logoUrl: string | null }>;
+  /**
+   * Goal scorers by fixture id, in order (J13; decision 0019). Loaded only when the
+   * tournament shows scorers publicly: otherwise empty, so no page can show a name.
+   */
+  goals: Map<string, PublicGoal[]>;
+}
+
+/** One goal on the public site: the side it counts for and who scored it. */
+export interface PublicGoal {
+  side: "HOME" | "AWAY";
+  kind: "PLAYER" | "OWN_GOAL" | "UNKNOWN";
+  /** Set for a player's goal whose player is still in the squad. */
+  player: { id: string; name: string; shirtNumber: number | null; teamId: string } | null;
 }
 
 /** Up to two initials from a club's name, skipping "FC", "AFC" and the like: "Kauri Park FC" is "KP". */
@@ -154,6 +167,39 @@ export async function publicVersion(db: Db, tournamentId: string): Promise<strin
     select: { seq: true },
   });
   return last ? String(last.seq) : null;
+}
+
+/** A tournament's scorers by fixture (J13): names and shirt numbers only. */
+async function loadGoals(db: Db, tournamentId: string): Promise<Map<string, PublicGoal[]>> {
+  const rows = await db.goal.findMany({
+    where: { result: { fixture: { ageGroup: { tournamentId } } } },
+    orderBy: [{ resultId: "asc" }, { position: "asc" }],
+    select: {
+      side: true,
+      kind: true,
+      result: { select: { fixtureId: true } },
+      player: { select: { id: true, fullName: true, shirtNumber: true, teamEntryId: true } },
+    },
+  });
+  const goals = new Map<string, PublicGoal[]>();
+  for (const g of rows) {
+    const list = goals.get(g.result.fixtureId) ?? [];
+    list.push({
+      side: g.side,
+      kind: g.kind,
+      player:
+        g.kind === "PLAYER" && g.player
+          ? {
+              id: g.player.id,
+              name: g.player.fullName,
+              shirtNumber: g.player.shirtNumber,
+              teamId: g.player.teamEntryId,
+            }
+          : null,
+    });
+    goals.set(g.result.fixtureId, list);
+  }
+  return goals;
 }
 
 /** Forget every loaded tournament (tests). */
@@ -309,6 +355,7 @@ async function loadTournament(
       contactEmail: t.contactEmail,
       showScorers: t.showScorers,
     },
+    goals: t.showScorers ? await loadGoals(db, tournamentId) : new Map(),
     crests: new Map(
       t.ageGroups.flatMap((a) =>
         a.teamEntries.map(
