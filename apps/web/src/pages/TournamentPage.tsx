@@ -86,6 +86,12 @@ export function TournamentPage() {
               Schedule
             </Link>
             <Link
+              to={`/tournaments/${t.id}/squads`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Squads
+            </Link>
+            <Link
               to={`/tournaments/${t.id}/referees`}
               className={buttonVariants({ variant: "outline" })}
             >

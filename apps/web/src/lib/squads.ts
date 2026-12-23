@@ -2,6 +2,7 @@ import {
   managedTeamListSchema,
   newPasswordResultSchema,
   squadAccountResultSchema,
+  squadOverviewSchema,
   squadSchema,
   type AccountInput,
   type PlayerInput,
@@ -15,6 +16,13 @@ export const squadQuery = (teamId: string) =>
   queryOptions({
     queryKey: ["teams", teamId],
     queryFn: () => getJson(`/api/teams/${teamId}`, squadSchema),
+  });
+
+/** Every team's passport checks and warnings in a tournament (P2, P3), for the organiser. */
+export const squadOverviewQuery = (tournamentId: string) =>
+  queryOptions({
+    queryKey: ["tournaments", tournamentId, "squads"],
+    queryFn: () => getJson(`/api/tournaments/${tournamentId}/squads`, squadOverviewSchema),
   });
 
 /** A team manager's own teams. */

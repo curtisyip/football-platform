@@ -8,6 +8,7 @@ import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PrintPage } from "./pages/PrintPage";
 import { RefereesPage } from "./pages/RefereesPage";
+import { SquadsOverviewPage } from "./pages/SquadsOverviewPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { SignInPage } from "./pages/SignInPage";
 import { SquadPage } from "./pages/SquadPage";
@@ -33,6 +34,7 @@ export const routes = [
           { path: "/tournaments/:tournamentId/desk", element: <DeskPage /> },
           { path: "/tournaments/:tournamentId/schedule", element: <SchedulePage /> },
           { path: "/tournaments/:tournamentId/referees", element: <RefereesPage /> },
+          { path: "/tournaments/:tournamentId/squads", element: <SquadsOverviewPage /> },
           {
             path: "/tournaments/:tournamentId/age-groups/:ageGroupId",
             element: <AgeGroupPage />,

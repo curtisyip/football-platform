@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
   managedTeamListSchema,
+  squadOverviewSchema,
   squadAccountResultSchema,
   squadSchema,
   type TournamentDetail,
@@ -347,5 +348,61 @@ describe("players (P1 to P4)", () => {
       .set(SAME_ORIGIN)
       .send({ fullName: "A", birthDate: "not a date" })
       .expect(400);
+  });
+});
+
+describe("squads overview (P2, P3)", () => {
+  it("lists every team's passport checks and warnings for the organiser only", async () => {
+    const u12 = (await organiser.get(ageGroupUrl("U12")).expect(200)).body as {
+      teams: { id: string; name: string }[];
+    };
+    const team = u12.teams[0]!;
+    const add = async (body: object) =>
+      squadSchema.parse(
+        (
+          await organiser
+            .post(`${squadUrl(team.id)}/players`)
+            .set(SAME_ORIGIN)
+            .send(body)
+            .expect(201)
+        ).body,
+      );
+    const squad = await add({ ...PLAYER, fullName: "Checked Player", shirtNumber: 1 });
+    await organiser
+      .put(`${squadUrl(team.id)}/players/${squad.players[0]!.id}/passport-check`)
+      .set(SAME_ORIGIN)
+      .send({ checked: true })
+      .expect(200);
+    await add({ ...PLAYER, fullName: "Unchecked Player", shirtNumber: 2 });
+    await add({
+      ...PLAYER,
+      fullName: "No Passport",
+      shirtNumber: 3,
+      passportNumber: null,
+      passportExpiry: null,
+    });
+
+    const url = `/api/tournaments/${tournament.id}/squads`;
+    const overview = squadOverviewSchema.parse((await organiser.get(url).expect(200)).body);
+    expect(overview.ageGroups.map((a) => a.name)).toEqual(tournament.ageGroups.map((a) => a.name));
+    const row = overview.ageGroups
+      .find((a) => a.name === "U12")!
+      .teams.find((t) => t.id === team.id);
+    expect(row).toMatchObject({
+      name: team.name,
+      players: 3,
+      passportsChecked: 1,
+      passportsToCheck: 1,
+      warnings: [expect.objectContaining({ code: "no-passport" })],
+    });
+    // Passport numbers stay on the team page.
+    expect(JSON.stringify(overview)).not.toContain(PLAYER.passportNumber);
+
+    const { email, password } = await addManager(newEmail(), team.id);
+    const manager = await signInWith(email, password!);
+    await manager.get(url).expect(404);
+    const stranger = await createTestUser(app);
+    userIds.push(stranger.id);
+    await (await signedInAgent(app, stranger.email)).get(url).expect(404);
   });
 });

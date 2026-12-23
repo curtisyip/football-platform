@@ -141,7 +141,7 @@ Permissions are checked per action in the service layer, not in the UI.
 
 - **P1** A team manager or the organiser adds, edits and removes a team's players. Shirt numbers are unique in a team.
 - **P2** Only the organiser marks a player's passport as checked; changing the passport details clears it.
-- **P3** Warnings, never blocks: a missing or expiring passport, and a birth date before the age group's "born on or after" date **[CONFIRM]**.
+- **P3** Warnings, never blocks: a missing or expiring passport, and a birth date before the age group's "born on or after" date **[CONFIRM]**. The organiser's squads page lists every team's players, passports checked and still to check, and warnings, for the whole tournament.
 - **P4** The public team page lists the squad: full names and shirt numbers.
 
 ### R. Referees (decision 0018)
