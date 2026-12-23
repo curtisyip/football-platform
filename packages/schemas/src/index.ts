@@ -13,3 +13,4 @@ export * from "./structure.js";
 export * from "./match-days.js";
 export * from "./schedule.js";
 export * from "./squads.js";
+export * from "./referees.js";

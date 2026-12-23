@@ -30,6 +30,13 @@ export const DEV_MANAGER = {
   password: DEV_ORGANISER.password,
 };
 
+/** Referees the first three U10 matches (decision 0018). */
+export const DEV_REFEREE = {
+  email: "referee@example.test",
+  name: "Dev Referee",
+  password: DEV_ORGANISER.password,
+};
+
 /** Invented players for that squad: no real child's details, ever. */
 export const DEV_PLAYERS = [
   {
