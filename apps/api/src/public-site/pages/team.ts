@@ -1,8 +1,9 @@
 import type { DeskFixture } from "@football/schemas";
-import { html } from "../html.js";
+import { html, SafeHtml } from "../html.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTeam, PublicTournament } from "../public-data.js";
 import {
+  crest,
   formatMatchDay,
   inPlayOrder,
   pitchName,
@@ -16,6 +17,26 @@ import {
 } from "./shared.js";
 
 const involves = (f: DeskFixture, teamId: string) => f.home.id === teamId || f.away.id === teamId;
+
+/** W, D or L from the team's side of a played match; a shoot-out leaves it a draw. */
+function outcome(f: DeskFixture, teamId: string): "W" | "D" | "L" | null {
+  if (!f.result) return null;
+  const [mine, theirs] =
+    f.home.id === teamId
+      ? [f.result.homeGoals, f.result.awayGoals]
+      : [f.result.awayGoals, f.result.homeGoals];
+  return mine > theirs ? "W" : mine < theirs ? "L" : "D";
+}
+
+/** The team's record and form guide (J10): wins, draws, losses and the last five results. */
+function record(played: readonly DeskFixture[], teamId: string): SafeHtml | "" {
+  const results = played.map((f) => outcome(f, teamId)).filter((o) => o !== null);
+  if (results.length === 0) return "";
+  const count = (o: string) => String(results.filter((r) => r === o).length);
+  const words = { W: "Won", D: "Drew", L: "Lost" } as const;
+  return html`<div class="record"><dl><div><dt>Won</dt><dd>${count("W")}</dd></div><div><dt>Drew</dt><dd>${count("D")}</dd></div><div><dt>Lost</dt><dd>${count("L")}</dd></div></dl>
+<div><p class="sub" style="margin:0 0 .3rem;font-size:.7rem;font-weight:800;letter-spacing:.12em;color:var(--accent)">FORM</p><p class="form" aria-label="Form, oldest first: ${results.map((r) => words[r]).join(", ")}">${results.slice(-5).map((r) => html`<b class="${r}" aria-hidden="true">${r}</b>`)}</p></div></div>`;
+}
 
 /** "v Lakeside" from the team's side of a match. */
 function opponentOf(f: DeskFixture, teamId: string): string {
@@ -61,12 +82,12 @@ export function renderTeamPage(
 
   const position =
     a.standingsPublic && row && pool
-      ? html`<h2>${pool.name}</h2><p>${row.tied ? "Level " : ""}${ordinal(row.position)} with ${row.points} ${row.points === 1 ? "point" : "points"}${poolDone ? "" : " so far"}.</p>${standingsTable(t.id, pool.standings, team.id)}`
+      ? html`<h2>${pool.name}</h2><p>${row.tied ? "Level " : ""}${ordinal(row.position)} with ${row.points} ${row.points === 1 ? "point" : "points"}${poolDone ? "" : " so far"}.</p>${standingsTable(t, pool.standings, team.id)}`
       : "";
 
   const path =
     knockouts.length > 0
-      ? html`<h2>${knockoutNames(a)}</h2>${matchList(t.id, knockouts)}`
+      ? html`<h2>${knockoutNames(a)}</h2>${matchList(t, knockouts)}`
       : pool && !poolDone && routes.length > 0
         ? html`<h2>Where they could go</h2><ul class="plain">${routes.map(
             (r) =>
@@ -77,10 +98,13 @@ export function renderTeamPage(
   const description = next
     ? `Next: ${next.label} ${opponentOf(next, team.id)}.`
     : `${team.name} at ${t.name}.`;
-  const body = html`<p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">${pool.name}</a>` : ""}</p>
+  const played = inPlayOrder([...poolMatches, ...knockouts]).filter((f) => f.result !== null);
+  const big = crest(t, team.id).value.replace('class="crest"', 'class="teamcrest"');
+  const head = html`${new SafeHtml(big)}${record(played, team.id)}`;
+  const body = html`<div class="narrow"><p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">${pool.name}</a>` : ""}</p>
 ${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has withdrawn from the tournament.</p>` : ""}
 ${nextCard}
-${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t.id, f))}</ul>` : ""}
+${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t, f))}</ul>` : ""}
 ${position}
 ${path}
 ${
@@ -90,9 +114,11 @@ ${
           html`<li><span class="no">${p.shirtNumber === null ? "" : String(p.shirtNumber)}</span>${p.name}</li>`,
       )}</ul>`
     : ""
-}`;
+}</div>`;
   return shell(ctx, t, {
     title: team.name,
+    subtitle: `${a.name} · ${team.clubName}`,
+    head,
     description,
     crumbs: [
       { label: a.name, href: paths.ageGroup(t.id, a.id) },

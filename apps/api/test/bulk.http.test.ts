@@ -184,7 +184,8 @@ describe("bulk pitch move (I6; decision 0015)", () => {
     expect(onPitch(done.schedule, pitchB)).toEqual([]);
     expect(onPitch(done.schedule, pitchC)).toEqual(["09:00", "09:40", "10:20"]);
     const page = await agent.get(`/t/${tournamentId}/fixtures`).expect(200);
-    expect(page.text).toContain("<s>Sat 16 Jan 09:00 · B</s> 09:00 · C");
+    expect(page.text).toContain("<s>Sat 16 Jan 09:00 · B</s> Time changed");
+    expect(page.text).toMatch(/<span class="tag">09:00<\/span>[^]*?<span>C<\/span><\/div><\/li>/);
 
     const back: BulkInput = {
       ...move,

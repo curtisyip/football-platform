@@ -52,8 +52,9 @@ afterEach(() => vi.unstubAllGlobals());
 const region = () => screen.getByRole("region", { name: "Public site" });
 
 describe("public site details (decision 0017)", () => {
-  it("saves a hero photo, About, key dates and a contact; blanks are sent as null", async () => {
+  it("saves colours, a hero photo, About, key dates and a contact; blanks are sent as null", async () => {
     const saved = {
+      theme: "navy",
       heroImageUrl: "https://example.nz/hero.jpg",
       heroVideoUrl: null,
       about: "Two days of football.",
@@ -69,6 +70,7 @@ describe("public site details (decision 0017)", () => {
     renderAt(`/tournaments/${ID}`);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Edit public site" }));
+    await user.click(screen.getByLabelText("Navy and red"));
     await user.type(screen.getByLabelText("Hero photo link"), saved.heroImageUrl);
     await user.type(screen.getByLabelText("About"), saved.about);
     await user.type(screen.getByLabelText("Key dates (one per line)"), saved.keyDates);
@@ -77,6 +79,7 @@ describe("public site details (decision 0017)", () => {
     await user.click(screen.getByRole("button", { name: "Save public site" }));
 
     expect(await within(region()).findByText(saved.heroImageUrl)).toBeInTheDocument();
+    expect(within(region()).getByText("Colours: Navy and red")).toBeInTheDocument();
     expect(sentBody(fetchMock, "PUT", `/api/tournaments/${ID}/public-info`)).toEqual(saved);
   });
 

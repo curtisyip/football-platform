@@ -77,9 +77,16 @@ describe("public pages (J1, J7)", () => {
     expect(res.text).toMatch(/Last updated <time datetime="[^"]+">[^<]+NZ[DS]T<\/time>/);
     expect(res.text).toContain(`<a class="refresh" href="${T()}">Refresh</a>`);
     expect(res.text).not.toContain("<script");
-    // The inline styles go in as written: escaped quotes would break the font (and more).
-    expect(res.text).toContain('"Segoe UI"');
-    expect(res.text).not.toContain("&quot;Segoe UI");
+    // One shared stylesheet, named by its hash and kept for a year (decision 0019).
+    const sheet = /<link rel="stylesheet" href="(\/static\/css\/site-[0-9a-f]{12}\.css)">/.exec(
+      res.text,
+    )?.[1];
+    expect(sheet).toBeDefined();
+    const css = await get(sheet!);
+    expect(css.headers["content-type"]).toMatch(/^text\/css/);
+    expect(css.headers["cache-control"]).toContain("immutable");
+    expect(css.text).toContain('"Segoe UI"');
+    await request(app.getHttpServer()).get("/static/css/site-000000000000.css").expect(404);
   });
 
   it("never show contact details (N11)", async () => {
@@ -124,7 +131,8 @@ describe("public pages (J1, J7)", () => {
     const a = pools.find((p) => p.name === "A");
     const res = await get(`${T()}/a/${ageGroupId("U10")}/pool/${a?.id}`);
     expect(res.text).toContain("<h1>U10 Pool A</h1>");
-    expect(res.text).toContain(`>${first.home.name}</a></span><span class="win">3</span>`);
+    expect(res.text).toContain(`>${first.home.name}</a></span><span class="sc">3</span>`);
+    expect(res.text).toMatch(/<div class="side win">[^]*?<span class="sc">3<\/span>/);
     expect(res.text).toContain("Positions are provisional");
   });
 
@@ -139,7 +147,7 @@ describe("public pages (J1, J7)", () => {
     const first = (await desk()).find((f) => f.ageGroupName === "U10" && f.result) as DeskFixture;
     const team = await get(`${T()}/team/${first.home.id}`);
     expect(team.text).not.toContain("standings");
-    expect(team.text).toContain(`<span class="win">3</span>`);
+    expect(team.text).toContain(`<span class="sc">3</span>`);
     await organiser
       .patch(ageGroupUrl("U10"))
       .set(SAME_ORIGIN)

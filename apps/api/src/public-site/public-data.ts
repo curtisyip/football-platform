@@ -1,4 +1,11 @@
-import type { AgeGroupBracket, DeskFixture, PoolStandings, PublicInfo } from "@football/schemas";
+import {
+  DEFAULT_THEME,
+  themeSchema,
+  type AgeGroupBracket,
+  type DeskFixture,
+  type PoolStandings,
+  type PublicInfo,
+} from "@football/schemas";
 import type { Prisma } from "../generated/prisma/client.js";
 import { standingsRules } from "../results/access.js";
 import {
@@ -72,6 +79,20 @@ export interface PublicTournament {
   /** The home page's hero, About, key dates and contact (decision 0017). */
   info: PublicInfo;
   venues: { id: string; name: string; address: string | null; pitches: number }[];
+  /** Each team's club badge by team id: a logo link or the club's initials (decision 0019). */
+  crests: Map<string, { initials: string; logoUrl: string | null }>;
+}
+
+/** Up to two initials from a club's name, skipping "FC", "AFC" and the like: "Kauri Park FC" is "KP". */
+export function initials(clubName: string): string {
+  const skip = new Set(["FC", "AFC", "SC", "FFC", "CLUB", "THE", "OF", "AND", "&"]);
+  const words = clubName
+    .split(/[\s-]+/)
+    .filter((w) => /^\p{L}/u.test(w) && !skip.has(w.toUpperCase()));
+  const letters = (words.length > 0 ? words : clubName.split(/\s+/))
+    .slice(0, 2)
+    .map((w) => w[0] ?? "");
+  return letters.join("").toUpperCase();
 }
 
 /** Loaded tournaments by id, with the newest audit entry they were loaded at. */
@@ -261,6 +282,7 @@ async function loadTournament(
     }),
     ageGroups,
     info: {
+      theme: themeSchema.catch(DEFAULT_THEME).parse(t.theme),
       heroImageUrl: t.heroImageUrl,
       heroVideoUrl: t.heroVideoUrl,
       about: t.about,
@@ -268,6 +290,13 @@ async function loadTournament(
       contactName: t.contactName,
       contactEmail: t.contactEmail,
     },
+    crests: new Map(
+      t.ageGroups.flatMap((a) =>
+        a.teamEntries.map(
+          (e) => [e.id, { initials: initials(e.club.name), logoUrl: null }] as const,
+        ),
+      ),
+    ),
     venues: t.venues.map((v) => ({
       id: v.id,
       name: v.name,

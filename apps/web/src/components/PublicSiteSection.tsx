@@ -1,5 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  THEMES,
+  THEME_NAMES,
   publicInfoSchema,
   type PublicInfo,
   type PublicInfoInput,
@@ -23,7 +25,8 @@ const textareaClass = "rounded-lg border border-input bg-card p-2 text-base md:t
 export function PublicSiteSection({ tournament }: { tournament: TournamentDetail }) {
   const [editing, setEditing] = useState(false);
   const info = tournament.publicInfo;
-  const filled = Object.values(info).some((v) => v !== null);
+  const { theme, ...details } = info;
+  const filled = Object.values(details).some((v) => v !== null);
   return (
     <section aria-labelledby="public-site-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -38,29 +41,55 @@ export function PublicSiteSection({ tournament }: { tournament: TournamentDetail
       </div>
       {editing ? (
         <PublicSiteForm tournamentId={tournament.id} info={info} onDone={() => setEditing(false)} />
-      ) : filled ? (
-        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
-          <dt className="text-muted-foreground">Hero photo</dt>
-          <dd className="break-all">{info.heroImageUrl ?? "None: a drawn banner"}</dd>
-          <dt className="text-muted-foreground">Video (wide screens)</dt>
-          <dd className="break-all">{info.heroVideoUrl ?? "None"}</dd>
-          <dt className="text-muted-foreground">About</dt>
-          <dd>
-            {info.about
-              ? `${info.about.slice(0, 120)}${info.about.length > 120 ? "…" : ""}`
-              : "None"}
-          </dd>
-          <dt className="text-muted-foreground">Key dates</dt>
-          <dd>{info.keyDates ? `${info.keyDates.split("\n").length} lines` : "None"}</dd>
-          <dt className="text-muted-foreground">Contact</dt>
-          <dd>{[info.contactName, info.contactEmail].filter(Boolean).join(", ") || "None"}</dd>
-        </dl>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Add a hero photo, About text, key dates and a contact for the public home page.
-        </p>
+        <>
+          <p className="flex items-center gap-2 text-sm">
+            <Swatch name={theme} />
+            Colours: {THEMES[theme].label}
+          </p>
+          {filled ? (
+            <Details info={info} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Add a hero photo, About text, key dates and a contact for the public home page.
+            </p>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+function Details({ info }: { info: PublicInfo }) {
+  return (
+    <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
+      <dt className="text-muted-foreground">Hero photo</dt>
+      <dd className="break-all">{info.heroImageUrl ?? "None: a drawn banner"}</dd>
+      <dt className="text-muted-foreground">Video (wide screens)</dt>
+      <dd className="break-all">{info.heroVideoUrl ?? "None"}</dd>
+      <dt className="text-muted-foreground">About</dt>
+      <dd>
+        {info.about ? `${info.about.slice(0, 120)}${info.about.length > 120 ? "…" : ""}` : "None"}
+      </dd>
+      <dt className="text-muted-foreground">Key dates</dt>
+      <dd>{info.keyDates ? `${info.keyDates.split("\n").length} lines` : "None"}</dd>
+      <dt className="text-muted-foreground">Contact</dt>
+      <dd>{[info.contactName, info.contactEmail].filter(Boolean).join(", ") || "None"}</dd>
+    </dl>
+  );
+}
+
+/** A theme's header colour with its accent, as a small sample. */
+function Swatch({ name }: { name: keyof typeof THEMES }) {
+  const t = THEMES[name];
+  return (
+    <span
+      aria-hidden
+      className="inline-flex h-6 w-10 shrink-0 overflow-hidden rounded border border-black/10"
+    >
+      <span className="flex-1" style={{ background: t.deep }} />
+      <span className="w-3" style={{ background: t.accent }} />
+    </span>
   );
 }
 
@@ -69,6 +98,7 @@ function PublicSiteForm(props: { tournamentId: string; info: PublicInfo; onDone:
   const form = useForm<PublicInfoInput, unknown, PublicInfo>({
     resolver: zodResolver(publicInfoSchema),
     defaultValues: {
+      theme: props.info.theme,
       heroImageUrl: props.info.heroImageUrl ?? "",
       heroVideoUrl: props.info.heroVideoUrl ?? "",
       about: props.info.about ?? "",
@@ -89,6 +119,21 @@ function PublicSiteForm(props: { tournamentId: string; info: PublicInfo; onDone:
       className="flex flex-col gap-4 rounded-lg border p-4"
     >
       <FormError error={change.error} />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">Colours</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {THEME_NAMES.map((name) => (
+            <label
+              key={name}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+            >
+              <input type="radio" value={name} className="size-4" {...form.register("theme")} />
+              <Swatch name={name} />
+              {THEMES[name].label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Field id="heroImageUrl" label="Hero photo link" error={errors.heroImageUrl?.message}>
         {(aria) => (
           <Input type="url" placeholder="https://" {...aria} {...form.register("heroImageUrl")} />

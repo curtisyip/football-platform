@@ -4,13 +4,14 @@ import type { PublicTournament } from "../public-data.js";
 import type { DeskFixture } from "@football/schemas";
 import type { PublicAgeGroup } from "../public-data.js";
 import {
+  counters,
   formatDates,
   formatMatchDay,
   inPlayOrder,
-  knockoutNames,
   matchItem,
   matchList,
   noticesBlock,
+  progress,
   shell,
   type PageContext,
 } from "./shared.js";
@@ -68,7 +69,7 @@ export function renderTournamentPage(ctx: PageContext, t: PublicTournament): str
     all.filter((x) => x.f.result === null && x.f.status !== "cancelled" && x.f.placement !== null),
   ).slice(0, 4);
   const listOf = (xs: typeof all) =>
-    html`<ul class="matches">${xs.map(({ a, f }) => matchItem(t.id, f, `${a.name} ${f.label}`))}</ul>`;
+    html`<ul class="matches">${xs.map(({ a, f }) => matchItem(t, f, `${a.name} ${f.label}`))}</ul>`;
 
   const lede = [
     plural(t.ageGroups.length, "age group", "age groups"),
@@ -82,19 +83,19 @@ ${
     ? html`<video class="hero-media hero-video" autoplay muted loop playsinline preload="none" aria-hidden="true"${info.heroImageUrl ? html` poster="${info.heroImageUrl}"` : ""}><source src="${info.heroVideoUrl}" media="(min-width: 64rem) and (prefers-reduced-motion: no-preference)"></video>`
     : ""
 }
-<div class="wrap hero-in"><p class="eyebrow">${formatDates(t.startDate, t.endDate)}</p><h1>${t.name}</h1><p class="lede">${lede}</p>
-<p class="cta"><a class="btn primary" href="#teams">Find your team</a><a class="btn ghost" href="${paths.fixtures(t.id)}">All matches and results</a></p></div>
+<div class="wrap hero-in"><div class="titlebox"><h1>${t.name}</h1><p class="sub">${formatDates(t.startDate, t.endDate)}</p></div><p class="lede">${lede}</p>
+<p class="headpills"><a href="#teams">Find your team</a><a class="ghost" href="${paths.fixtures(t.id)}">All matches and results</a></p></div>
 </section>`;
 
   const figures = [
-    { n: t.ageGroups.length, label: t.ageGroups.length === 1 ? "Age group" : "Age groups" },
     { n: teams, label: teams === 1 ? "Team" : "Teams" },
+    { n: t.ageGroups.length, label: t.ageGroups.length === 1 ? "Age group" : "Age groups" },
     all.length > 0
       ? { n: all.length, label: all.length === 1 ? "Match" : "Matches" }
       : { n: t.venues.length, label: t.venues.length === 1 ? "Venue" : "Venues" },
     { n: daysOf(t), label: daysOf(t) === 1 ? "Day" : "Days" },
   ];
-  const stats = html`<div class="wrap"><ul class="stats" aria-label="In figures">${figures.map((x) => html`<li><strong>${x.n}</strong><span>${x.label}</span></li>`)}</ul></div>`;
+  const stats = html`${counters(figures)}${progress(all.map((x) => x.f))}`;
 
   const keyDates = (info.keyDates ?? "")
     .split("\n")
@@ -113,13 +114,16 @@ ${sectionHead("teams", "Teams", "Age groups")}
 ${
   t.ageGroups.length === 0
     ? html`<p>Age groups have not been set up yet.</p>`
-    : html`<div class="g4 groups n${Math.min(t.ageGroups.length, 4)}">${t.ageGroups.map(
-        (a) => html`<section class="card group" aria-labelledby="ag-${a.id}">
-<h3 id="ag-${a.id}"><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></h3>
-<p class="muted">${plural(a.teams.length, "team", "teams")} · ${a.locked ? `pools, results and the ${knockoutNames(a)}` : "draw not made yet"}</p>
-${a.teams.length === 0 ? "" : html`<details><summary>Find a team</summary><ul class="plain links">${a.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul></details>`}
-</section>`,
-      )}</div>`
+    : html`<ul class="bars">${t.ageGroups.map(
+        (a) =>
+          html`<li><a href="${paths.ageGroup(t.id, a.id)}" aria-label="${a.name}, ${plural(a.teams.length, "team", "teams")}">${a.name}<span>${plural(a.teams.length, "team", "teams")}</span></a></li>`,
+      )}</ul>
+<div class="g2" style="margin-top:1.25rem">${t.ageGroups
+        .filter((a) => a.teams.length > 0)
+        .map(
+          (a) =>
+            html`<details><summary>Find a team in ${a.name}</summary><ul class="plain links">${a.teams.map((tm) => html`<li><a href="${paths.team(t.id, tm.id)}">${tm.name}</a></li>`)}</ul></details>`,
+        )}</div>`
 }
 </div></section>`;
 
@@ -129,8 +133,8 @@ ${a.teams.length === 0 ? "" : html`<details><summary>Find a team</summary><ul cl
 ${sectionHead("matches-heading", "Matches", "Results and what's next")}
 ${
   latest.length > 0 && upcoming.length > 0
-    ? html`<div class="g2"><div><h3>Latest results</h3>${listOf(latest)}</div><div><h3>Coming up</h3>${listOf(upcoming)}</div></div>`
-    : html`<h3>${latest.length > 0 ? "Latest results" : "Coming up"}</h3><div class="spread n${Math.max(latest.length, upcoming.length)}">${listOf(latest.length > 0 ? latest : upcoming)}</div>`
+    ? html`<h3>Latest results</h3>${listOf(latest)}<h3 style="margin-top:2rem">Coming up</h3>${listOf(upcoming)}`
+    : html`<h3>${latest.length > 0 ? "Latest results" : "Coming up"}</h3>${listOf(latest.length > 0 ? latest : upcoming)}`
 }
 <p class="more"><a class="btn outline" href="${paths.fixtures(t.id)}">All matches and results</a></p>
 </div></section>`
@@ -195,7 +199,7 @@ export function renderFixturesPage(ctx: PageContext, t: PublicTournament): strin
     const id = `day-${day ?? "tbc"}`;
     return html`<section aria-labelledby="${id}">
 <h2 id="${id}">${day ? formatMatchDay(day) : "Date to be confirmed"}</h2>
-${groups.map(({ a, matches }) => html`<h3>${a.name}</h3>${matchList(t.id, matches, undefined, false)}`)}
+${groups.map(({ a, matches }) => html`<h3>${a.name}</h3>${matchList(t, matches, undefined, false)}`)}
 </section>`;
   });
   const placed = locked.some((a) => matchesOf(a).some((f) => f.placement !== null));
@@ -212,13 +216,15 @@ ${
       : locked.map(
           (a) => html`<section aria-labelledby="fx-${a.id}">
 <h2 id="fx-${a.id}">${a.name}</h2>
-${a.pools.map((p) => html`<h3>${p.name}</h3>${matchList(t.id, p.matches)}`)}
-${a.brackets.map((b) => html`<h3>${b.name}</h3>${matchList(t.id, b.fixtures)}`)}
+${a.pools.map((p) => html`<h3>${p.name}</h3>${matchList(t, p.matches)}`)}
+${a.brackets.map((b) => html`<h3>${b.name}</h3>${matchList(t, b.fixtures)}`)}
 </section>`,
         )
 }`;
   return shell(ctx, t, {
     title: "Matches and results",
+    subtitle: "Every match",
+    strip: progress(locked.flatMap(matchesOf)),
     description: `All matches and results at ${t.name}.`,
     crumbs: [{ label: "Matches", href: paths.fixtures(t.id) }],
     body,
