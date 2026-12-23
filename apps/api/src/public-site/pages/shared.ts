@@ -44,7 +44,7 @@ export function shell(
   const header = html`<header class="site" data-t="${t.id}" data-v="${t.version}"><div class="bar"><a class="brand" href="${paths.tournament(t.id)}">${t.name}</a><nav class="menu" aria-label="Site">${t.ageGroups.map(
     (a) =>
       html`<a href="${paths.ageGroup(t.id, a.id)}"${ctx.path.startsWith(paths.ageGroup(t.id, a.id)) ? html` aria-current="page"` : ""}>${a.name}</a>`,
-  )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a></nav></div></header>`;
+  )}<a href="${paths.fixtures(t.id)}"${ctx.path === paths.fixtures(t.id) ? html` aria-current="page"` : ""}>Matches</a><a href="${paths.stats(t.id)}"${ctx.path === paths.stats(t.id) ? html` aria-current="page"` : ""}>Stats</a></nav></div></header>`;
   const pagehead = html`<div class="pagehead${photo ? " has-media" : ""}"${photo ? html` style="background-image:url('${photo}')"` : ""}><div class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="${paths.tournament(t.id)}">Home</a>${parents.map(
     (c) => html`<span class="sep" aria-hidden="true">›</span><a href="${c.href}">${c.label}</a>`,
@@ -63,7 +63,7 @@ ${notices}${page.body}
   const footer = html`<footer class="site-foot"><div class="wrap foot-cols">
 <div><p class="foot-name">${t.name}</p><p>${formatDates(t.startDate, t.endDate)}</p>${t.venues.length > 0 ? html`<p>${t.venues.map((v) => v.name).join(" · ")}</p>` : ""}</div>
 ${t.ageGroups.length === 0 ? "" : html`<nav aria-label="Age groups"><h2>Age groups</h2><ul>${t.ageGroups.map((a) => html`<li><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></li>`)}</ul></nav>`}
-<nav aria-label="Explore"><h2>Explore</h2><ul><li><a href="${paths.tournament(t.id)}">Home</a></li><li><a href="${paths.fixtures(t.id)}">All matches and results</a></li><li><a href="${paths.search(t.id)}">Find a team</a></li></ul></nav>
+<nav aria-label="Explore"><h2>Explore</h2><ul><li><a href="${paths.tournament(t.id)}">Home</a></li><li><a href="${paths.fixtures(t.id)}">All matches and results</a></li><li><a href="${paths.search(t.id)}">Find a team</a></li><li><a href="${paths.stats(t.id)}">Awards and statistics</a></li></ul></nav>
 ${info.contactName || info.contactEmail ? html`<div><h2>Contact</h2>${info.contactName ? html`<p>${info.contactName}</p>` : ""}${info.contactEmail ? html`<p><a href="mailto:${info.contactEmail}">${info.contactEmail}</a></p>` : ""}</div>` : ""}
 </div><div class="wrap foot-base">Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></div></footer>`;
   return renderPage(

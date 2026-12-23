@@ -14,4 +14,6 @@ export const paths = {
   match: (t: string, m: string) => `/t/${t}/m/${m}`,
   /** Teams, clubs, age groups and pitches by name (J10). */
   search: (t: string) => `/t/${t}/search`,
+  /** Awards, goals and scorers (J13; decision 0019). */
+  stats: (t: string) => `/t/${t}/stats`,
 };

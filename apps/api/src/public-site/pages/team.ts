@@ -1,3 +1,4 @@
+import { groupedGoals } from "./stats.js";
 import type { DeskFixture } from "@football/schemas";
 import { html, type SafeHtml } from "../html.js";
 import { paths } from "../paths.js";
@@ -102,12 +103,23 @@ export function renderTeamPage(
   // Shown by the site script only (decision 0019): following lives in this browser.
   const follow = html`<button type="button" class="follow" data-follow="${team.id}" data-name="${team.name}" aria-pressed="false" hidden>Follow this team</button>`;
   const head = html`${bigCrest(t, team.id)}${record(played, team.id)}<div>${follow}</div>`;
+  // J13: the team's goals by scorer, only when the tournament shows scorers publicly.
+  const ours = played.flatMap((f) =>
+    (t.goals.get(f.id) ?? []).filter((g) => g.side === (f.home.id === team.id ? "HOME" : "AWAY")),
+  );
+  const teamScorers =
+    ours.length > 0
+      ? html`<h2>Goal scorers</h2><ul class="squad">${groupedGoals(ours).map(
+          (g) => html`<li><span class="no">${String(g.n)}</span>${g.who}</li>`,
+        )}</ul>`
+      : "";
   const body = html`<div class="narrow"><p class="muted">${team.clubName} · <a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a>${pool ? html` · <a href="${paths.pool(t.id, a.id, pool.id)}">${pool.name}</a>` : ""}</p>
 ${team.withdrawn ? html`<p><span class="badge">Withdrawn</span> This team has withdrawn from the tournament.</p>` : ""}
 ${nextCard}
 ${poolMatches.length > 0 ? html`<h2>Pool matches</h2><ul class="matches">${poolMatches.map((f) => matchItem(t, f))}</ul>` : ""}
 ${position}
 ${path}
+${teamScorers}
 ${
   team.squad.length > 0
     ? html`<h2>Squad</h2><ul class="squad">${team.squad.map(

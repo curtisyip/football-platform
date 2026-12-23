@@ -138,6 +138,7 @@ table{width:100%;border-collapse:collapse}
 .table tr.me td{background:rgba(255,255,255,.14)}
 .table tr.me td.pts{background:var(--accent)}
 .table td.gd{color:rgba(255,255,255,.7);font-size:.85rem}
+.table td a{color:#fff}
 .table th.grp a{color:#fff;text-decoration:none}
 .table th.grp a:hover{text-decoration:underline}
 .grp-sec{margin-bottom:1.5rem}
@@ -317,6 +318,21 @@ ul.myteams{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justif
 ul.myteams a{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;padding:.45rem 1rem;border-radius:999px;background:var(--deep);color:#fff;font-family:var(--display);font-weight:800;letter-spacing:.02em;text-transform:uppercase;text-decoration:none}
 ul.myteams a::before{content:"★";color:var(--accent)}
 [hidden]{display:none!important}
+.narrow>section+section{margin-top:2.75rem}
+.narrow>section .table{margin-bottom:1rem}
+.table .muted{color:rgba(255,255,255,.65)}
+ul.awards{list-style:none;margin:0 0 .75rem;padding:0;display:grid;gap:.75rem}
+@media(min-width:40rem){ul.awards{grid-template-columns:1fr 1fr}}
+ul.awards li{background:#fff;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:.6rem;padding:.75rem .9rem;box-shadow:var(--shadow)}
+ul.awards .aw{margin:0 0 .4rem;font-family:var(--display);font-weight:800;font-size:.9rem;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+ul.awards .who{display:flex;align-items:center;gap:.6rem;margin:.3rem 0 0;font-weight:700}
+ul.awards .who .crest{width:2rem;height:2rem;border:1px solid var(--line);border-radius:.3rem;align-self:center}
+ul.awards .who a{color:var(--ink)}
+ul.awards .who small{display:block;font-weight:400;color:var(--muted);font-size:.82rem}
+ul.goals{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.25rem 1.5rem}
+ul.goals li{font-size:.95rem}
+ul.goals li.a{text-align:right}
+ul.goals .n{color:var(--muted);font-size:.85rem;margin-left:.3rem}
 `;
 
 export const SITE_CSS_PATH = `/static/css/site-${createHash("sha256").update(SITE_CSS).digest("hex").slice(0, 12)}.css`;

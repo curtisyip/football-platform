@@ -1,3 +1,4 @@
+import { groupedGoals } from "./stats.js";
 import type { DeskFixture } from "@football/schemas";
 import { html, type SafeHtml } from "../html.js";
 import { paths } from "../paths.js";
@@ -202,6 +203,7 @@ ${f.placement ? html`<p class="where">${pitchName(f)}, ${f.placement.venueName}<
   const body = html`<div class="narrow">
 ${note ? html`<p class="card"><strong>${note}</strong></p>` : ""}
 ${f.notices.map((n) => html`<div class="notice"><strong>Notice</strong> <span class="muted">${formatMatchDay(n.atLocal.date)} ${n.atLocal.time}</span><br>${n.text}</div>`)}
+${scorerList(t, f)}
 <h2>Match details</h2>
 <ul class="plain links">
 <li><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></li>
@@ -224,6 +226,24 @@ ${bracket ? html`<li><a href="${paths.bracket(t.id, a.id, bracket.bracket)}">${b
     ],
     body,
   });
+}
+
+/** The match's scorers side by side (J13), when the tournament shows them publicly. */
+function scorerList(t: PublicTournament, f: DeskFixture): SafeHtml | "" {
+  const goals = t.goals.get(f.id) ?? [];
+  if (goals.length === 0) return "";
+  const side = (s: "HOME" | "AWAY") =>
+    groupedGoals(goals.filter((g) => g.side === s)).map(
+      (g) =>
+        html`<li class="${s === "HOME" ? "h" : "a"}">${g.who}${g.n > 1 ? html`<span class="n">×${String(g.n)}</span>` : ""}</li>`,
+    );
+  const home = side("HOME");
+  const away = side("AWAY");
+  const rows = Math.max(home.length, away.length);
+  return html`<h2>Goals</h2><ul class="goals" aria-label="Goal scorers">${Array.from(
+    { length: rows },
+    (_, i) => html`${home[i] ?? html`<li class="h"></li>`}${away[i] ?? html`<li class="a"></li>`}`,
+  )}</ul>`;
 }
 
 /** The search box: teams, clubs, age groups and pitches (J10). A plain GET form. */

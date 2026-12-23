@@ -10,6 +10,7 @@ import {
   renderSearchPage,
   type MatchFilters,
 } from "./pages/matches.js";
+import { renderStatsPage } from "./pages/stats.js";
 import { renderTournamentPage } from "./pages/tournament.js";
 import { loadPublicTournament, publicVersion, type PublicTournament } from "./public-data.js";
 import { renderSpikeTeamPage, type SpikeTeamPageData } from "./spike-team-page.js";
@@ -69,6 +70,10 @@ export class PublicSiteService {
 
   matchPage(tournamentId: string, matchId: string, path: string): Promise<string> {
     return this.page(tournamentId, path, (ctx, t) => renderMatchPage(ctx, t, matchId));
+  }
+
+  statsPage(tournamentId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderStatsPage(ctx, t));
   }
 
   searchPage(tournamentId: string, query: string, path: string): Promise<string> {
