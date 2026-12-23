@@ -10,4 +10,8 @@ export const paths = {
   /** A stage or a section of one, by its slug ("cup", "playoff-a"). */
   bracket: (t: string, a: string, b: string) => `/t/${t}/a/${a}/${b}`,
   team: (t: string, team: string) => `/t/${t}/team/${team}`,
+  /** One match (J10; decision 0019). */
+  match: (t: string, m: string) => `/t/${t}/m/${m}`,
+  /** Teams, clubs, age groups and pitches by name (J10). */
+  search: (t: string) => `/t/${t}/search`,
 };

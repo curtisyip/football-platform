@@ -203,9 +203,32 @@ describe("public pages (J1, J3; decision 0014)", () => {
     expect(team.text).not.toContain("Time and pitch to be confirmed");
     const matches = await agent.get(`/t/${tournamentId}/fixtures`).expect(200);
     expect(matches.text).toContain("Kick-off times are New Zealand time.");
-    expect(matches.text).toContain('<span class="tag">09:00</span>');
-    expect(matches.text).toContain("<span>Pool A, round 1</span><span>Pitch 1</span>");
+    // The matches table (J10; decision 0019): time, pitch, then the match.
+    expect(matches.text).toMatch(
+      /<td class="tm">09:00<\/td><td class="pi">Pitch 1<\/td><td class="lb">\w+ · Pool A, round 1/,
+    );
     expect(matches.text).not.toContain("Times and pitches have not been published yet.");
+    expect(matches.text).toContain(`<option value="${first.placement?.pitchId}">`);
+
+    // Filtered to one pitch, the table keeps only that pitch's matches.
+    const onPitch = view.fixtures.filter((f) => f.placement?.pitchId === first.placement?.pitchId);
+    const filtered = await agent
+      .get(`/t/${tournamentId}/fixtures?pitch=${first.placement?.pitchId}&day=nonsense`)
+      .expect(200);
+    expect(filtered.text.match(/<td class="pi">/g)?.length).toBe(onPitch.length);
+    expect(filtered.text).toContain(`<option value="${first.placement?.pitchId}" selected>`);
+    expect(filtered.text).toContain("Show all</a>");
+
+    // The match page: both teams, the kick-off and where (J10).
+    const match = await agent.get(`/t/${tournamentId}/m/${first.id}`).expect(200);
+    expect(match.text).toContain(`${first.home.name} v ${first.away.name}`);
+    expect(match.text).toContain("<b>09:00</b>Sat 16 Jan");
+    expect(match.text).toContain("Pitch 1, Waitākere Park");
+    await agent.get(`/t/${tournamentId}/m/${first.home.id}`).expect(404);
+
+    // Search finds the team by its club's name, with or without macrons.
+    const search = await agent.get(`/t/${tournamentId}/search?q=waitakere`).expect(200);
+    expect(search.text).toContain("<h2>Pitches</h2>");
   });
 });
 

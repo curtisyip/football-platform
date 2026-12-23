@@ -138,8 +138,8 @@ describe("the 2026 Academy Premier League, U10 (decision 0012 §7)", () => {
         .expect(200)
     ).text;
     // Each match card names the match, then its day (decision 0019).
-    expect(teamPage).toMatch(/<span>South League, round \d+<\/span><span>Sun 15 Feb<\/span>/);
-    expect(teamPage).toContain("<span>APL Cup final</span><span>Sun 29 Mar</span>");
+    expect(teamPage).toMatch(/>South League, round \d+<\/a><\/span><span>Sun 15 Feb<\/span>/);
+    expect(teamPage).toContain(">APL Cup final</a></span><span>Sun 29 Mar</span>");
   });
 });
 

@@ -1,7 +1,7 @@
 import { pitchLabel } from "@football/engine";
 import type { DeskFixture, PoolStandings } from "@football/schemas";
 import { formatUpdatedAt } from "../format.js";
-import { html, type SafeHtml } from "../html.js";
+import { html, SafeHtml } from "../html.js";
 import { renderPage } from "../layout.js";
 import { paths } from "../paths.js";
 import type { PublicAgeGroup, PublicTournament } from "../public-data.js";
@@ -63,7 +63,7 @@ ${notices}${page.body}
   const footer = html`<footer class="site-foot"><div class="wrap foot-cols">
 <div><p class="foot-name">${t.name}</p><p>${formatDates(t.startDate, t.endDate)}</p>${t.venues.length > 0 ? html`<p>${t.venues.map((v) => v.name).join(" · ")}</p>` : ""}</div>
 ${t.ageGroups.length === 0 ? "" : html`<nav aria-label="Age groups"><h2>Age groups</h2><ul>${t.ageGroups.map((a) => html`<li><a href="${paths.ageGroup(t.id, a.id)}">${a.name}</a></li>`)}</ul></nav>`}
-<nav aria-label="Explore"><h2>Explore</h2><ul><li><a href="${paths.tournament(t.id)}">Home</a></li><li><a href="${paths.fixtures(t.id)}">All matches and results</a></li></ul></nav>
+<nav aria-label="Explore"><h2>Explore</h2><ul><li><a href="${paths.tournament(t.id)}">Home</a></li><li><a href="${paths.fixtures(t.id)}">All matches and results</a></li><li><a href="${paths.search(t.id)}">Find a team</a></li></ul></nav>
 ${info.contactName || info.contactEmail ? html`<div><h2>Contact</h2>${info.contactName ? html`<p>${info.contactName}</p>` : ""}${info.contactEmail ? html`<p><a href="mailto:${info.contactEmail}">${info.contactEmail}</a></p>` : ""}</div>` : ""}
 </div><div class="wrap foot-base">Last updated <time datetime="${t.updatedAt.toISOString()}">${formatUpdatedAt(t.updatedAt, t.timeZone)}</time>. <a class="refresh" href="${ctx.path}">Refresh</a></div></footer>`;
   return renderPage(
@@ -134,7 +134,7 @@ export function resultNote(f: DeskFixture): string | null {
  * The side to show in bold: a knockout's winner, or in a pool the side that scored more,
  * or that won the shoot-out (decision 0011 §4).
  */
-function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
+export function winnerOf(f: DeskFixture): "HOME" | "AWAY" | null {
   if (f.stage !== "POOL") return f.winner;
   const r = f.result;
   if (!r) return null;
@@ -197,6 +197,19 @@ export function crest(t: PublicTournament, teamId: string | null): SafeHtml {
   return html`<span class="crest" aria-hidden="true">${c?.initials ?? ""}</span>`;
 }
 
+/** A rescheduled match's old time struck through, and when it changed (I4). */
+export function movedNote(f: DeskFixture): SafeHtml | null {
+  const change = f.lastChange;
+  if (change?.kind !== "RESCHEDULE" || !change.before || !f.placement) return null;
+  const old = `${formatMatchDay(change.before.date)} ${change.before.time} · ${pitchLabel("", change.before.pitchName, false)}`;
+  return html`<s>${old}</s> Time changed ${formatMatchDay(change.atLocal.date)} ${change.atLocal.time}`;
+}
+
+/** The large badge at the top of a team or match page. */
+export function bigCrest(t: PublicTournament, teamId: string | null): SafeHtml {
+  return new SafeHtml(crest(t, teamId).value.replace('class="crest"', 'class="teamcrest"'));
+}
+
 /** "Sat 16 Jan · Pitch 1, Kauri Park" or the day alone; null when neither is known. */
 function where(f: DeskFixture, withDay: boolean): string | null {
   const day = withDay ? (f.placement?.date ?? f.matchDay) : null;
@@ -238,23 +251,15 @@ export function matchItem(
   if (f.placement) {
     tags.push(html`<span class="tag${f.result ? " done" : ""}">${f.placement.time}</span>`);
   }
-  // A rescheduled match shows its old time struck through and when it changed (I4).
-  const change = f.lastChange;
-  const moved =
-    change?.kind === "RESCHEDULE" && change.before && f.placement
-      ? {
-          old: `${formatMatchDay(change.before.date)} ${change.before.time} · ${pitchLabel("", change.before.pitchName, false)}`,
-          at: `${formatMatchDay(change.atLocal.date)} ${change.atLocal.time}`,
-        }
-      : null;
+  const moved = movedNote(f);
   return html`<li class="match" aria-label="${label}: ${f.home.name} v ${f.away.name}">${
     tags.length > 0 ? html`<div class="tags">${tags}</div>` : ""
   }${side("HOME")}${side("AWAY")}${note ? html`<div class="note">${note}</div>` : ""}${
-    moved ? html`<div class="note"><s>${moved.old}</s> Time changed ${moved.at}</div>` : ""
+    moved ? html`<div class="note">${moved}</div>` : ""
   }${f.notices.map(
     (n) =>
       html`<div class="notice"><strong>Notice</strong> <span class="muted">${formatMatchDay(n.atLocal.date)} ${n.atLocal.time}</span><br>${n.text}</div>`,
-  )}<div class="meta"><span>${label}${
+  )}<div class="meta"><span><a href="${paths.match(t.id, f.id)}">${label}</a>${
     f.flags.includes("withdrawn-team") ? html` <span class="badge">Withdrawn team</span>` : ""
   }</span>${place ? html`<span>${place}</span>` : ""}</div></li>`;
 }

@@ -4,7 +4,13 @@ import { PUBLIC_BASE_URL } from "./public-site.constants.js";
 import { renderAgeGroupPage, renderBracketPage, renderPoolPage } from "./pages/age-group.js";
 import type { PageContext } from "./pages/shared.js";
 import { renderTeamPage } from "./pages/team.js";
-import { renderFixturesPage, renderTournamentPage } from "./pages/tournament.js";
+import {
+  renderFixturesPage,
+  renderMatchPage,
+  renderSearchPage,
+  type MatchFilters,
+} from "./pages/matches.js";
+import { renderTournamentPage } from "./pages/tournament.js";
 import { loadPublicTournament, type PublicTournament } from "./public-data.js";
 import { renderSpikeTeamPage, type SpikeTeamPageData } from "./spike-team-page.js";
 
@@ -57,8 +63,16 @@ export class PublicSiteService {
     return this.page(tournamentId, path, (ctx, t) => renderTournamentPage(ctx, t));
   }
 
-  fixturesPage(tournamentId: string, path: string): Promise<string> {
-    return this.page(tournamentId, path, (ctx, t) => renderFixturesPage(ctx, t));
+  fixturesPage(tournamentId: string, path: string, filters: MatchFilters = {}): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderFixturesPage(ctx, t, filters));
+  }
+
+  matchPage(tournamentId: string, matchId: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderMatchPage(ctx, t, matchId));
+  }
+
+  searchPage(tournamentId: string, query: string, path: string): Promise<string> {
+    return this.page(tournamentId, path, (ctx, t) => renderSearchPage(ctx, t, query));
   }
 
   ageGroupPage(tournamentId: string, ageGroupId: string, path: string): Promise<string> {
