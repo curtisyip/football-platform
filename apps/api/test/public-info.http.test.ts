@@ -24,6 +24,7 @@ const INFO = {
   keyDates: "Sat 16 Jan: Pool matches\nSun 17 Jan: Finals",
   contactName: "Sam <Organiser>",
   contactEmail: "cup@example.nz",
+  showScorers: true,
 };
 
 beforeAll(async () => {
@@ -49,6 +50,7 @@ describe("public site details (decision 0017)", () => {
       keyDates: null,
       contactName: null,
       contactEmail: null,
+      showScorers: false,
     });
     const page = await home();
     expect(page.text).toContain('<section class="hero" aria-label=');
@@ -99,12 +101,13 @@ describe("public site details (decision 0017)", () => {
   it("are cleared by sending blanks", async () => {
     const blank = Object.fromEntries(
       Object.keys(INFO)
-        .filter((k) => k !== "theme")
+        .filter((k) => k !== "theme" && k !== "showScorers")
         .map((k) => [k, ""]),
     );
     const res = await organiser.put(url()).set(SAME_ORIGIN).send(blank).expect(200);
-    const { theme, ...rest } = tournamentDetailSchema.parse(res.body).publicInfo;
+    const { theme, showScorers, ...rest } = tournamentDetailSchema.parse(res.body).publicInfo;
     expect(theme).toBe("forest");
+    expect(showScorers).toBe(false);
     expect(Object.values(rest)).toEqual(Array(6).fill(null));
   });
 

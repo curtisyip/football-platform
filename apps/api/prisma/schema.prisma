@@ -106,6 +106,8 @@ model Tournament {
   keyDates           String?  @map("key_dates")
   contactName        String?  @map("contact_name")
   contactEmail       String?  @map("contact_email")
+  /// Show goal scorers' names on the public site (J13; decision 0019). Off by default [CONFIRM].
+  showScorers        Boolean  @default(false) @map("show_scorers")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -291,6 +293,7 @@ model Player {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   teamEntry         TeamEntry @relation(fields: [teamEntryId], references: [id], onDelete: Cascade)
+  goals             Goal[]
   passportCheckedBy User?     @relation("passportCheckedBy", fields: [passportCheckedById], references: [id], onDelete: SetNull)
 
   @@unique([teamEntryId, shirtNumber])
@@ -511,8 +514,39 @@ model Result {
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   fixture Fixture @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  goals   Goal[]
 
   @@map("results")
+}
+
+/// Who scored a goal (J13; decision 0019): optional, recorded at the desk after the
+/// result. Deleted with the result; a correction that lowers a side's goals below its
+/// scorers clears that side's scorers. Never more scorers than goals.
+model Goal {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  resultId String   @map("result_id") @db.Uuid
+  /// The side the goal counts for: an own goal counts for the other team.
+  side     Side
+  /// Order within the match, from 0.
+  position Int
+  kind     GoalKind
+  /// Set for PLAYER: one of that side's squad. Null again if the player is removed.
+  playerId String?  @map("player_id") @db.Uuid
+
+  result Result  @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  player Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@unique([resultId, position])
+  @@index([playerId])
+  @@map("goals")
+}
+
+enum GoalKind {
+  PLAYER
+  OWN_GOAL
+  UNKNOWN
+
+  @@map("goal_kind")
 }
 
 /// Save keys already applied (G5, domain rule 10; decision 0007 §3).

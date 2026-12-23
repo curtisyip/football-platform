@@ -1,4 +1,5 @@
 import type { DeskFixture, ResultChange } from "@football/schemas";
+import { useState } from "react";
 import { FormError } from "@/components/form/FormError";
 import { Button } from "@/components/ui/button";
 import { useKickOff, type DeskEntry } from "@/lib/desk";
@@ -6,6 +7,7 @@ import { formatMatchDay } from "@/lib/match-days";
 import { pitchLabel } from "@football/engine";
 import { scoreLine, STATUS_LABEL, teamsKnown } from "./format";
 import { ScoreEntry } from "./ScoreEntry";
+import { ScorersEditor } from "./ScorersEditor";
 
 const ENTRY_TEXT: Record<DeskEntry["state"], string> = {
   saving: "Saving…",
@@ -31,6 +33,13 @@ export function FixtureRow(props: {
 }) {
   const { fixture, entry } = props;
   const kickOff = useKickOff(props.tournamentId);
+  const [scorers, setScorers] = useState(false);
+  // J13: scorers can be recorded once a played result with goals is saved.
+  const canScore =
+    fixture.result?.outcome === "PLAYED" &&
+    fixture.result.homeGoals + fixture.result.awayGoals > 0 &&
+    entry?.state !== "saving" &&
+    entry?.state !== "retrying";
   const busy = entry?.state === "saving" || entry?.state === "retrying";
   const known = teamsKnown(fixture);
   const winner =
@@ -135,6 +144,11 @@ export function FixtureRow(props: {
             >
               {fixture.result ? "Correct" : "Enter score"}
             </Button>
+            {canScore && !scorers && (
+              <Button variant="outline" onClick={() => setScorers(true)}>
+                Scorers
+              </Button>
+            )}
             {!fixture.result && known && fixture.status !== "cancelled" && (
               <Button
                 variant="outline"
@@ -148,6 +162,13 @@ export function FixtureRow(props: {
             )}
           </div>
         )
+      )}
+      {scorers && canScore && !props.open && (
+        <ScorersEditor
+          tournamentId={props.tournamentId}
+          fixtureId={fixture.id}
+          onClose={() => setScorers(false)}
+        />
       )}
       <FormError error={kickOff.error} />
     </li>

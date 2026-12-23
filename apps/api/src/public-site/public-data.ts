@@ -307,6 +307,7 @@ async function loadTournament(
       keyDates: t.keyDates,
       contactName: t.contactName,
       contactEmail: t.contactEmail,
+      showScorers: t.showScorers,
     },
     crests: new Map(
       t.ageGroups.flatMap((a) =>

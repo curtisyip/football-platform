@@ -15,3 +15,4 @@ export * from "./schedule.js";
 export * from "./squads.js";
 export * from "./referees.js";
 export * from "./themes.js";
+export * from "./goals.js";
