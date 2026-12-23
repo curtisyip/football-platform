@@ -13,7 +13,8 @@ const SPARE_ROWS = 3;
 export function MatchSheet({ sheet: s }: { sheet: Sheet }) {
   const day = s.placement?.date ?? s.matchDay;
   const status = statusWords(s.status);
-  const box = "inline-block h-9 w-12 rounded border-2 border-foreground/70 align-middle";
+  const box =
+    "inline-block h-9 w-10 shrink-0 rounded border-2 border-foreground/70 align-middle sm:w-12";
   return (
     <article
       aria-label={`Match sheet: ${s.ageGroupName} ${s.label}, ${s.home.name} v ${s.away.name}`}
@@ -41,14 +42,14 @@ export function MatchSheet({ sheet: s }: { sheet: Sheet }) {
         </dl>
       </header>
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
-        <p className="text-right text-lg font-semibold">{s.home.name}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-center sm:gap-3">
+        <p className="min-w-0 text-right font-semibold break-words sm:text-lg">{s.home.name}</p>
         <div className="flex items-center gap-2" aria-label="Full-time score">
           <span className={box} />
           <span aria-hidden>–</span>
           <span className={box} />
         </div>
-        <p className="text-left text-lg font-semibold">{s.away.name}</p>
+        <p className="min-w-0 text-left font-semibold break-words sm:text-lg">{s.away.name}</p>
         {s.knockout && (
           <>
             <p className="text-right text-sm">Penalties, if level</p>
