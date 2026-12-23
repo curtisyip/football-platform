@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Param,
   type PipeTransform,
+  Query,
   Req,
   UseFilters,
 } from "@nestjs/common";
@@ -17,6 +18,7 @@ import {
   PUBLIC_PAGE_CACHE_CONTROL,
   PUBLIC_PAGE_CDN_CACHE_CONTROL,
 } from "./public-site.constants.js";
+import type { MatchFilters } from "./pages/matches.js";
 import { PublicSiteService } from "./public-site.service.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +42,22 @@ class PublicSlugPipe implements PipeTransform<string, string> {
   }
 }
 const slug = new PublicSlugPipe();
+
+/** One query value as a string; repeated or missing values are ignored. */
+const one = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const DAY = /^(\d{4}-\d{2}-\d{2}|none)$/;
+
+/** The matches table's filters (J10). Unknown values are dropped rather than refused. */
+function matchFilters(q: Record<string, unknown>): MatchFilters {
+  const day = one(q["day"]);
+  const ageGroup = one(q["ageGroup"]);
+  const pitch = one(q["pitch"]);
+  return {
+    ...(day && DAY.test(day) ? { day } : {}),
+    ...(ageGroup && UUID.test(ageGroup) ? { ageGroup: ageGroup.toLowerCase() } : {}),
+    ...(pitch && UUID.test(pitch) ? { pitch: pitch.toLowerCase() } : {}),
+  };
+}
 
 /** HTML with the public cache policy (J7, J8; decision 0003). */
 const PublicPage = () =>
@@ -81,8 +99,32 @@ export class PublicSiteController {
 
   @Get("t/:tournamentId/fixtures")
   @PublicPage()
-  fixtures(@Param("tournamentId", id) t: string, @Req() req: Request): Promise<string> {
-    return this.publicSite.fixturesPage(t, req.path);
+  fixtures(
+    @Param("tournamentId", id) t: string,
+    @Query() query: Record<string, unknown>,
+    @Req() req: Request,
+  ): Promise<string> {
+    return this.publicSite.fixturesPage(t, req.path, matchFilters(query));
+  }
+
+  @Get("t/:tournamentId/m/:matchId")
+  @PublicPage()
+  match(
+    @Param("tournamentId", id) t: string,
+    @Param("matchId", id) matchId: string,
+    @Req() req: Request,
+  ): Promise<string> {
+    return this.publicSite.matchPage(t, matchId, req.path);
+  }
+
+  @Get("t/:tournamentId/search")
+  @PublicPage()
+  search(
+    @Param("tournamentId", id) t: string,
+    @Query("q") q: unknown,
+    @Req() req: Request,
+  ): Promise<string> {
+    return this.publicSite.searchPage(t, one(q) ?? "", req.path);
   }
 
   @Get("t/:tournamentId/a/:ageGroupId")

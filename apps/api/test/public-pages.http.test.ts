@@ -158,7 +158,37 @@ describe("public pages (J1, J7)", () => {
   it("list every match on the matches page", async () => {
     const res = await get(`${T()}/fixtures`);
     expect(res.text).toContain("Times and pitches have not been published yet.");
-    expect(res.text.match(/class="match"/g)).toHaveLength(48); // U10: 24 pool + 24 bracket
+    // One table row per match, each linked to its match page (J10).
+    expect(res.text.match(/<td class="sc"><a href="[^"]+\/m\//g)).toHaveLength(48); // U10: 24 pool + 24 bracket
+  });
+
+  it("filter the matches by age group, and ignore filters that are not ids", async () => {
+    const u10 = ageGroupId("U10");
+    const res = await get(`${T()}/fixtures?ageGroup=${u10}&pitch=x`);
+    expect(res.text).toContain(`<option value="${u10}" selected>U10</option>`);
+    expect(res.text.match(/<td class="sc">/g)).toHaveLength(48);
+    const other = await get(`${T()}/fixtures?ageGroup=00000000-0000-4000-8000-000000000000`);
+    expect(other.text).toContain("No matches match these filters.");
+  });
+
+  it("show a match on its own page, with the previous and next match", async () => {
+    const f = (await desk()).find((x) => x.ageGroupName === "U10" && x.result) as DeskFixture;
+    const res = await get(`${T()}/m/${f.id}`);
+    expect(res.text).toContain(`<title>U10 ${f.label}`);
+    expect(res.text).toContain(">Finished</p>");
+    expect(res.text).toContain("Next match →");
+    await get(`${T()}/m/not-an-id`, 404);
+  });
+
+  it("find teams by name or club, without accents, and need two letters", async () => {
+    const team = (await desk()).find((x) => x.ageGroupName === "U10")?.home as DeskFixture["home"];
+    const word = (team.name.split(" ")[0] ?? "").toLowerCase();
+    const res = await get(`${T()}/search?q=${encodeURIComponent(word)}`);
+    expect(res.text).toContain(`href="${T()}/team/${team.id}"`);
+    const short = await get(`${T()}/search?q=a`);
+    expect(short.text).toContain("Type at least two letters");
+    const none = await get(`${T()}/search?q=${encodeURIComponent("<zzz>")}`);
+    expect(none.text).toContain("Nothing found for “&lt;zzz&gt;”.");
   });
 });
 
