@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { buttonVariants } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/format";
 import { byDay, myMatchesQuery, statusWords } from "@/lib/referees";
 
@@ -7,7 +9,17 @@ export function MyMatchesPage() {
   const matches = useQuery(myMatchesQuery);
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
-      <h1 className="text-2xl font-semibold">My matches</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">My matches</h1>
+        {matches.data && matches.data.length > 0 && (
+          <Link
+            to="/my/match-sheets"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Print match sheets
+          </Link>
+        )}
+      </div>
       {matches.isPending && <p role="status">Loading…</p>}
       {matches.isError && <p role="alert">Could not load your matches. Reload to try again.</p>}
       {matches.data?.length === 0 && (

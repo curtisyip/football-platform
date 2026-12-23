@@ -4,6 +4,7 @@ import { RequireSignIn } from "./components/RequireSignIn";
 import { AgeGroupPage } from "./pages/AgeGroupPage";
 import { DeskPage } from "./pages/DeskPage";
 import { HomePage } from "./pages/HomePage";
+import { MatchSheetsPage, MyMatchSheetsPage } from "./pages/MatchSheetsPage";
 import { NewTournamentPage } from "./pages/NewTournamentPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PrintPage } from "./pages/PrintPage";
@@ -24,6 +25,8 @@ export const routes = [
         path: "/tournaments/:tournamentId/age-groups/:ageGroupId/print",
         element: <PrintPage />,
       },
+      { path: "/tournaments/:tournamentId/match-sheets", element: <MatchSheetsPage /> },
+      { path: "/my/match-sheets", element: <MyMatchSheetsPage /> },
       {
         element: <AppLayout />,
         children: [

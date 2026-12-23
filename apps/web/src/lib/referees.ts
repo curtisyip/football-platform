@@ -1,4 +1,5 @@
 import {
+  matchSheetListSchema,
   myMatchListSchema,
   newPasswordResultSchema,
   refereeAccountResultSchema,
@@ -16,6 +17,28 @@ export const refereeBoardQuery = (tournamentId: string) =>
     queryKey: ["tournaments", tournamentId, "referees"],
     queryFn: () => getJson(`/api/tournaments/${tournamentId}/referees`, refereeBoardSchema),
   });
+
+/** Printable match sheets (R4, K1): all, or one age group's, or one referee's. */
+export const matchSheetsQuery = (
+  tournamentId: string,
+  filter: { ageGroupId?: string; refereeId?: string },
+) => {
+  const params = new URLSearchParams();
+  if (filter.ageGroupId) params.set("ageGroupId", filter.ageGroupId);
+  if (filter.refereeId) params.set("refereeId", filter.refereeId);
+  const query = params.size > 0 ? `?${params}` : "";
+  return queryOptions({
+    queryKey: ["tournaments", tournamentId, "match-sheets", filter],
+    queryFn: () =>
+      getJson(`/api/tournaments/${tournamentId}/match-sheets${query}`, matchSheetListSchema),
+  });
+};
+
+/** A referee's sheets for their own matches (R4). */
+export const myMatchSheetsQuery = queryOptions({
+  queryKey: ["my", "match-sheets"],
+  queryFn: () => getJson("/api/my/match-sheets", matchSheetListSchema),
+});
 
 /** A referee's own appointed matches (R3). */
 export const myMatchesQuery = queryOptions({

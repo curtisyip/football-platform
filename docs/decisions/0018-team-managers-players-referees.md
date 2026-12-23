@@ -56,6 +56,7 @@ The owner chose:
    - Unlocking a draw deletes its fixtures, so their appointments are held (`held_referee_appointments`) until the next lock. A held appointment returns to the new match with the same code and the same teams or sources. Otherwise it is dropped with a warning. A swap after lock does the same for the two pools' matches. The swap and lock previews say how many appointments are affected.
    - The referee's home page lists their appointed matches in every tournament, in kick-off order: tournament, age group, match label, teams or their placeholders, date, time, pitch and venue, and the match state.
    - Referees are adults. Their names are not shown publicly.
+   - **Match sheets** (R4): one printed page per match, for the organiser (all matches, one age group or one referee) and for a referee (their own). They show the squads' names and shirt numbers only, the same as the public team page. Cancelled matches are left out.
 7. **Not built:**
    - passport image upload or storage;
    - age checks against any national register;
